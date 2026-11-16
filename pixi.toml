@@ -15,6 +15,7 @@ clean-stale = { cmd = "python tools/clean_stale.py", description = "Remove build
 build = { cmd = "fpm build --profile debug", depends-on = ["clean-stale"], description = "Build the library (debug profile: -g, bounds and array-temporary checks; fpm with no profile builds neither optimized nor checked, as fpm.toml's [profiles] default replaces fpm's built-in flags)" }
 check-threads = { cmd = "python tools/check_threads.py", description = "Check the sources for constructs gfortran makes thread-unsafe: functions with deferred-length character results (see tools/check_threads.py)" }
 check-threads-ir = { cmd = "python tools/check_threads.py --ir", description = "Also build with -fdump-tree-original and list every uninitialized static in the generated code (a build directory of its own)" }
+gen-matlab = { cmd = "python tools/gen_matlab.py", description = "Generate the MATLAB interface (matlab/) from the C interface's routines and MICE's signatures (also run by gen-capi)" }
 test = { cmd = "fpm test --profile debug", depends-on = ["clean-stale", "check-threads"], description = "Build and run the unit tests (test/core) with the debug profile (bounds checks); NAIF's test suite is the tspice package (pixi run tspice)" }
 # Extra arguments are passed to tools/run_tspice.py, e.g.
 #   pixi run tspice                 # all families, one job per CPU

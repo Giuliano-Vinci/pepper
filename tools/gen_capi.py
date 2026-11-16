@@ -16,6 +16,7 @@ Writes:
   python/src/pepperypy/_spice_methods.pxi     methods of Spice
   python/src/pepperypy/_functions.pxi   the module-level functions
   python/COVERAGE.md                    SpiceyPy's functions against PepperyPy's
+  matlab/...                            the MATLAB interface (tools/gen_matlab.py)
 
 A procedure is wrapped when all its arguments are of a kind the generator
 knows: scalars; strings in, out and in/out; arrays of fixed size (also
@@ -1713,16 +1714,15 @@ def module_function(p, params, where, doc):
 # ----------------------------------------------------------------------
 
 
-def main():
+def wrapped_procs():
+    """The procedures the C interface wraps (name -> Proc, classified), those
+    it does not (name -> why), and the constants (name -> (value, doc))."""
     ctx = parse_context_interfaces()
     spice = parse_spice_methods()
     math_ = {}
     for mod in PURE_MODULES:
         for name, p in parse_math(mod).items():
             math_.setdefault(name, p)
-    consts = parse_constants()
-    spy = spiceypy_info()
-
     wrapped = {}
     skipped = {}
     for group, procs, excl in (('ctx', ctx, EXCLUDE_CTX), ('spice', spice, EXCLUDE_SPICE), ('pure', math_, set())):
@@ -1736,6 +1736,12 @@ def main():
                 skipped[name] = why
                 continue
             wrapped[name] = p
+    return wrapped, skipped, parse_constants()
+
+
+def main():
+    wrapped, skipped, consts = wrapped_procs()
+    spy = spiceypy_info()
 
     # Fortran
     shims = [fortran_shim(p) for p in wrapped.values()]
@@ -1864,6 +1870,10 @@ def main():
           f'{sum(1 for p in wrapped.values() if p.owner == "spice")} instance, '
           f'{sum(1 for p in wrapped.values() if p.owner == "pure")} math), '
           f'{len(consts)} constants, {len(skipped)} skipped')
+
+    # MATLAB (matlab/): the MEX commands and the M wrappers of the same routines
+    import gen_matlab
+    gen_matlab.generate(wrapped, consts)
 
 
 if __name__ == '__main__':
