@@ -68,6 +68,18 @@ module pepper_instance_module
    public :: pepper_instance, pepper_context
    public :: state_query, rotation_query
 
+   ! The module's own procedures that its submodules call. They are not part
+   ! of the interface (pepper_module does not export them), but gfortran 14
+   ! and 15 give private module procedures local linkage, so the submodules'
+   ! objects (compiled separately) do not link; it appears to be GCC PR
+   ! 104630. gfortran 16.2 and ifx link them. They are public for that.
+   ! (gfortran 14.2 is the compiler of MATLAB's MinGW-w64 for MEX files.)
+   public :: body_item_size, cvpool_context, daf_image_chars, daf_image_file_record, &
+             daf_image_slot, daf_load_image, daf_synthetic_slot, dwpool_context, file_closed, &
+             file_name, file_name_length, files_check, files_written, long_text, &
+             opened_by_pepper, pool_changed, sclk_partition_count, short_text, swpool_context, &
+             synthetic_named, text_length, units_check, upper, was_closed
+
    !> Number of entries the kernel pool's change log keeps; when it is full,
    !> the log is emptied and every variable counts as changed.
    integer, parameter :: change_log_size = 10000
