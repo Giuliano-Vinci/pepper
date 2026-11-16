@@ -2589,7 +2589,7 @@ contains
       c_pepper_dnearp = status_of(c_)
    end function c_pepper_dnearp
 
-   !> C interface of `dp2hx`: Convert a double precision number to an equivalent character string using a base 16 "scientific notation."  STRLEN     P   Max number of characters allowed in output string.
+   !> C interface of `dp2hx`: Convert a double precision number to an equivalent character string using a base 16 "scientific notation.".
    integer(c_int) function c_pepper_dp2hx ( ctx, number, hxstr_size, hxstr, hxssiz ) bind(c, name='pepper_dp2hx')
       type(c_ptr), value :: ctx  !! the context
       real(c_double), value :: number  !! D.p. number to be converted.

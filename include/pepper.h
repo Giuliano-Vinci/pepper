@@ -560,7 +560,7 @@ int pepper_dlaopn(void *ctx, const char *fname, const char *ftype, const char *i
 int pepper_dlatdr(void *ctx, double x, double y, double z, double *jacobi);
 /* dnearp: Compute the state (position and velocity) of an ellipsoid surface point nearest to the position component of a specified state. */
 int pepper_dnearp(void *ctx, const double *state, double a, double b, double c, double *dnear, double *dalt, int *found);
-/* dp2hx: Convert a double precision number to an equivalent character string using a base 16 "scientific notation."  STRLEN     P   Max number of characters allowed in output string. */
+/* dp2hx: Convert a double precision number to an equivalent character string using a base 16 "scientific notation.". */
 int pepper_dp2hx(void *ctx, double number, int hxstr_size, char *hxstr, int *hxssiz);
 /* dpfmt: Create a formatted string that represents a double precision number, using a format picture. */
 int pepper_dpfmt(void *ctx, double x, const char *pictur, int str_size, char *str);

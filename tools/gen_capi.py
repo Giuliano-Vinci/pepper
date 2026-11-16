@@ -240,6 +240,38 @@ HEADER = re.compile(r'^\s*(?:recursive\s+)?module\s+(?:(integer\(ip\)|real\(wp\)
                     r'(subroutine|function)\s+(\w+)\s*\(([^)]*)\)', re.I)
 
 
+IMPL = re.compile(r'^\s*(?:recursive\s+)?module\s+(?:(?:integer\(ip\)|real\(wp\)|logical)\s+)?'
+                  r'(?:subroutine|function)\s+(\w+)\s*\(', re.I)
+
+
+def implementation_docs():
+    """The summaries of the separate module procedures, from the docstrings of
+    their implementations (in the submodules; their interfaces have none):
+    procedure -> the first paragraph's lines."""
+    docs = {}
+    for f in sorted((ROOT / 'src').glob('*.f90')):
+        lines = f.read_text().split('\n')
+        for i, l in enumerate(lines):
+            m = IMPL.match(l)
+            if not m:
+                continue
+            block = []
+            k = i - 1
+            while k >= 0 and lines[k].strip().startswith('!>'):
+                block.insert(0, lines[k].strip()[2:].strip())
+                k -= 1
+            para = []
+            for t in block:
+                if not t:
+                    if para:
+                        break
+                    continue
+                para.append(t)
+            if para:
+                docs.setdefault(m.group(1).lower(), para)
+    return docs
+
+
 def parse_context_interfaces():
     """The context's procedures: binding name -> Proc."""
     lines = join_continuations((ROOT / 'src/pepper_instance_module.f90').read_text().split('\n'))
@@ -270,10 +302,12 @@ def parse_context_interfaces():
             i = j
         i += 1
     procs = {}
+    impl_docs = implementation_docs()
     for b, impl in binds.items():
         if impl not in ifs:
             continue
         kind, rtype, args, decl, doc = ifs[impl]
+        doc = doc or impl_docs.get(impl, [])
         if not args or args[0] != 'ctx':
             continue
         p = Proc(name=b, impl=impl, owner='ctx', args=[], doc=doc)
@@ -289,6 +323,7 @@ def parse_spice_methods():
     """The instance's procedures (spice_*): name -> Proc."""
     lines = join_continuations((ROOT / 'src/pepper_instance_module.f90').read_text().split('\n'))
     procs = {}
+    impl_docs = implementation_docs()
     for i, l in enumerate(lines):
         m = re.match(r'^\s*(?:module\s+)?subroutine spice_(\w+)\s*\(([^)]*)\)', l)
         if not m:
@@ -304,6 +339,7 @@ def parse_spice_methods():
         while not re.match(r'\s*end\s+subroutine', lines[j]):
             j += 1
         decl = parse_decls(lines[i + 1:j], set(args))
+        doc = doc or impl_docs.get('spice_' + name, [])
         p = Proc(name=name, impl='spice_' + name, owner='spice', args=[decl.get(a, Arg(a, 'other', '', [])) for a in args[1:]], doc=doc)
         procs[name] = p
     return procs
