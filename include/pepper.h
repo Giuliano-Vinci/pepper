@@ -78,6 +78,10 @@ typedef int (*pepper_bail_fn)(void *ctx, void *user);
    its registered frame; returns 0 if none at et. ctx is the context of the
    query (NULL if it is not one of the C interface). */
 typedef int (*pepper_state_fn)(void *ctx, void *user, int body, double et, double *state);
+/* The state and acceleration (9 values: km, km/s, km/s^2) of a programmatic
+   body, as pepper_state_fn; returns 0 if none at et (the queries asking for
+   accelerations then signal SPICE(NOACCELERATION)). */
+typedef int (*pepper_acc_fn)(void *ctx, void *user, int body, double et, double *state);
 /* The state transformation (column-major 6x6) from a programmatic frame to
    the frame *relative; returns 0 if none at et. */
 typedef int (*pepper_xform_fn)(void *ctx, void *user, int frame, double et, double *xform, int *relative);
@@ -147,6 +151,10 @@ void pepper_ftncls(int unit);
 /* user must stay valid until the body or frame is removed or replaced */
 int pepper_spice_add_ephemeris(void *spice, int body, int center, const char *frame,
                                double tbeg, double tend, pepper_state_fn fn, void *user);
+/* the same with the accelerations (acc_fn; NULL for none) */
+int pepper_spice_add_ephemeris_acc(void *spice, int body, int center, const char *frame,
+                                   double tbeg, double tend, pepper_state_fn fn, pepper_acc_fn acc_fn,
+                                   void *user);
 int pepper_spice_add_frame(void *spice, const char *name, int code, int center,
                            pepper_xform_fn fn, void *user);
 
@@ -177,6 +185,9 @@ int pepper_spice_load_kernel(void *spice, const char *name, void *builder, int k
    loaded; user valid while it is loaded); ident "" for the default. */
 int pepper_builder_add_ephemeris(void *ctx, void *builder, int body, int center, const char *frame,
                                  double tbeg, double tend, pepper_state_fn fn, void *user, const char *ident);
+int pepper_builder_add_ephemeris_acc(void *ctx, void *builder, int body, int center, const char *frame,
+                                     double tbeg, double tend, pepper_state_fn fn, pepper_acc_fn acc_fn,
+                                     void *user, const char *ident);
 int pepper_builder_add_frame(void *ctx, void *builder, const char *name, int code, int center,
                              pepper_xform_fn fn, void *user);
 /* A table of rotations from base to the frame at the n epochs (ET):
@@ -220,6 +231,8 @@ int pepper_prepare_state(void *ctx, const char *target, const char *observer, co
 void pepper_state_query_free(void *query);
 /* states double[n][6]; lts double[n] or NULL */
 int pepper_query_state(void *ctx, void *query, int n, const double *ets, double *states, double *lts);
+/* states and accelerations double[n][9] (correction 'NONE'); lts double[n] or NULL */
+int pepper_query_state_acc(void *ctx, void *query, int n, const double *ets, double *states, double *lts);
 int pepper_prepare_position(void *ctx, const char *target, const char *observer, const char *frame,
                             const char *abcorr, void **query);
 void pepper_position_query_free(void *query);
@@ -799,6 +812,8 @@ int pepper_etcal(void *ctx, double et, int calstr_size, char *calstr);
 int pepper_eul2m(void *ctx, double angle3, double angle2, double angle1, int axis3, int axis2, int axis1, double *r);
 /* eul2xf: Compute a state transformation from an Euler angle factorization of a rotation and the derivatives of those Euler angles. */
 int pepper_eul2xf(void *ctx, const double *eulang, int axisa, int axisb, int axisc, double *xform);
+/* eul2xf2: The 9x9 transformation of position, velocity and acceleration for a rotation given by Euler angles, their rates and their second derivatives (PEPPER): [[eul2xf]] extended with the rotation's second derivative (plans/acceleration_plan.md). */
+int pepper_eul2xf2(void *ctx, const double *eulang, int axisa, int axisb, int axisc, double *xform);
 /* ev2lin: **Deprecated:** This routine has been superseded by the SPICELIB routine [[evsgp4]]. */
 int pepper_ev2lin(void *ctx, double et, const double *geophs, const double *elems, double *state);
 /* evsgp4: Evaluate NORAD two-line element data for earth orbiting spacecraft. */
@@ -1301,6 +1316,10 @@ int pepper_spk14e(void *ctx, int handle);
 int pepper_spk_coverage(void *ctx, const char *file, int body, const double **intervals, int *intervals_rows, int *intervals_cols);
 /* spk_objects: The objects of an SPK file (PEPPER; [[spkobj]] without a set cell): their ID codes, sorted, without duplicates. */
 int pepper_spk_objects(void *ctx, const char *file, const int **ids, int *ids_n);
+/* spkacc: The state and acceleration of a target body relative to an observing body, by names (PEPPER; plans/acceleration_plan.md): [[spkezr]] extended with the acceleration, as [[spkacci]] extends [[spkez]]. */
+int pepper_spkacc(void *ctx, const char *targ, double et, const char *ref, const char *abcorr, const char *obs, double *state, double *lt);
+/* spkacci: The state and acceleration of a target body relative to an observing body, by ID codes (PEPPER; plans/acceleration_plan.md): [[spkez]] extended with the acceleration. */
+int pepper_spkacci(void *ctx, int targ, double et, const char *ref, const char *abcorr, int obs, double *state, double *lt);
 /* spkacs: Return the state (position and velocity) of a target body relative to an observer, optionally corrected for light time and stellar aberration, expressed relative to an inertial reference frame. */
 int pepper_spkacs(void *ctx, int targ, double et, const char *ref, const char *abcorr, int obs, double *starg, double *lt, double *dlt);
 /* spkapo: Return the position of a target body relative to an observer, optionally corrected for light time and stellar aberration. */
@@ -1507,6 +1526,8 @@ int pepper_swapai(void *ctx, int n, int locn, int m, int locm, int *array);
 int pepper_swpool(void *ctx, const char *agent, int nnames, int names_n, int names_width, const char *names);
 /* sxform: Return the state transformation matrix from one frame to another at a specified epoch. */
 int pepper_sxform(void *ctx, const char *from_, const char *to, double et, double *xform);
+/* sxform2: The transformation of position, velocity and acceleration from one frame to another at an epoch (PEPPER): [[sxform]] extended with the frame's angular acceleration (plans/acceleration_plan.md). */
+int pepper_sxform2(void *ctx, const char *from_, const char *to, double et, double *xform);
 /* szpool: Return the kernel pool size limitations. */
 int pepper_szpool(void *ctx, const char *name, int *n, int *found);
 /* tangpt: Compute, for a given observer, ray emanating from the observer, and target, the "tangent point": the point on the ray nearest to the target's surface. */
@@ -1699,6 +1720,8 @@ int pepper_bsrchi(int value, int ndim, const int *array, int *fresult);
 int pepper_chbder(const double *cp, int degp, const double *x2s, double x, int nderiv, double *partdp, double *dpdxs);
 /* chbint: Return the value of a polynomial and its derivative, evaluated at the input X, using the coefficients of the Chebyshev expansion of the polynomial. */
 int pepper_chbint(const double *cp, int degp, const double *x2s, double x, double *p, double *dpdx);
+/* chbint2: Value, first and second derivatives of a Chebyshev polynomial expansion (PEPPER): [[chbint]] extended with the second derivative, by one more column of Clenshaw's recurrence (that of [[chbder]] with NDERIV = 2). */
+int pepper_chbint2(const double *cp, int degp, const double *x2s, double x, double *p, double *dpdx, double *d2pdx2);
 /* chbval: Return the value of a polynomial evaluated at the input X using the coefficients for the Chebyshev expansion of the polynomial. */
 int pepper_chbval(const double *cp, int degp, const double *x2s, double x, double *p);
 /* cmprss: Compress a character string by removing occurrences of more than N consecutive occurrences of a specified character. */

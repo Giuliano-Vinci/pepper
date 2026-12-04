@@ -1079,7 +1079,7 @@ def py_doc(p, params, aligned, outs, found):
     else:
         lines.append(p.name)
     lines.append('')
-    if '_' not in p.name:
+    if '_' not in p.name and '(PEPPER' not in lines[0]:     # (PEPPER's own routines: no NAIF page)
         lines.append(f'https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/{p.name}.html')
         lines.append('')
     for pn, a, d in params:
@@ -1403,6 +1403,7 @@ VECTORIZED = {
     'scs2e': ('sclkch',), 'sct2e': ('sclkdp',), 'spkapo': ('et',), 'spkcpo': ('et',), 'spkcpt': ('et',),
     'spkcvo': ('et',), 'spkcvt': ('et',), 'spkez': ('et',), 'spkezp': ('et',), 'spkezr': ('et',),
     'spkgeo': ('et',), 'spkgps': ('et',), 'spkpos': ('et',), 'spkpvn': ('et',), 'spkssb': ('et',),
+    'spkacc': ('et',), 'spkacci': ('et',), 'sxform2': ('et',), 'eul2xf2': ('eulang',),
     'str2et': ('timstr',), 'sincpt': ('et',), 'subpnt': ('et',), 'subslr': ('et',), 'sxform': ('et',),
     'timout': ('et',), 'trgsep': ('et',), 'unitim': ('epoch',), 'utc2et': ('utcstr',),
     'azlcpo': ('et', 'obspos'), 'occult': ('et',), 'phaseq': ('et',), 'tangpt': ('et',),
@@ -1441,7 +1442,7 @@ VEC_PEPPER = {'prop2b', 'eqncpv', 'dpspce', 'tipbod', 'tisbod', 'bodeul', 'pxfrm
               'spkacs', 'spkaps', 'spkapp', 'sce2t', 'nearpt', 'surfpt', 'surfnm', 'npedln', 'edpnt', 'drdlat',
               'drdcyl', 'drdsph', 'drdgeo', 'drdpgr', 'drdazl', 'dlatdr', 'dcyldr', 'dsphdr', 'dgeodr', 'dpgrdr',
               'dazldr', 'axisar', 'rotate', 'rotvec', 'eul2m', 'eul2xf', 'stelab', 'stlabx', 'm2eul', 'xf2eul',
-              'm2q', 'q2m', 'xf2rav', 'rav2xf', 'raxisa', 'invstm'}
+              'm2q', 'q2m', 'xf2rav', 'rav2xf', 'raxisa', 'invstm', 'spkacc', 'spkacci', 'sxform2', 'eul2xf2'}
 # Routines evaluated at every pair (epoch, vector) of their two arrays, as
 # cyice does: results (n epochs, m vectors, ...).
 VEC_OUTER = {'azlcpo', 'illumf', 'illumg', 'ilumin'}

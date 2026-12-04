@@ -83,8 +83,10 @@ module pepper_capi_core
    type, extends(ephemeris_provider) :: capi_ephemeris
       type(c_funptr) :: fn = c_null_funptr  !! the function ([[pepper_state_fn]])
       type(c_ptr) :: user = c_null_ptr  !! its data
+      type(c_funptr) :: acc_fn = c_null_funptr  !! the state and acceleration function ([[pepper_acc_fn]]), or null
    contains
       procedure :: state => capi_ephemeris_state
+      procedure :: acceleration => capi_ephemeris_acceleration
    end type capi_ephemeris
 
    !> A kernel loader whose reading is done by C functions
@@ -199,6 +201,17 @@ module pepper_capi_core
          real(c_double), value :: et  !! the epoch (TDB seconds past J2000)
          real(c_double), intent(out) :: state(6)  !! the state (km, km/s)
       end function pepper_state_fn
+
+      !> The state and acceleration of a programmatic body (9 values: km,
+      !> km/s, km/s^2). Returns 0 if none is available at `et`.
+      integer(c_int) function pepper_acc_fn ( ctx, user, body, et, state ) bind(c)
+         import :: c_ptr, c_double, c_int
+         type(c_ptr), value :: ctx  !! the context of the query (null outside the C interface)
+         type(c_ptr), value :: user  !! the caller's data
+         integer(c_int), value :: body  !! the body's ID code
+         real(c_double), value :: et  !! the epoch (TDB seconds past J2000)
+         real(c_double), intent(out) :: state(9)  !! the state and acceleration
+      end function pepper_acc_fn
 
       !> The state transformation of a programmatic frame: from the frame
       !> to the frame `relative` (column-major 6x6). Returns 0 if none is
@@ -1047,6 +1060,35 @@ contains
       found = fn(handle, self%user, body, et, state) /= 0
    end subroutine capi_ephemeris_state
 
+   !> [[ephemeris_provider]]'s acceleration of the C interface: calls the
+   !> acceleration function (none if it is null).
+   subroutine capi_ephemeris_acceleration ( self, ctx, body, et, state, acc, found )
+      class(capi_ephemeris), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: body  !! the body's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: state(6)  !! the state
+      real(wp), intent(out) :: acc(3)  !! the acceleration
+      logical, intent(out) :: found  !! a state and an acceleration are available at ET
+      procedure(pepper_acc_fn), pointer :: fn
+      type(c_ptr) :: handle
+      real(c_double) :: s9(9)
+      state = 0.0_wp
+      acc   = 0.0_wp
+      found = .false.
+      if ( .not. c_associated(self%acc_fn) ) return
+      handle = c_null_ptr
+      select type (ctx)
+      type is (capi_context)
+         handle = ctx%self
+      end select
+      call c_f_procpointer(self%acc_fn, fn)
+      s9 = 0.0_wp
+      found = fn(handle, self%user, body, et, s9) /= 0
+      state = s9(1:6)
+      acc   = s9(7:9)
+   end subroutine capi_ephemeris_acceleration
+
    !> [[frame_provider]]'s transform of the C interface: calls the C
    !> function, with the context's handle if it is one of the C interface.
    subroutine capi_frame_transform ( self, ctx, frame, et, xform, relative, found )
@@ -1238,6 +1280,39 @@ contains
       end if
       pepper_builder_add_ephemeris = status_of(c)
    end function pepper_builder_add_ephemeris
+
+   !> Add a programmatic ephemeris with accelerations to a builder (PEPPER):
+   !> as [[pepper_builder_add_ephemeris]], with `acc_fn` as for
+   !> [[pepper_spice_add_ephemeris_acc]].
+   integer(c_int) function pepper_builder_add_ephemeris_acc ( ctx, builder, body, center, frame, tbeg, tend, &
+         fn, acc_fn, user, ident ) bind(c, name='pepper_builder_add_ephemeris_acc')
+      type(c_ptr), value :: ctx  !! a context (for the errors)
+      type(c_ptr), value :: builder  !! the builder
+      integer(c_int), value :: body  !! the body
+      integer(c_int), value :: center  !! its center
+      character(kind=c_char), intent(in) :: frame(*)  !! the frame of the states
+      real(c_double), value :: tbeg  !! start of the coverage
+      real(c_double), value :: tend  !! end of the coverage
+      type(c_funptr), value :: fn  !! the state function ([[pepper_state_fn]])
+      type(c_funptr), value :: acc_fn  !! the state and acceleration function ([[pepper_acc_fn]]), or null
+      type(c_ptr), value :: user  !! their data
+      character(kind=c_char), intent(in) :: ident(*)  !! the segment identifier ("" : the default)
+      type(capi_context), pointer :: c
+      type(kernel_builder), pointer :: kb
+      character(:), allocatable :: f_frame, f_ident
+      c => context_of(ctx)
+      call c_f_pointer(builder, kb)
+      call c_to_f(frame, f_frame)
+      call c_to_f(ident, f_ident)
+      if (len(f_ident) == 0) then
+         call kb%add_ephemeris(c, int(body, ip), int(center, ip), f_frame, tbeg, tend, &
+                               capi_ephemeris(fn=fn, user=user, acc_fn=acc_fn))
+      else
+         call kb%add_ephemeris(c, int(body, ip), int(center, ip), f_frame, tbeg, tend, &
+                               capi_ephemeris(fn=fn, user=user, acc_fn=acc_fn), ident=f_ident)
+      end if
+      pepper_builder_add_ephemeris_acc = status_of(c)
+   end function pepper_builder_add_ephemeris_acc
 
    !> Add a programmatic frame to a builder (`kernel_builder%add_frame`):
    !> `fn(ctx, user, frame, et, xform, relative)` as for
@@ -1561,6 +1636,29 @@ contains
       pepper_spice_add_ephemeris = spice_status(s)
    end function pepper_spice_add_ephemeris
 
+   !> Add a programmatic ephemeris with accelerations (PEPPER): as
+   !> [[pepper_spice_add_ephemeris]], and `acc_fn(ctx, user, body, et,
+   !> state)` gives the state and acceleration (9 values) for the queries
+   !> that ask for accelerations ([[spkacc]]); null for none.
+   integer(c_int) function pepper_spice_add_ephemeris_acc ( spice, body, center, frame, tbeg, tend, fn, acc_fn, &
+         user ) bind(c, name='pepper_spice_add_ephemeris_acc')
+      type(c_ptr), value :: spice  !! the instance
+      integer(c_int), value :: body  !! the body's ID code
+      integer(c_int), value :: center  !! the ID code of its center
+      character(kind=c_char), intent(in) :: frame(*)  !! the frame of the states
+      real(c_double), value :: tbeg  !! start of the coverage (TDB seconds past J2000)
+      real(c_double), value :: tend  !! end of the coverage
+      type(c_funptr), value :: fn  !! the state function ([[pepper_state_fn]])
+      type(c_funptr), value :: acc_fn  !! the state and acceleration function ([[pepper_acc_fn]]), or null
+      type(c_ptr), value :: user  !! their data
+      type(pepper_instance), pointer :: s
+      character(:), allocatable :: f_frame
+      s => spice_of(spice)
+      call c_to_f(frame, f_frame)
+      call s%add_ephemeris(body, center, f_frame, tbeg, tend, capi_ephemeris(fn=fn, user=user, acc_fn=acc_fn))
+      pepper_spice_add_ephemeris_acc = spice_status(s)
+   end function pepper_spice_add_ephemeris_acc
+
    !> Add a programmatic frame whose transformations come from a C function
    !> (see `spice%add_frame`). `user` must stay valid until the frame is
    !> removed (remove_frame, kclear) or replaced.
@@ -1653,6 +1751,34 @@ contains
       end if
       pepper_query_state = status_of(c)
    end function pepper_query_state
+
+   !> Evaluate a prepared state query with accelerations at `n` epochs
+   !> (PEPPER): `states` `[n][9]` (position, velocity, acceleration; as
+   !> [[spkacc]], correction 'NONE'), `lts` `[n]` (or null).
+   integer(c_int) function pepper_query_state_acc ( ctx, query, n, ets, states, lts ) &
+         bind(c, name='pepper_query_state_acc')
+      type(c_ptr), value :: ctx  !! the context
+      type(c_ptr), value :: query  !! the query
+      integer(c_int), value :: n  !! the number of epochs
+      real(c_double), intent(in) :: ets(n)  !! the epochs
+      real(c_double), intent(out) :: states(9, n)  !! the states and accelerations
+      type(c_ptr), value :: lts  !! the light times (`n`), or null
+      type(capi_context), pointer :: c
+      type(state_query), pointer :: q
+      real(c_double), pointer :: f_lts(:)
+      real(wp) :: lt
+      integer :: k
+      c => context_of(ctx)
+      call c_f_pointer(query, q)
+      f_lts => null()
+      if (c_associated(lts)) call c_f_pointer(lts, f_lts, [n])
+      do k = 1, n
+         call c%query_state(q, ets(k), states(1:6, k), lt, states(7:9, k))
+         if (c%failed()) exit
+         if (associated(f_lts)) f_lts(k) = lt
+      end do
+      pepper_query_state_acc = status_of(c)
+   end function pepper_query_state_acc
 
    !> A prepared position query (see `ctx%prepare_position`): freed with
    !> [[pepper_position_query_free]]. Used by one context (thread) at a time.

@@ -951,6 +951,21 @@ contains
       !>     of the body with a given ID are stored.
       module subroutine tisbod ( ctx, ref, body, et, tsipm )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      character(*), intent(in) :: ref  !! ID of inertial reference frame to transform from
+      integer(ip), intent(in) :: body  !! ID code of body
+      real(wp), intent(in) :: et  !! Epoch of transformation
+      real(wp), intent(out) :: tsipm   ( 6,6 )  !! Transformation (state), inertial to prime meridian
+      call tisbod_acc ( ctx, ref, body, et, tsipm )
+      end subroutine tisbod
+
+      !> [[tisbod]] with the second derivative of the rotation (PEPPER): the
+      !> same transformation, to the last bit, and with DDR present the
+      !> rotation's second derivative, from the binary PCK record or the
+      !> text PCK's polynomials and series (plans/acceleration_plan.md).
+      module subroutine tisbod_acc ( ctx, ref, body, et, tsipm, ddr )
+      use pepper_kinds, only: ip, wp
       use pepper_constants, only: halfpi, j2000, rpd, spd, twopi
       use pepper_math, only: mxm, vdotg
       use pepper_strings, only: suffix, repmi_inplace
@@ -963,7 +978,11 @@ contains
       integer(ip), intent(in) :: body  !! ID code of body
       real(wp), intent(in) :: et  !! Epoch of transformation
       real(wp), intent(out) :: tsipm   ( 6,6 )  !! Transformation (state), inertial to prime meridian
+      real(wp), intent(out), optional :: ddr(3,3)  !! (PEPPER) the second derivative of the rotation from REF to the body-fixed frame (present: computed)
       real(wp), allocatable :: sinth(:), costh(:), dsinth(:), dcosth(:)
+      real(wp), allocatable :: d2sinth(:), d2costh(:)  !! (PEPPER) second derivatives of the sines and cosines
+      real(wp) :: d2theta, d2ra, d2dec, d2w  !! (PEPPER) second derivatives
+      real(wp) :: xddr ( 3, 3 )  !! (PEPPER)
       real(wp) :: dpval_1(1)  !! one-element copy of dpval (array argument)
       integer(ip) :: pcref_1(1)  !! one-element copy of pcref (array argument)
       real(wp) :: pckepc_1(1)  !! one-element copy of pckepc (array argument)
@@ -1095,7 +1114,8 @@ contains
 !     Get state transformation matrix from high precision PCK file, if
 !     available.
 !
-      call pckmat ( ctx, body, et, pcref, tsipm, found )
+      if ( present(ddr) ) ddr = 0.0_wp
+      call pckmat_acc ( ctx, body, et, pcref, tsipm, found, ddr )
 
       if ( .not. found ) then
 !
@@ -1531,6 +1551,7 @@ contains
 !        as appropriate.
 !
          allocate ( sinth(bnphas(at)), costh(bnphas(at)), dsinth(bnphas(at)), dcosth(bnphas(at)) )
+         if ( present(ddr) ) allocate ( d2sinth(bnphas(at)), d2costh(bnphas(at)) )
          do i = 1, bnphas(at)
 
             if ( bnphco(at) == 2 ) then
@@ -1597,6 +1618,24 @@ contains
             dsinth(i) =  costmp * dtheta
             dcosth(i) = -sintmp * dtheta
 
+            if ( present(ddr) ) then
+!
+!              PEPPER: the second derivatives of the sines and cosines.
+!              The angle's second derivative comes from its terms of
+!              degree 2 and higher (TC = EPOCH/T).
+!
+               d2theta = 0.0_wp
+               do j = 3, bnphco(at)
+                  k       = j + bnphco(at)*(i-1)
+                  l       = j - 1
+                  d2theta = d2theta + &
+                            ( l * (l-1) * tc**(l-2) * bang(at)%t(k) ) / t**2
+               end do
+               d2theta    = d2theta * rpd
+               d2sinth(i) = -sintmp * dtheta**2 + costmp * d2theta
+               d2costh(i) = -costmp * dtheta**2 - sintmp * d2theta
+            end if
+
          end do
 
 !
@@ -1631,6 +1670,20 @@ contains
          dphi    =   dra
          ddelta  = - ddec
 
+         if ( present(ddr) ) then
+!
+!           PEPPER: the second derivatives of RA, DEC and W (degrees, then
+!           radians): the quadratic terms of the polynomials, and the
+!           nutation and libration terms.
+!
+            d2ra  = 2.0_wp*brcoef(2,at) / t**2 + vdotg ( bang(at)%a, d2sinth, bna(at) )
+            d2dec = 2.0_wp*bdcoef(2,at) / t**2 + vdotg ( bang(at)%d, d2costh, bnd(at) )
+            d2w   = 2.0_wp*bwcoef(2,at) / d**2 + vdotg ( bang(at)%w, d2sinth, bnw(at) )
+            d2ra  = d2ra  * rpd
+            d2dec = d2dec * rpd
+            d2w   = d2w   * rpd
+         end if
+
          if ( ctx%failed() ) return
 
 !
@@ -1655,6 +1708,15 @@ contains
 !            -            -
 !
          call eul2xf ( ctx, eulsta, 3, 1, 3, tsipm )
+
+         if ( present(ddr) ) then
+!
+!           PEPPER: the second derivative of TIPM, from the Euler angles
+!           (W, DELTA, PHI about 3, 1, 3), their rates and their second
+!           derivatives (DELTA = HALFPI - DEC, PHI = RA + HALFPI).
+!
+            call euler_rddot ( eulsta(1:3), eulsta(4:6), [d2w, -d2dec, d2ra], 3_ip, 1_ip, 3_ip, ddr )
+         end if
 
       end if
 
@@ -1697,6 +1759,10 @@ contains
 !
          call mxm ( tipm,  req2pc, xtipm  )
          call mxm ( dtipm, req2pc, xdtipm )
+         if ( present(ddr) ) then
+            call mxm ( ddr, req2pc, xddr )
+            ddr = xddr
+         end if
 
 !
 !        Replace the non-zero blocks of TSIPM. This gives us the
@@ -1721,7 +1787,7 @@ contains
 !
       return
       end associate
-      end subroutine tisbod
+      end subroutine tisbod_acc
 
       !> Find the position rotation matrix from a Text Kernel (TK) frame
       !> with the specified frame class ID to its base frame.
@@ -6927,6 +6993,22 @@ contains
       !>-    SPICELIB Version 1.0.0, 19-SEP-1995 (WLT)
       recursive module subroutine spkpvn ( ctx, handle, descr, et, ref, state, center )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: handle  !! File handle.
+      real(wp), intent(in) :: descr    ( 5 )  !! Segment descriptor.
+      real(wp), intent(in) :: et  !! Target epoch.
+      integer(ip), intent(out) :: ref  !! Target reference frame.
+      real(wp), intent(out) :: state    ( 6 )  !! Position, velocity.
+      integer(ip), intent(out) :: center  !! Center of state.
+      call spkpvn_acc ( ctx, handle, descr, et, ref, state, center )
+      end subroutine spkpvn
+
+      !> [[spkpvn]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      recursive module subroutine spkpvn_acc ( ctx, handle, descr, et, ref, state, center, acc )
+      use pepper_kinds, only: ip, wp
       use pepper_inc_spkrec
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
@@ -6936,6 +7018,7 @@ contains
       integer(ip), intent(out) :: ref  !! Target reference frame.
       real(wp), intent(out) :: state    ( 6 )  !! Position, velocity.
       integer(ip), intent(out) :: center  !! Center of state.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
 !
 !     Some local space is needed in which to return records, and
@@ -6976,15 +7059,15 @@ contains
 !
       if ( type == 01 ) then
          call spkr01 ( ctx, handle, descr, et, record         )
-         call spke01 ( ctx,                et, record, state  )
+         call spke01_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 02 ) then
          call spkr02 ( ctx, handle, descr, et, record         )
-         call spke02 ( ctx,                et, record, state  )
+         call spke02_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 03 ) then
          call spkr03 ( ctx, handle, descr, et, record         )
-         call spke03 ( ctx,                et, record, state  )
+         call spke03_acc ( ctx,            et, record, state, acc )
 
 !
 !     Type 04 is not officially part of the library.
@@ -6995,27 +7078,31 @@ contains
 
       else if ( type == 05 ) then
          call spkr05 ( ctx, handle, descr, et, record         )
-         call spke05 ( ctx,                et, record, state  )
+         call spke05_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 08 ) then
          call spkr08 ( ctx, handle, descr, et, record         )
-         call spke08 ( ctx,                et, record, state  )
+         call spke08_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 09 ) then
          call spkr09 ( ctx, handle, descr, et, record         )
-         call spke09 ( ctx,                et, record, state  )
+         call spke09_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 10 ) then
          call spkr10 ( ctx, handle, descr, et, record         )
+         if ( present(acc) ) then
+            call no_acceleration ( 10_ip )
+            return
+         end if
          call spke10 ( ctx,                et, record, state  )
 
       else if ( type == 12 ) then
          call spkr12 ( ctx, handle, descr, et, record         )
-         call spke12 ( ctx,                et, record, state  )
+         call spke12_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 13 ) then
          call spkr13 ( ctx, handle, descr, et, record         )
-         call spke13 ( ctx,                et, record, state  )
+         call spke13_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 14 ) then
 !
@@ -7046,38 +7133,46 @@ contains
          end if
 
          call spkr14 ( ctx, handle, descr, et, record         )
-         call spke14 ( ctx,                et, record, state  )
+         call spke14_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 15 ) then
          call spkr15 ( ctx, handle, descr, et, record         )
+         if ( present(acc) ) then
+            call no_acceleration ( 15_ip )
+            return
+         end if
          call spke15 ( ctx,                et, record, state  )
 
       else if ( type == 17 ) then
          call spkr17 ( ctx, handle, descr, et, record         )
+         if ( present(acc) ) then
+            call no_acceleration ( 17_ip )
+            return
+         end if
          call spke17 ( ctx,                et, record, state  )
 
       else if ( type == 18 ) then
          call spkr18 ( ctx, handle, descr, et, record         )
-         call spke18 ( ctx,                et, record, state  )
+         call spke18_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 19) then
          call spkr19 ( ctx, handle, descr, et, record         )
-         call spke19 ( ctx,                et, record, state  )
+         call spke19_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 20) then
          call spkr20 ( ctx, handle, descr, et, record         )
-         call spke20 ( ctx,                et, record, state  )
+         call spke20_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 21) then
          call spkr21 ( ctx, handle, descr, et, record         )
-         call spke21 ( ctx,                et, record, state  )
+         call spke21_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 100 ) then
 !
 !        PEPPER: a programmatic ephemeris (ADD_EPHEMERIS): the virtual
 !        segment's provider.
 !
-         call provided_state ( ctx, handle, et, state )
+         call provided_state ( ctx, handle, et, state, acc )
 
       else
          call ctx%setmsg ( 'SPK type # is not supported in your ' &
@@ -7091,7 +7186,23 @@ contains
       end if
 
       return
-      end subroutine spkpvn
+      contains
+
+      !> Signal that the segment's type gives no acceleration (PEPPER).
+      subroutine no_acceleration ( segtyp )
+      integer(ip), intent(in) :: segtyp  !! the segment's type
+      call ctx%setmsg ( 'The SPK segment of body # (center #, frame #) ' &
+      //            'in # is of type #, which gives no acceleration: ' &
+      //            'its model has no second derivative in PEPPER.' )
+      call ctx%errint ( '#', ic(1) )
+      call ctx%errint ( '#', ic(2) )
+      call ctx%errint ( '#', ic(3) )
+      call ctx%errhan ( '#', handle )
+      call ctx%errint ( '#', segtyp )
+      call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+      end subroutine no_acceleration
+
+      end subroutine spkpvn_acc
 
       !> Return switch frame state or position transformation matrix.
       !>
@@ -7317,13 +7428,17 @@ contains
       class(pepper_context), intent(inout) :: ctx  !! the context
       integer(ip), intent(in) :: infrm  !! Frame ID code of switch frame.
       real(wp), intent(in) :: et  !! Time, expressed as seconds past J2000 TDB.
-      integer(ip), intent(in) :: ndim  !! Dimension: 3 or 6.
+      integer(ip), intent(in) :: ndim  !! Dimension: 3 or 6 (PEPPER: or 9, with the second derivative).
       real(wp), intent(out) :: xform ( ndim, ndim )  !! Transformation from switch to selected base frame.
       integer(ip), intent(out) :: outfrm  !! ID code of selected base frame.
       logical, intent(out) :: found  !! Flag indicating whether transformation was found.
       integer(ip), parameter :: j2code = 1
       integer(ip), parameter :: d3 = 3
       integer(ip), parameter :: d6 = 6
+      integer(ip), parameter :: d9 = 9  !! (PEPPER) position, velocity and acceleration
+      real(wp), parameter :: zero3(3, 3) = 0.0_wp  !! (PEPPER)
+      real(wp) :: ddr    ( 3, 3 )  !! (PEPPER) the second derivative of a PCK rotation
+      real(wp) :: x9     ( 9, 9 )  !! (PEPPER)
       real(wp) :: rmat   ( 3, 3 )
       real(wp) :: tsipm  ( 6, 6 )
       integer(ip) :: basidx
@@ -7418,10 +7533,10 @@ contains
 !
 !     Check the transformation dimension.
 !
-      if (  ( ndim /= d3 ) .and. ( ndim /= d6 )  ) then
+      if (  ( ndim /= d3 ) .and. ( ndim /= d6 ) .and. ( ndim /= d9 )  ) then
 
          call ctx%setmsg ( 'Transformation dimension must ' &
-         //            'be 3 or 6 but was #.'           )
+         //            'be 3, 6 or 9 but was #.'        )
          call ctx%errint ( '#', ndim                        )
          call ctx%sigerr ( 'SPICE(BADDIMENSION)'            )
          return
@@ -7597,7 +7712,22 @@ contains
 !              frame's base frame and the frame ID of the CK frame's
 !              base frame.
 !
-               if ( ndim == d6 ) then
+               if ( ndim == d9 ) then
+!
+!                 PEPPER: CK frames have no second derivative (yet).
+!
+                  call ctx%setmsg ( 'The switch frame # selects a CK ' &
+                  //            'base frame (class ID #) at ET #, whose ' &
+                  //            'orientation has no second derivative in ' &
+                  //            'PEPPER: no acceleration can be given ' &
+                  //            'through it.' )
+                  call ctx%errint ( '#', infrm )
+                  call ctx%errint ( '#', clsids(basidx) )
+                  call ctx%errdp  ( '#', et )
+                  call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+                  found = .false.
+                  return
+               else if ( ndim == d6 ) then
 
                   call ckfxfm ( ctx, clsids(basidx), et, &
                                 xform, outfrm,  found )
@@ -7660,7 +7790,9 @@ contains
 
                end if
 
-               if ( ndim == d6 ) then
+               if ( ndim == d9 ) then
+                  call xform9_build ( rmat, zero3, zero3, xform )
+               else if ( ndim == d6 ) then
 
                   do i = 1,3
                      do j = 1,3
@@ -7680,7 +7812,11 @@ contains
 
             else if ( clsses(basidx) == pck ) then
 
-               if ( ndim == d6 ) then
+               if ( ndim == d9 ) then
+                  call tisbod_acc ( ctx, 'J2000', clsids(basidx), et, tsipm, ddr )
+                  call xform9_build ( tsipm(1:3,1:3), tsipm(4:6,1:3), ddr, x9 )
+                  call xform9_invert ( x9, xform )
+               else if ( ndim == d6 ) then
 
                   call tisbod ( ctx, 'J2000', clsids(basidx), et, tsipm )
                   call invstm ( ctx, tsipm, xform )
@@ -7718,7 +7854,9 @@ contains
 
                end if
 
-               if ( ndim == d6 ) then
+               if ( ndim == d9 ) then
+                  call xform9_build ( rmat, zero3, zero3, xform )
+               else if ( ndim == d6 ) then
 
                   do i = 1,3
                      do j = 1,3
@@ -7741,7 +7879,12 @@ contains
 !              For other non-CK frames---switch and dynamic---we just
 !              return the base frame and the identity matrix.
 !
-               if ( ndim == d6 ) then
+               if ( ndim == d9 ) then
+                  xform = 0.0_wp
+                  do i = 1, 9
+                     xform(i,i) = 1.0_wp
+                  end do
+               else if ( ndim == d6 ) then
 
                   xform = xident
                else

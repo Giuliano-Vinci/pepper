@@ -8755,6 +8755,20 @@ contains
       real(wp), intent(in) :: et  !! Target epoch.
       real(wp), intent(in) :: record   ( * )  !! Data record.
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+      call spke01_acc ( ctx, et, record, state )
+      end subroutine spke01
+
+      !> [[spke01]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke01_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Target epoch.
+      real(wp), intent(in) :: record   ( * )  !! Data record.
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
       real(wp) :: tl_1(1)  !! one-element copy of tl (array argument)
       integer(ip) :: j
       real(wp) :: delta
@@ -8776,6 +8790,7 @@ contains
       real(wp) :: wc       (   13 )
       real(wp) :: refvel   (    3 )
       real(wp) :: w        (   17 )
+      real(wp) :: rho      (   15 )  !! (PEPPER) the coefficients of the acceleration
       if ( ctx%failed() ) return
 
 !     PEPPER: FC(1) is always 1 (SPICELIB set it with DATA); the other
@@ -8918,13 +8933,34 @@ contains
 
       end do
 
+      if ( present(acc) ) then
+!
+!        PEPPER: the acceleration, the interpolating polynomial of the
+!        difference table itself (no integration). Its coefficients are
+!        Shampine and Gordon's RHO (the derivative in their INTRP):
+!        RHO(1) = 1, RHO(J+1) = FC(J+1) * RHO(J), with FC(J+1) their GAMMA.
+!
+         rho(1) = 1.0_wp
+         do j = 1, kqmax1 - 2
+            rho(j+1) = fc(j+1)*rho(j)
+         end do
+         do i = 1, 3
+            kqq = kq(i)
+            sum = 0.0_wp
+            do j = kqq, 1, -1
+               sum = sum + dt(j,i)*rho(j)
+            end do
+            acc(i) = sum
+         end do
+      end if
+
 !
 !     That's all folks.  We don't know why we did anything, but
 !     at least we can tell structurally what we did.
 !
 
       return
-      end subroutine spke01
+      end subroutine spke01_acc
 
       !> Evaluate a single data record from an PCK or SPK segment of type
       !> 2 (Chebyshev Polynomials, 3 components).
@@ -9089,11 +9125,25 @@ contains
       !>-    SPICELIB Version 1.0.0, 31-JAN-1990 (RET)
       module subroutine spke02 ( ctx, et, record, xyzdot )
       use pepper_kinds, only: ip, wp
-      use pepper_math, only: chbint
+      implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       real(wp), intent(in) :: et  !! Evaluation epoch.
       real(wp), intent(in) :: record   ( * )  !! Data record.
       real(wp), intent(out) :: xyzdot   ( 6 )  !! Three function components and their derivatives.
+      call spke02_acc ( ctx, et, record, xyzdot )
+      end subroutine spke02
+
+      !> [[spke02]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke02_acc ( ctx, et, record, xyzdot, acc )
+      use pepper_kinds, only: ip, wp
+      use pepper_math, only: chbint, chbint2
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Evaluation epoch.
+      real(wp), intent(in) :: record   ( * )  !! Data record.
+      real(wp), intent(out) :: xyzdot   ( 6 )  !! Three function components and their derivatives.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
       integer(ip) :: cofloc
       integer(ip) :: degp
       integer(ip) :: i
@@ -9157,12 +9207,21 @@ contains
 !
 !        Note that CHBINT is "error free."
 !
-         call chbint ( record( cofloc ),  degp,       record( 2 ), &
-                       et,                xyzdot(i),  xyzdot(i + 3)  )
+         if ( present(acc) ) then
+!
+!           PEPPER: the second derivative too (CHBINT2: the same position
+!           and velocity as CHBINT).
+!
+            call chbint2 ( record( cofloc ),  degp,       record( 2 ), &
+                           et,                xyzdot(i),  xyzdot(i + 3), acc(i) )
+         else
+            call chbint ( record( cofloc ),  degp,       record( 2 ), &
+                          et,                xyzdot(i),  xyzdot(i + 3)  )
+         end if
       end do
 
       return
-      end subroutine spke02
+      end subroutine spke02_acc
 
       !> Evaluate a single SPK data record from a segment of type 3
       !> (Chebyshev Polynomials, position and velocity).
@@ -9331,12 +9390,26 @@ contains
       !>-    SPICELIB Version 1.0.0, 31-JAN-1990 (RET)
       module subroutine spke03 ( ctx, et, record, state )
       use pepper_kinds, only: ip, wp
-      use pepper_math, only: chbval
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       real(wp), intent(in) :: et  !! Evaluation epoch.
       real(wp), intent(in) :: record   ( * )  !! Data record.
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+      call spke03_acc ( ctx, et, record, state )
+      end subroutine spke03
+
+      !> [[spke03]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke03_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
+      use pepper_math, only: chbint, chbval
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Evaluation epoch.
+      real(wp), intent(in) :: record   ( * )  !! Data record.
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
       integer(ip) :: ncof
       integer(ip) :: degp
@@ -9404,8 +9477,20 @@ contains
                        state( i )                               )
       end do
 
+      if ( present(acc) ) then
+!
+!        PEPPER: the acceleration, the derivative of the velocity series
+!        (CHBINT's value is CHBVAL's to the last bit: the same velocity).
+!
+         do i = 1, 3
+            cofloc = ncof*( i + 2 ) + 4
+            call chbint ( record( cofloc ), degp, record( 2 ), et, &
+                          state( i+3 ), acc( i )                   )
+         end do
+      end if
+
       return
-      end subroutine spke03
+      end subroutine spke03_acc
 
       !> Evaluate a single SPK data record from a segment of type 8
       !> (equally spaced discrete states, interpolated by Lagrange
@@ -9547,12 +9632,26 @@ contains
       !>        in XPOSEG and LGRESP calls.
       module subroutine spke08 ( ctx, et, record, state )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Target epoch.
+      real(wp), intent(in) :: record ( * )  !! Data record.
+      real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+      call spke08_acc ( ctx, et, record, state )
+      end subroutine spke08
+
+      !> [[spke08]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke08_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
       use pepper_inc_spkrec
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       real(wp), intent(in) :: et  !! Target epoch.
       real(wp), intent(in) :: record ( * )  !! Data record.
       real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 !
 !     Indices of input record elements:
 !
@@ -9578,6 +9677,10 @@ contains
 !     Initialize the workspace array to suppress compiler warnings.
 !
       real(wp) :: work   ( maxrec )
+      real(wp) :: xvals  ( maxrec )  !! (PEPPER) the abscissas
+      real(wp) :: dwork  ( 2*maxrec )  !! (PEPPER) LGRIND's work space
+      real(wp) :: p  !! (PEPPER) a velocity component
+      integer(ip) :: j
       if ( ctx%failed() ) return
 
 !
@@ -9604,8 +9707,23 @@ contains
                                 et              )
       end do
 
+      if ( present(acc) ) then
+!
+!        PEPPER: the acceleration, the derivative of the velocity's
+!        interpolating polynomial (LGRIND on the abscissas of the equal
+!        steps).
+!
+         do j = 1, n
+            xvals(j) = record(begidx) + (j-1)*record(stpidx)
+         end do
+         do i = 4, 6
+            ystart = 1  +  ( (i-1) * n )
+            call lgrind ( ctx, n, xvals, locrec(ystart), dwork, et, p, acc(i-3) )
+         end do
+      end if
+
       return
-      end subroutine spke08
+      end subroutine spke08_acc
 
       !> Evaluate a single SPK data record from a segment of type 9
       !> (discrete states, evaluated by Lagrange interpolation).
@@ -9746,12 +9864,26 @@ contains
       !>        in XPOSEG and LGRINT calls.
       module subroutine spke09 ( ctx, et, record, state )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Target epoch.
+      real(wp), intent(inout) :: record ( * )  !! Data record.
+      real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+      call spke09_acc ( ctx, et, record, state )
+      end subroutine spke09
+
+      !> [[spke09]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke09_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
       use pepper_inc_spkrec
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       real(wp), intent(in) :: et  !! Target epoch.
       real(wp), intent(inout) :: record ( * )  !! Data record.
       real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
 
 !
@@ -9764,6 +9896,8 @@ contains
       integer(ip), parameter :: staidx = 2
 
       real(wp) :: locrec ( maxrec )
+      real(wp) :: dwork  ( 2*maxrec )  !! (PEPPER) LGRIND's work space
+      real(wp) :: p  !! (PEPPER) a velocity component
 
       integer(ip) :: i
       integer(ip) :: n
@@ -9802,8 +9936,19 @@ contains
 
       end do
 
+      if ( present(acc) ) then
+!
+!        PEPPER: the acceleration, the derivative of the velocity's
+!        interpolating polynomial (LGRIND).
+!
+         do i = 4, 6
+            ystart = 2  +  n * (i-1)
+            call lgrind ( ctx, n, record(xstart), record(ystart), dwork, et, p, acc(i-3) )
+         end do
+      end if
+
       return
-      end subroutine spke09
+      end subroutine spke09_acc
 
       !> Evaluate a single data record from a type 12 SPK segment.
       !>
@@ -9936,6 +10081,20 @@ contains
       real(wp), intent(in) :: et  !! Epoch for which a state is desired.
       real(wp), intent(in) :: record   ( * )  !! Record from a type 12 SPK segment valid for ET.
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      call spke12_acc ( ctx, et, record, state )
+      end subroutine spke12
+
+      !> [[spke12]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke12_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+      real(wp), intent(in) :: record   ( * )  !! Record from a type 12 SPK segment valid for ET.
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
 
 
@@ -9947,6 +10106,7 @@ contains
 
       real(wp) :: locrec ( maxrec )
       real(wp) :: work   ( maxrec * 2,  2 )
+      real(wp) :: work3  ( maxrec * 2,  3 )  !! (PEPPER) HRMINT2's and HRMESP2's work space
 
       integer(ip) :: from
       integer(ip) :: i
@@ -9986,19 +10146,28 @@ contains
 !        Interpolate the Ith position and velocity components of the
 !        state.
 !
-         call hrmesp ( ctx, n, &
-                       record(stridx), &
-                       record(stpidx), &
-                       locrec, &
-                       et, &
-                       work, &
-                       state(i  ), &
-                       state(i+3)      )
+         if ( present(acc) ) then
+!
+!           PEPPER: the second derivative too (HRMESP2: the same position
+!           and velocity as HRMESP).
+!
+            call hrmesp2 ( ctx, n, record(stridx), record(stpidx), locrec, et, &
+                           work3, state(i), state(i+3), acc(i) )
+         else
+            call hrmesp ( ctx, n, &
+                          record(stridx), &
+                          record(stpidx), &
+                          locrec, &
+                          et, &
+                          work, &
+                          state(i  ), &
+                          state(i+3)      )
+         end if
 
       end do
 
       return
-      end subroutine spke12
+      end subroutine spke12_acc
 
       !> Evaluate a single data record from a type 13 SPK segment.
       !>
@@ -10127,11 +10296,26 @@ contains
       real(wp), intent(in) :: et  !! Epoch for which a state is desired.
       real(wp), intent(in) :: record   ( * )  !! Record from a type 13 SPK segment valid for ET.
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      call spke13_acc ( ctx, et, record, state )
+      end subroutine spke13
+
+      !> [[spke13]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke13_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+      real(wp), intent(in) :: record   ( * )  !! Record from a type 13 SPK segment valid for ET.
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
 
 
       real(wp) :: locrec ( maxrec )
       real(wp) :: work   ( maxrec * 2,  2 )
+      real(wp) :: work3  ( maxrec * 2,  3 )  !! (PEPPER) HRMINT2's and HRMESP2's work space
 
       integer(ip) :: from
       integer(ip) :: i
@@ -10171,18 +10355,27 @@ contains
 !        Interpolate the Ith position and velocity components of the
 !        state.
 !
-         call hrmint ( ctx, n, &
-                       record(xstart), &
-                       locrec, &
-                       et, &
-                       work, &
-                       state(i  ), &
-                       state(i+3)      )
+         if ( present(acc) ) then
+!
+!           PEPPER: the second derivative too (HRMINT2: the same position
+!           and velocity as HRMINT).
+!
+            call hrmint2 ( ctx, n, record(xstart), locrec, et, work3, &
+                           state(i), state(i+3), acc(i) )
+         else
+            call hrmint ( ctx, n, &
+                          record(xstart), &
+                          locrec, &
+                          et, &
+                          work, &
+                          state(i  ), &
+                          state(i+3)      )
+         end if
 
       end do
 
       return
-      end subroutine spke13
+      end subroutine spke13_acc
 
       !> Evaluate a single data record from a type 14 SPK segment.
       !>
@@ -10287,12 +10480,26 @@ contains
       !>-    SPICELIB Version 1.0.0, 10-MAR-1995 (KRG)
       module subroutine spke14 ( ctx, et, record, state )
       use pepper_kinds, only: ip, wp
-      use pepper_math, only: chbval
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       real(wp), intent(in) :: et  !! Epoch for which a state is desired.
       real(wp), intent(in) :: record   ( * )  !! Record from a type 14 SPK segment valid for ET.
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      call spke14_acc ( ctx, et, record, state )
+      end subroutine spke14
+
+      !> [[spke14]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke14_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
+      use pepper_math, only: chbint, chbval
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+      real(wp), intent(in) :: record   ( * )  !! Record from a type 14 SPK segment valid for ET.
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
       integer(ip) :: cofloc
       integer(ip) :: degree
@@ -10340,9 +10547,20 @@ contains
 
       end do
 
+      if ( present(acc) ) then
+!
+!        PEPPER: the acceleration, the derivative of the velocity series
+!        (CHBINT's value is CHBVAL's to the last bit: the same velocity).
+!
+         do i = 1, 3
+            cofloc = ncoeff * ( i + 2 ) + 4
+            call chbint ( record(cofloc), degree, record(2), et, state(i+3), acc(i) )
+         end do
+      end if
+
       return
 
-      end subroutine spke14
+      end subroutine spke14_acc
 
       !> Evaluate a single SPK data record from a segment of type 17
       !> (Equinoctial Elements).
@@ -10692,6 +10910,19 @@ contains
       !>-    SPICELIB Version 1.0.0, 17-AUG-2002 (NJB)
       module subroutine spke18 ( ctx, et, record, state )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+      real(wp), intent(inout) :: record   ( * )  !! Record from a type 18 SPK segment valid for ET. (PEPPER: its packets are transposed in place.)
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      call spke18_acc ( ctx, et, record, state )
+      end subroutine spke18
+
+      !> [[spke18]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke18_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
       use pepper_math, only: xpsgip
       use pepper_inc_spk18
       use pepper_inc_spkrec
@@ -10700,10 +10931,13 @@ contains
       real(wp), intent(in) :: et  !! Epoch for which a state is desired.
       real(wp), intent(inout) :: record   ( * )  !! Record from a type 18 SPK segment valid for ET. (PEPPER: its packets are transposed in place.)
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
       real(wp) :: locrec ( maxrec )
       real(wp) :: work   ( maxrec * 2,  2 )
       real(wp) :: vbuff  ( 6 )
+      real(wp) :: dwork  ( 2*maxrec )  !! (PEPPER) LGRIND's work space
+      real(wp) :: p  !! (PEPPER) a velocity component
 
       integer(ip) :: from
       integer(ip) :: i
@@ -10776,6 +11010,17 @@ contains
                                    locrec, &
                                    et              )
          end do
+
+         if ( present(acc) ) then
+!
+!           PEPPER: the acceleration, the derivative of the velocity's
+!           interpolating polynomial (LGRIND).
+!
+            do i = 4, 6
+               ystart = 3  +  n * (i-1)
+               call lgrind ( ctx, n, record(xstart), record(ystart), dwork, et, p, acc(i-3) )
+            end do
+         end if
 
       else
 
@@ -10853,11 +11098,16 @@ contains
 !        interpolating velocity and acceleration.
 !
          state(4:6) = vbuff(1:3)
+!
+!        PEPPER: the acceleration is the velocity interpolant's derivative,
+!        computed above.
+!
+         if ( present(acc) ) acc = vbuff(4:6)
 
       end if
 
       return
-      end subroutine spke18
+      end subroutine spke18_acc
 
       !> Evaluate a single data record from a type 19 SPK segment.
       !>
@@ -10999,6 +11249,19 @@ contains
       !>-    SPICELIB Version 1.0.0, 14-MAR-2014 (NJB) (BVS)
       module subroutine spke19 ( ctx, et, record, state )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+      real(wp), intent(inout) :: record   ( * )  !! Record from a type 19 SPK segment valid for ET. (PEPPER: its packets are transposed in place.)
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      call spke19_acc ( ctx, et, record, state )
+      end subroutine spke19
+
+      !> [[spke19]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke19_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
       use pepper_math, only: xpsgip
       use pepper_inc_spk19
       use pepper_inc_spkrec
@@ -11007,10 +11270,14 @@ contains
       real(wp), intent(in) :: et  !! Epoch for which a state is desired.
       real(wp), intent(inout) :: record   ( * )  !! Record from a type 19 SPK segment valid for ET. (PEPPER: its packets are transposed in place.)
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
       real(wp) :: locrec ( maxrec )
       real(wp) :: work   ( maxrec * 2,  2 )
       real(wp) :: vbuff  ( 6 )
+      real(wp) :: dwork  ( 2*maxrec )  !! (PEPPER) LGRIND's work space
+      real(wp) :: work3  ( maxrec * 2,  3 )  !! (PEPPER) HRMINT2's work space
+      real(wp) :: p  !! (PEPPER) a velocity component
 
       integer(ip) :: from
       integer(ip) :: i
@@ -11134,6 +11401,11 @@ contains
 !        interpolating velocity and acceleration.
 !
          state(4:6) = vbuff(1:3)
+!
+!        PEPPER: the acceleration is the velocity interpolant's derivative,
+!        computed above.
+!
+         if ( present(acc) ) acc = vbuff(4:6)
 
       else if ( subtyp == s19tp1 ) then
 !
@@ -11161,6 +11433,17 @@ contains
                                    et              )
          end do
 
+         if ( present(acc) ) then
+!
+!           PEPPER: the acceleration, the derivative of the velocity's
+!           interpolating polynomial (LGRIND).
+!
+            do i = 4, 6
+               ystart = 3  +  n * (i-1)
+               call lgrind ( ctx, n, record(xstart), record(ystart), dwork, et, p, acc(i-3) )
+            end do
+         end if
+
       else if ( subtyp == s19tp2 ) then
 !
 !        We perform Hermite interpolation on each position component
@@ -11187,13 +11470,22 @@ contains
 !           Interpolate the Ith position and velocity components of the
 !           state.
 !
-            call hrmint ( ctx, n, &
-                          record(xstart), &
-                          locrec, &
-                          et, &
-                          work, &
-                          state(i), &
-                          state(i+3)      )
+            if ( present(acc) ) then
+!
+!              PEPPER: the second derivative too (HRMINT2: the same
+!              position and velocity as HRMINT).
+!
+               call hrmint2 ( ctx, n, record(xstart), locrec, et, work3, &
+                              state(i), state(i+3), acc(i) )
+            else
+               call hrmint ( ctx, n, &
+                             record(xstart), &
+                             locrec, &
+                             et, &
+                             work, &
+                             state(i), &
+                             state(i+3)      )
+            end if
          end do
 
       else
@@ -11209,7 +11501,7 @@ contains
       end if
 
       return
-      end subroutine spke19
+      end subroutine spke19_acc
 
       !> Evaluate a single data record from an SPK or PCK segment of type
       !> 20 (Chebyshev polynomials, velocity only).
@@ -11365,8 +11657,24 @@ contains
       real(wp), intent(in) :: et  !! Evaluation epoch.
       real(wp), intent(in) :: record   ( * )  !! Data record.
       real(wp), intent(out) :: xyzdot   ( 6 )  !! Three function components and their derivatives.
+      call spke20_acc ( ctx, et, record, xyzdot )
+      end subroutine spke20
+
+      !> [[spke20]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke20_acc ( ctx, et, record, xyzdot, acc )
+      use pepper_kinds, only: ip, wp
+      use pepper_math, only: chbint
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Evaluation epoch.
+      real(wp), intent(in) :: record   ( * )  !! Data record.
+      real(wp), intent(out) :: xyzdot   ( 6 )  !! Three function components and their derivatives.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
       real(wp) :: intgrl ( 3 )
+      real(wp) :: vtemp  !! (PEPPER) a velocity component
 
       integer(ip) :: degp
       integer(ip) :: i
@@ -11432,8 +11740,19 @@ contains
 
       xyzdot(1:3) = record(posloc:posloc+3-1) + intgrl
 
+      if ( present(acc) ) then
+!
+!        PEPPER: the acceleration, the derivative of the velocity series
+!        (CHBIGR gives none).
+!
+         do i = 1, 3
+            j = 4 + (i-1)*ncof
+            call chbint ( record(j), degp, record(2), et, vtemp, acc(i) )
+         end do
+      end if
+
       return
-      end subroutine spke20
+      end subroutine spke20_acc
 
       !> Evaluate a single SPK data record from a segment of type 21
       !> (Extended Difference Lines).
@@ -11541,12 +11860,26 @@ contains
       !>-    SPICELIB Version 1.0.0, 03-FEB-2014 (NJB) (FTK) (WLT) (IMU)
       module subroutine spke21 ( ctx, et, record, state )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Evaluation epoch.
+      real(wp), intent(in) :: record   ( * )  !! Data record.
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+      call spke21_acc ( ctx, et, record, state )
+      end subroutine spke21
+
+      !> [[spke21]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke21_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: ip, wp
       use pepper_inc_spk21
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       real(wp), intent(in) :: et  !! Evaluation epoch.
       real(wp), intent(in) :: record   ( * )  !! Data record.
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
       real(wp) :: tl_1(1)  !! one-element copy of tl (array argument)
       integer(ip) :: maxdim
       integer(ip) :: j
@@ -11568,6 +11901,7 @@ contains
       real(wp) :: wc       ( maxtrm-1 )
       real(wp) :: refvel   (    3 )
       real(wp) :: w        ( maxtrm+2 )
+      real(wp) :: rho      ( maxtrm )  !! (PEPPER) the coefficients of the acceleration
       real(wp) :: dt       ( maxtrm, 3 )
       if ( ctx%failed() ) return
 
@@ -11754,8 +12088,29 @@ contains
 
       end do
 
+      if ( present(acc) ) then
+!
+!        PEPPER: the acceleration, the interpolating polynomial of the
+!        difference table itself (no integration). Its coefficients are
+!        Shampine and Gordon's RHO (the derivative in their INTRP):
+!        RHO(1) = 1, RHO(J+1) = FC(J+1) * RHO(J), with FC(J+1) their GAMMA.
+!
+         rho(1) = 1.0_wp
+         do j = 1, kqmax1 - 2
+            rho(j+1) = fc(j+1)*rho(j)
+         end do
+         do i = 1, 3
+            kqq = kq(i)
+            sum = 0.0_wp
+            do j = kqq, 1, -1
+               sum = sum + dt(j,i)*rho(j)
+            end do
+            acc(i) = sum
+         end do
+      end if
+
       return
-      end subroutine spke21
+      end subroutine spke21_acc
 
       !> Read a single SPK data record from a segment of type 1
       !> (Difference Lines).
@@ -25032,12 +25387,26 @@ contains
       !>-    SPICELIB Version 1.0.0, 01-APR-1992 (JML) (WLT) (IMU)
       module subroutine spke05 ( ctx, et, record, state )
       use pepper_kinds, only: wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Target epoch.
+      real(wp), intent(in) :: record   ( * )  !! Data record.
+      real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+      call spke05_acc ( ctx, et, record, state )
+      end subroutine spke05
+
+      !> [[spke05]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      module subroutine spke05_acc ( ctx, et, record, state, acc )
+      use pepper_kinds, only: wp
       use pepper_constants, only: pi
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       real(wp), intent(in) :: et  !! Target epoch.
       real(wp), intent(in) :: record   ( * )  !! Data record.
       real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
       real(wp) :: arg
       real(wp) :: dargdt
@@ -25053,6 +25422,7 @@ contains
       real(wp) :: vcomp    ( 3 )
       real(wp) :: vel      ( 3 )
       real(wp) :: w
+      real(wp) :: d2wdt2  !! (PEPPER) the weight's second derivative
 
 !
 !     Standard SPICE error handling.
@@ -25112,15 +25482,38 @@ contains
          vcomp = dwdt*s1(1:3) + (-dwdt)*s2(1:3)
          vel = state(4:6) + vcomp
          state(4:6) = vel
+         if ( present(acc) ) then
+!
+!           PEPPER: the acceleration of the blend: each conic's two-body
+!           acceleration, and the weight's derivatives (ARG is linear in
+!           time).
+!
+            d2wdt2 = - 0.5_wp * cos( arg ) * dargdt**2
+            acc =   w * twobody ( gm, s1(1:3) ) + (1.0_wp-w) * twobody ( gm, s2(1:3) ) &
+                  + 2.0_wp * dwdt * ( s1(4:6) - s2(4:6) ) + d2wdt2 * ( s1(1:3) - s2(1:3) )
+         end if
 
       else
 
          call prop2b ( ctx, gm, pv(1,1), et - t1, state )
+         if ( present(acc) ) acc = twobody ( gm, state(1:3) )
 
       end if
 
       return
-      end subroutine spke05
+      contains
+
+      !> The two-body acceleration at position R (PEPPER).
+      pure function twobody ( gm, r ) result ( a )
+      real(wp), intent(in) :: gm  !! the gravitational parameter (km^3/s^2)
+      real(wp), intent(in) :: r(3)  !! the position (km)
+      real(wp) :: a(3)  !! the acceleration (km/s^2)
+      real(wp) :: rn
+      rn = norm2 ( r )
+      a  = ( -gm / ( rn*rn*rn ) ) * r
+      end function twobody
+
+      end subroutine spke05_acc
 
       !> Evaluate a single SPK data record from a segment of type 15
       !> (Precessing Conic Propagation).
@@ -26650,6 +27043,24 @@ contains
       integer(ip), intent(out) :: ref  !! Integer code for inertial reference frame.
       real(wp), intent(out) :: tsipm ( 6, 6 )  !! Transformation from Inertial to PM for BODY at ET.
       logical, intent(out) :: found  !! .TRUE. if data for BODY and ET are found.
+      call pckmat_acc ( ctx, body, et, ref, tsipm, found )
+      end subroutine pckmat
+
+      !> [[pckmat]] with the second derivative of the rotation (PEPPER): the
+      !> same transformation, to the last bit, and with DDR present the
+      !> rotation's second derivative from the record (plans/acceleration_plan.md).
+      module subroutine pckmat_acc ( ctx, body, et, ref, tsipm, found, ddr )
+      use pepper_kinds, only: ip, wp
+      use pepper_constants, only: rpd, twopi
+      use pepper_math, only: chbint, vcrss
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: body  !! ID code of some body.
+      real(wp), intent(in) :: et  !! Epoch of transformation.
+      integer(ip), intent(out) :: ref  !! Integer code for inertial reference frame.
+      real(wp), intent(out) :: tsipm ( 6, 6 )  !! Transformation from Inertial to PM for BODY at ET.
+      logical, intent(out) :: found  !! .TRUE. if data for BODY and ET are found.
+      real(wp), intent(out), optional :: ddr(3,3)  !! (PEPPER) the second derivative of the rotation from REF to the body-fixed frame (present: computed)
 
 !     ND and NI values for a PCK file.
 !
@@ -26684,6 +27095,16 @@ contains
       real(wp) :: estate ( nstate )
       real(wp) :: eulang ( nstate )
       real(wp) :: record ( maxrec )
+      real(wp) :: eulacc ( 3 )  !! (PEPPER) the angles' second derivatives
+      real(wp) :: omega  ( 3 )  !! (PEPPER) type 3: the angular velocity series (degrees/s)
+      real(wp) :: domega ( 3 )  !! (PEPPER) its derivative
+      real(wp) :: mav    ( 3 )  !! (PEPPER) the negated angular velocity (radians/s)
+      real(wp) :: dmav   ( 3 )  !! (PEPPER) its derivative
+      real(wp) :: c1     ( 3 )  !! (PEPPER)
+      real(wp) :: c2     ( 3 )  !! (PEPPER)
+      integer(ip) :: ncoef3  !! (PEPPER) type 3: the coefficients per component
+      integer(ip) :: i  !! (PEPPER)
+      integer(ip) :: j  !! (PEPPER)
 
       integer(ip) :: handle
       integer(ip) :: icd    (     ni )
@@ -26724,7 +27145,16 @@ contains
 !           Call evaluation routine to get Euler angles
 !           phi, delta, w.
 !
-            call pcke02 ( ctx, et, record, eulang )
+            if ( present(ddr) ) then
+!
+!              PEPPER: the angles' second derivatives too (PCKE02 is
+!              SPKE02 and the reduction of the third angle).
+!
+               call spke02_acc ( ctx, et, record, eulang, eulacc )
+               eulang(3) = mod ( eulang(3), twopi )
+            else
+               call pcke02 ( ctx, et, record, eulang )
+            end if
 
             if ( ctx%failed() ) then
                found = .false.
@@ -26753,6 +27183,14 @@ contains
             if ( ctx%failed() ) then
                found = .false.
                return
+            end if
+            if ( present(ddr) ) then
+!
+!              PEPPER: the second derivative of the rotation, from the
+!              angles in ESTATE's order.
+!
+               call euler_rddot ( estate(1:3), estate(4:6), [eulacc(3), eulacc(2), eulacc(1)], &
+                                  3_ip, 1_ip, 3_ip, ddr )
             end if
 
          else if ( type == 03 ) then
@@ -26787,6 +27225,26 @@ contains
 
             call pckr03 ( ctx, handle, descr, et, record )
             call pcke03 ( ctx, et, record, tsipm         )
+            if ( present(ddr) .and. .not. ctx%failed() ) then
+!
+!              PEPPER: PCKE03's rotation derivative is MAV x R with MAV
+!              the negated angular velocity (degrees/s in the record), so
+!              the second derivative is d(MAV)/dt x R + MAV x dR/dt, with
+!              d(MAV)/dt the derivative of the angular velocity series.
+!
+               ncoef3 = int( record( 1 ) )
+               do i = 1, 3
+                  call chbint ( record( ncoef3*(i+2) + 4 ), ncoef3 - 1, record( 2 ), et, &
+                                omega(i), domega(i) )
+               end do
+               mav  = -rpd * omega
+               dmav = -rpd * domega
+               do j = 1, 3
+                  call vcrss ( dmav, tsipm(1:3,j), c1 )
+                  call vcrss ( mav,  tsipm(4:6,j), c2 )
+                  ddr(:,j) = c1 + c2
+               end do
+            end if
 
             if ( ctx%failed() ) then
                found = .false.
@@ -26802,7 +27260,16 @@ contains
 !           Call evaluation routine to get Euler angles
 !           phi, delta, w.
 !
-            call pcke20 ( ctx, et, record, eulang )
+            if ( present(ddr) ) then
+!
+!              PEPPER: the angles' second derivatives too (PCKE20 is
+!              SPKE20 and the reduction of the third angle).
+!
+               call spke20_acc ( ctx, et, record, eulang, eulacc )
+               eulang(3) = mod ( eulang(3), twopi )
+            else
+               call pcke20 ( ctx, et, record, eulang )
+            end if
 
             if ( ctx%failed() ) then
                found = .false.
@@ -26832,6 +27299,14 @@ contains
                found = .false.
                return
             end if
+            if ( present(ddr) ) then
+!
+!              PEPPER: the second derivative of the rotation, from the
+!              angles in ESTATE's order.
+!
+               call euler_rddot ( estate(1:3), estate(4:6), [eulacc(3), eulacc(2), eulacc(1)], &
+                                  3_ip, 1_ip, 3_ip, ddr )
+            end if
 
          else
 !
@@ -26845,7 +27320,7 @@ contains
       end if
 
       return
-      end subroutine pckmat
+      end subroutine pckmat_acc
 
       !> This subroutine initializes variables for SGP4.
       !>

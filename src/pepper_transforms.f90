@@ -2098,4 +2098,292 @@ contains
       end associate
       end subroutine sxform
 
+
+      ! ------------------------------------------------------------------
+      ! Transformations of position, velocity and acceleration (PEPPER;
+      ! plans/acceleration_plan.md). A frame change r' = R r gives
+      ! v' = dR r + R v and a' = d2R r + 2 dR v + R a: the 9x9 matrix
+      !
+      !     | R    0    0 |
+      !     | dR   R    0 |
+      !     | d2R  2dR  R |
+      !
+      ! Products of such matrices have the same form, and the inverse is
+      ! the blockwise transpose.
+      ! ------------------------------------------------------------------
+
+      !> The 9x9 transformation of a rotation R(t), from R and its first and
+      !> second derivatives (PEPPER).
+      pure module subroutine xform9_build ( r, dr, ddr, xform )
+      use pepper_kinds, only: wp
+      implicit none
+      real(wp), intent(in) :: r(:, :)  !! the rotation (3x3)
+      real(wp), intent(in) :: dr(:, :)  !! its first derivative (3x3)
+      real(wp), intent(in) :: ddr(:, :)  !! its second derivative (3x3)
+      real(wp), intent(out) :: xform(9, 9)  !! the transformation of position, velocity and acceleration
+      xform = 0.0_wp
+      xform(1:3,1:3) = r
+      xform(4:6,4:6) = r
+      xform(7:9,7:9) = r
+      xform(4:6,1:3) = dr
+      xform(7:9,4:6) = 2.0_wp * dr
+      xform(7:9,1:3) = ddr
+      end subroutine xform9_build
+
+      !> The inverse of a 9x9 transformation (PEPPER): that of R(t)^T, the
+      !> blockwise transpose (as [[invstm]] inverts a 6x6).
+      pure module subroutine xform9_invert ( xform, inverse )
+      use pepper_kinds, only: wp
+      implicit none
+      real(wp), intent(in) :: xform(9, 9)  !! a transformation of position, velocity and acceleration
+      real(wp), intent(out) :: inverse(9, 9)  !! its inverse
+      call xform9_build ( transpose ( xform(1:3,1:3) ), transpose ( xform(4:6,1:3) ), &
+                          transpose ( xform(7:9,1:3) ), inverse )
+      end subroutine xform9_invert
+
+      !> The 9x9 transformation from a frame to the next one in its chain
+      !> (PEPPER): [[frmget]] with the second derivative. Inertial, PCK
+      !> (binary and text), TK and switch frames have one; CK, dynamic and
+      !> programmatic frames signal SPICE(NOACCELERATION).
+      recursive module subroutine frmget2 ( ctx, infrm, et, xform, outfrm, found )
+      use pepper_kinds, only: ip, wp
+      use pepper_inc_frmtyp, frmtyp_all => all  ! PEPPER: ALL (unused) would hide the intrinsic
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: infrm  !! the frame
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the transformation from INFRM to OUTFRM
+      integer(ip), intent(out) :: outfrm  !! the frame it transforms to
+      logical, intent(out) :: found  !! a transformation is available at ET
+      real(wp), parameter :: zero(3, 3) = 0.0_wp
+      real(wp) :: tsipm(6, 6)
+      real(wp) :: ddr(3, 3)
+      real(wp) :: rotate(3, 3)
+      real(wp) :: x9(9, 9)
+      integer(ip) :: center
+      integer(ip) :: type
+      integer(ip) :: typeid
+      character(32) :: name
+      xform  = 0.0_wp
+      outfrm = 0
+      found  = .false.
+      if ( ctx%failed() ) return
+      call frinfo ( ctx, infrm, center, type, typeid, found )
+      if ( ctx%failed() .or. .not. found ) then
+         found = .false.
+         return
+      end if
+      if ( type == inertl ) then
+         call irfrot ( ctx, infrm, 1, rotate )
+         if ( ctx%failed() ) return
+         call xform9_build ( rotate, zero, zero, xform )
+         outfrm = 1
+      else if ( type == pck ) then
+         call tisbod_acc ( ctx, 'J2000', typeid, et, tsipm, ddr )
+         if ( ctx%failed() ) return
+         call xform9_build ( tsipm(1:3,1:3), tsipm(4:6,1:3), ddr, x9 )
+         call xform9_invert ( x9, xform )
+         outfrm = 1
+      else if ( type == tk ) then
+         call tkfram ( ctx, typeid, rotate, outfrm, found )
+         if ( ctx%failed() .or. .not. found ) then
+            found = .false.
+            return
+         end if
+         call xform9_build ( rotate, zero, zero, xform )
+      else if ( type == swtch ) then
+         call zzswfxfm ( ctx, infrm, et, 9, xform, outfrm, found )
+      else
+         call frmnam ( ctx, infrm, name )
+         call ctx%setmsg ( 'The frame # (ID code #) is of class #, whose ' &
+         //            'orientation has no second derivative in PEPPER ' &
+         //            '(only inertial, PCK, TK and switch frames have one): ' &
+         //            'no acceleration can be given in or through it.' )
+         call ctx%errch  ( '#', name )
+         call ctx%errint ( '#', infrm )
+         call ctx%errint ( '#', type )
+         call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+         found = .false.
+         return
+      end if
+      if ( ctx%failed() .or. .not. found ) then
+         xform  = 0.0_wp
+         outfrm = 0
+         found  = .false.
+      end if
+      end subroutine frmget2
+
+      !> The 9x9 transformation of position, velocity and acceleration from
+      !> FRAME1 to FRAME2 at ET (PEPPER): [[frmchg]] with the second
+      !> derivative.
+      !>
+      !> Its leading 6x6 block is [[frmchg]]'s result, to the last bit (a
+      !> state transformed with it is the state SPKEZR gives); the
+      !> second-derivative block is the product of the chain's 9x9 links.
+      !> The links are those between each frame and the frames' nearest
+      !> common ancestor in the frame tree (found as [[frmchg]] finds it), so
+      !> a frame above it (a CK frame, say) is not evaluated. Frames without
+      !> a second derivative signal SPICE(NOACCELERATION) ([[frmget2]]).
+      recursive module subroutine frmchg2 ( ctx, frame1, frame2, et, xform )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: frame1  !! the frame transformed from
+      integer(ip), intent(in) :: frame2  !! the frame transformed to
+      real(wp), intent(in) :: et  !! the epoch (TDB seconds past J2000)
+      real(wp), intent(out) :: xform(9, 9)  !! the transformation of position, velocity and acceleration
+      real(wp) :: xf6(6, 6)
+      real(wp) :: x6(6, 6)
+      real(wp) :: link(9, 9)
+      real(wp) :: t1(9, 9)
+      real(wp) :: t2(9, 9)
+      real(wp) :: t2inv(9, 9)
+      integer(ip) :: chain1(maxnod)
+      integer(ip) :: chain2(maxnod)
+      integer(ip) :: n1
+      integer(ip) :: n2
+      integer(ip) :: common
+      integer(ip) :: k
+      integer(ip) :: next
+      logical :: found
+      xform = 0.0_wp
+      do k = 1, 9
+         xform(k,k) = 1.0_wp
+      end do
+      if ( ctx%failed() ) return
+!
+!     The state transformation: FRMCHG's (and its errors).
+!
+      call frmchg ( ctx, frame1, frame2, et, xf6 )
+      if ( ctx%failed() ) return
+      if ( frame1 == frame2 ) return
+!
+!     The ancestry of FRAME1 (to the root, or FRAME2), then that of FRAME2
+!     until it meets it: FRMCHG's search, with FRMGET's links.
+!
+      n1 = 1
+      chain1(1) = frame1
+      found = .true.
+      do while ( chain1(n1) /= rootf .and. chain1(n1) /= frame2 .and. n1 < maxnod .and. found )
+         call frmget ( ctx, chain1(n1), et, x6, next, found )
+         if ( ctx%failed() ) return
+         if ( found ) then
+            n1 = n1 + 1
+            chain1(n1) = next
+         end if
+      end do
+      n2 = 1
+      chain2(1) = frame2
+      common = findloc ( chain1(1:n1), frame2, dim=1 )
+      do while ( common == 0 .and. n2 < maxnod )
+         call frmget ( ctx, chain2(n2), et, x6, next, found )
+         if ( ctx%failed() ) return
+         if ( .not. found ) exit
+         n2 = n2 + 1
+         chain2(n2) = next
+         common = findloc ( chain1(1:n1), next, dim=1 )
+      end do
+      if ( common == 0 ) then
+         call ctx%setmsg ( 'No common frame was found in the chains of ' &
+         //            'frames # and # at ET #, although FRMCHG found a ' &
+         //            'transformation between them.' )
+         call ctx%errint ( '#', frame1 )
+         call ctx%errint ( '#', frame2 )
+         call ctx%errdp  ( '#', et )
+         call ctx%sigerr ( 'SPICE(BUG)' )
+         return
+      end if
+!
+!     The 9x9 links below the common frame, on each side.
+!
+      call chain_product ( chain1, common - 1, t1 )
+      if ( ctx%failed() ) return
+      call chain_product ( chain2, n2 - 1, t2 )
+      if ( ctx%failed() ) return
+      call xform9_invert ( t2, t2inv )
+      xform = matmul ( t2inv, t1 )
+      xform(1:6,1:6) = xf6
+      contains
+         !> The product of the 9x9 links of the first N frames of CHAIN.
+         recursive subroutine chain_product ( chain, n, t )
+         integer(ip), intent(in) :: chain(:)  !! the frames
+         integer(ip), intent(in) :: n  !! the number of links
+         real(wp), intent(out) :: t(9, 9)  !! the product
+         integer(ip) :: i
+         integer(ip) :: j
+         integer(ip) :: outfrm
+         logical :: got
+         t = 0.0_wp
+         do j = 1, 9
+            t(j,j) = 1.0_wp
+         end do
+         do i = 1, n
+            call frmget2 ( ctx, chain(i), et, link, outfrm, got )
+            if ( ctx%failed() ) return
+            if ( .not. got .or. outfrm /= chain(i+1) ) then
+               call ctx%setmsg ( 'The 9x9 link of frame # at ET # does not ' &
+               //            'lead to frame # as its 6x6 link does.' )
+               call ctx%errint ( '#', chain(i) )
+               call ctx%errdp  ( '#', et )
+               call ctx%errint ( '#', chain(i+1) )
+               call ctx%sigerr ( 'SPICE(BUG)' )
+               return
+            end if
+            t = matmul ( link, t )
+         end do
+         end subroutine chain_product
+      end subroutine frmchg2
+
+      !> The transformation of position, velocity and acceleration from one
+      !> frame to another at an epoch (PEPPER): [[sxform]] extended with the
+      !> frame's angular acceleration (plans/acceleration_plan.md).
+      !>
+      !> XFORM maps (r, v, a) relative to FROM to (r, v, a) relative to TO:
+      !>
+      !>```
+      !>     | R    0    0 |
+      !>     | dR   R    0 |
+      !>     | d2R  2dR  R |
+      !>```
+      !>
+      !> Its leading 6x6 block is [[sxform]]'s result, to the last bit. The
+      !> frames of the chain between FROM and TO must have a second
+      !> derivative: inertial, PCK (binary and text), TK and switch frames;
+      !> CK, dynamic and programmatic frames signal SPICE(NOACCELERATION).
+      recursive module subroutine sxform2 ( ctx, from, to, et, xform )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      character(*), intent(in) :: from  !! Name of the frame to transform from.
+      character(*), intent(in) :: to  !! Name of the frame to transform to.
+      real(wp), intent(in) :: et  !! Epoch of the transformation (TDB seconds past J2000).
+      real(wp), intent(out) :: xform  ( 9, 9 )  !! The transformation of position, velocity and acceleration.
+      integer(ip) :: fcode
+      integer(ip) :: tcode
+      xform = 0.0_wp
+      if ( ctx%failed() ) return
+      call namfrm ( ctx, from, fcode )
+      call namfrm ( ctx, to,   tcode )
+      if ( ctx%failed() ) return
+      if      ( fcode /= 0 .and. tcode /= 0 ) then
+         call frmchg2 ( ctx, fcode, tcode, et, xform )
+      else if ( fcode == 0 .and. tcode == 0 ) then
+         call ctx%setmsg ( 'Neither of the frames # or # was ' &
+         //            'recognized as a known reference frame. ' )
+         call ctx%errch  ( '#', from )
+         call ctx%errch  ( '#', to   )
+         call ctx%sigerr ( 'SPICE(UNKNOWNFRAME)'  )
+      else if ( fcode == 0 ) then
+         call ctx%setmsg ( 'The frame # was not recognized as a ' &
+         //            'known reference frame. ' )
+         call ctx%errch  ( '#', from )
+         call ctx%sigerr ( 'SPICE(UNKNOWNFRAME)'  )
+      else
+         call ctx%setmsg ( 'The frame # was not recognized as a ' &
+         //            'known reference frame. ' )
+         call ctx%errch  ( '#', to   )
+         call ctx%sigerr ( 'SPICE(UNKNOWNFRAME)'  )
+      end if
+      end subroutine sxform2
+
 end submodule pepper_transforms

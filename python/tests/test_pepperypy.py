@@ -196,6 +196,62 @@ def test_prepared_position(spice):
         ctx.prepare_position('MOON', 'EARTH', 'J2000', 'RL')
 
 
+def test_spkacc(spice):
+    """Accelerations (plans/acceleration_plan.md): SPKEZR's state, an
+    acceleration close to a central difference of the velocity and to the
+    Earth's gravity, vectorized, prepared, and the errors."""
+    ctx = spice.context()
+    st, lt = ctx.spkacc('MOON', ET, 'J2000', 'NONE', 'EARTH')
+    s6, lt6 = ctx.spkezr('MOON', ET, 'J2000', 'NONE', 'EARTH')
+    assert st.shape == (9,) and np.array_equal(st[:6], s6) and lt == lt6
+    h = 10.0
+    cd = (ctx.spkezr('MOON', ET + h, 'J2000', 'NONE', 'EARTH')[0][3:]
+          - ctx.spkezr('MOON', ET - h, 'J2000', 'NONE', 'EARTH')[0][3:]) / (2 * h)
+    assert np.allclose(st[6:], cd, rtol=1e-6, atol=0)
+    r = np.linalg.norm(st[:3])
+    assert np.allclose(st[6:], -398600.4418 * st[:3] / r**3, rtol=2e-2)     # the Sun's perturbation: ~1%
+    ets = np.linspace(ET, ET + 1e6, 7)
+    states, lts = ctx.spkacc_v('MOON', ets, 'J2000', 'NONE', 'EARTH')
+    assert states.shape == (7, 9)
+    assert np.array_equal(states[3], ctx.spkacc('MOON', ets[3], 'J2000', 'NONE', 'EARTH')[0])
+    q = ctx.prepare_state('MOON', 'EARTH', 'J2000', 'NONE')
+    qs, qlts = q.acceleration(ets)
+    assert np.array_equal(qs, states) and np.array_equal(qlts, lts)
+    assert np.array_equal(q.acceleration(ets[2])[0], states[2])
+    x9 = ctx.sxform2('J2000', 'ECLIPJ2000', ET)
+    assert x9.shape == (9, 9) and np.array_equal(x9[:6, :6], ctx.sxform('J2000', 'ECLIPJ2000', ET))
+    with pytest.raises(pepperypy.exceptions.SpiceNOACCELERATION):
+        ctx.spkacc('MOON', ET, 'J2000', 'LT', 'EARTH')
+    with pytest.raises(pepperypy.exceptions.SpiceNOACCELERATION):
+        q2 = ctx.prepare_state('MOON', 'EARTH', 'J2000', 'LT+S')
+        q2.acceleration(ET)
+
+
+def test_provider_acceleration(spice):
+    """A Python provider with an `acceleration` method gives accelerations;
+    one without raises SpiceNOACCELERATION."""
+    w = 1e-3
+
+    class Circle:
+        def __call__(self, ctx, body, et):
+            return [1e4 * np.cos(w * et), 1e4 * np.sin(w * et), 0.0,
+                    -1e4 * w * np.sin(w * et), 1e4 * w * np.cos(w * et), 0.0]
+
+        def acceleration(self, ctx, body, et):
+            s = self(ctx, body, et)
+            return s + [-w * w * s[0], -w * w * s[1], 0.0]
+
+    spice.add_ephemeris(-997, 399, 'J2000', ET - 1e6, ET + 1e6, Circle())
+    spice.add_ephemeris(-996, 399, 'J2000', ET - 1e6, ET + 1e6, lambda ctx, body, et: Circle()(ctx, body, et))
+    ctx = spice.context()
+    st = ctx.spkacc('-997', ET, 'J2000', 'NONE', 'EARTH')[0]
+    assert np.allclose(st[6:], -w * w * st[:3], rtol=1e-14)
+    with pytest.raises(pepperypy.exceptions.SpiceNOACCELERATION):
+        ctx.spkacc('-996', ET, 'J2000', 'NONE', 'EARTH')
+    spice.remove_ephemeris(-997)
+    spice.remove_ephemeris(-996)
+
+
 def test_prepared_rotation(spice):
     ctx = spice.context()
     r = ctx.prepare_rotation('J2000', 'IAU_EARTH')

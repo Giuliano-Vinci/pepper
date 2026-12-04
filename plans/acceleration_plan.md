@@ -5,7 +5,11 @@ data (the derivative of the interpolating polynomials, or of the analytic model
 the segment stores), not by differencing velocities. SPICELIB has nothing like
 it: every SPK evaluator stops at the state.
 
-Status: design. No code yet.
+Status: phases 1–3 implemented (2026-12-03): geometric accelerations
+(`spkacc`, `spkacci`), `sxform2` and `eul2xf2`, prepared queries, the C
+interface and PepperyPy. Phases 4 (light time, stellar aberration) and 5
+are not started. See [Implementation notes](#implementation-notes) for where
+the code departs from the design below.
 
 ## Goal
 
@@ -363,6 +367,48 @@ The core check uses trajectories that the fits reproduce exactly.
 - **Users may expect smooth accelerations.** The documentation must say that
   the acceleration of a fit is only as good as the fit, and jumps at record
   boundaries.
+
+## Implementation notes
+
+What was built in phases 1–3, where it differs from the design above:
+
+- **Cores beside the public routines, not optional arguments on them.**
+  gen_capi always passes an optional output, so an `acc` on `spke02` or
+  `spkpvn` would have changed their C and PepperyPy signatures (and
+  SpiceyPy's `spkpvn`). The public routines keep their signatures and call
+  cores with an optional `acc`: `spkeNN_acc`, `spkpvn_acc`, `spkgeo_acc`,
+  `pckmat_acc` and `tisbod_acc` (the last two with `ddr`, the rotation's
+  second derivative). The cores aren't type-bound, so gen_capi doesn't see
+  them. The extra call level costs nothing measurable: SPKEZR and prepared
+  queries timed the same before and after (type 2 and 13 segments, J2000 and
+  IAU_EARTH).
+- **Bit-identical states.** With `acc`, each evaluator computes the position
+  and velocity with the statements it uses without it. CHBINT2, HRMINT2 and
+  HRMESP2 carry the value and the first derivative through their originals'
+  statements, and CHBINT's value is CHBVAL's. `spkacc`'s `state(1:6)` is
+  SPKEZR's to the last bit, which the tests check for every type.
+- **FRMCHG2.** It finds the two frames' nearest common ancestor with FRMGET,
+  as FRMCHG does, and multiplies the 9x9 links (FRMGET2) below it on each
+  side, so frames above the ancestor (a CK frame, say) aren't evaluated.
+  Its leading 6x6 block is then replaced by FRMCHG's result, so states
+  transformed with it are SPKEZR's. This keeps FRMCHG unchanged, at the cost
+  of a second chain walk on the acceleration path only.
+- **Switch frames** extend ZZSWFXFM to `ndim = 9`. A switch frame whose
+  selected base is a CK frame signals SPICE(NOACCELERATION).
+- **Prepared queries** with accelerations go through `spkgeo_acc`, not the
+  segment-caching fast path: same results, without the fast path's speed.
+- **Programmatic bodies.** `ephemeris_provider%acceleration` returns the
+  state and the acceleration together; `ephemeris_procedure` has `acc_f`.
+  The C interface adds `pepper_spice_add_ephemeris_acc` and
+  `pepper_builder_add_ephemeris_acc` (a `pepper_acc_fn` of 9 values) and
+  `pepper_query_state_acc`. In PepperyPy, a provider's optional
+  `acceleration(ctx, body, et)` method, and `StateQuery.acceleration`.
+- **Not tested:** PCK type 3's second derivative (SPICELIB has no type 3
+  writer). Its code follows PCKE03: d(MAV)/dt × R + MAV × dR/dt.
+
+Answers to the open questions below, for this pass: (1) `spkacc` and
+`spkacci`; (2) no legacy wrapper; (3) no numerical fallback; (4) open, for
+phase 4; (5) `sxform2` is public (with `eul2xf2`).
 
 ## Open questions
 

@@ -78,6 +78,10 @@ typedef int (*pepper_bail_fn)(void *ctx, void *user);
    its registered frame; returns 0 if none at et. ctx is the context of the
    query (NULL if it is not one of the C interface). */
 typedef int (*pepper_state_fn)(void *ctx, void *user, int body, double et, double *state);
+/* The state and acceleration (9 values: km, km/s, km/s^2) of a programmatic
+   body, as pepper_state_fn; returns 0 if none at et (the queries asking for
+   accelerations then signal SPICE(NOACCELERATION)). */
+typedef int (*pepper_acc_fn)(void *ctx, void *user, int body, double et, double *state);
 /* The state transformation (column-major 6x6) from a programmatic frame to
    the frame *relative; returns 0 if none at et. */
 typedef int (*pepper_xform_fn)(void *ctx, void *user, int frame, double et, double *xform, int *relative);
@@ -147,6 +151,10 @@ void pepper_ftncls(int unit);
 /* user must stay valid until the body or frame is removed or replaced */
 int pepper_spice_add_ephemeris(void *spice, int body, int center, const char *frame,
                                double tbeg, double tend, pepper_state_fn fn, void *user);
+/* the same with the accelerations (acc_fn; NULL for none) */
+int pepper_spice_add_ephemeris_acc(void *spice, int body, int center, const char *frame,
+                                   double tbeg, double tend, pepper_state_fn fn, pepper_acc_fn acc_fn,
+                                   void *user);
 int pepper_spice_add_frame(void *spice, const char *name, int code, int center,
                            pepper_xform_fn fn, void *user);
 
@@ -177,6 +185,9 @@ int pepper_spice_load_kernel(void *spice, const char *name, void *builder, int k
    loaded; user valid while it is loaded); ident "" for the default. */
 int pepper_builder_add_ephemeris(void *ctx, void *builder, int body, int center, const char *frame,
                                  double tbeg, double tend, pepper_state_fn fn, void *user, const char *ident);
+int pepper_builder_add_ephemeris_acc(void *ctx, void *builder, int body, int center, const char *frame,
+                                     double tbeg, double tend, pepper_state_fn fn, pepper_acc_fn acc_fn,
+                                     void *user, const char *ident);
 int pepper_builder_add_frame(void *ctx, void *builder, const char *name, int code, int center,
                              pepper_xform_fn fn, void *user);
 /* A table of rotations from base to the frame at the n epochs (ET):
@@ -220,6 +231,8 @@ int pepper_prepare_state(void *ctx, const char *target, const char *observer, co
 void pepper_state_query_free(void *query);
 /* states double[n][6]; lts double[n] or NULL */
 int pepper_query_state(void *ctx, void *query, int n, const double *ets, double *states, double *lts);
+/* states and accelerations double[n][9] (correction 'NONE'); lts double[n] or NULL */
+int pepper_query_state_acc(void *ctx, void *query, int n, const double *ets, double *states, double *lts);
 int pepper_prepare_position(void *ctx, const char *target, const char *observer, const char *frame,
                             const char *abcorr, void **query);
 void pepper_position_query_free(void *query);

@@ -243,20 +243,39 @@ contains
    end subroutine clear_provided_ephemerides
 
    !> The state of a programmatic ephemeris's virtual segment (SPKPVN's
-   !> type 100): its provider's, at ET (PEPPER).
-   recursive module subroutine provided_state ( ctx, handle, et, state )
+   !> type 100): its provider's, at ET (PEPPER). With ACC, the state and
+   !> the acceleration of the provider's `acceleration`.
+   recursive module subroutine provided_state ( ctx, handle, et, state, acc )
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       integer(ip), intent(in) :: handle  !! the virtual file's handle
       real(wp), intent(in) :: et  !! the epoch
       real(wp), intent(out) :: state(6)  !! the state relative to the registered center
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (present: from the provider's `acceleration`)
       integer(ip) :: i
       logical :: found
       state = 0.0_wp
+      if ( present(acc) ) acc = 0.0_wp
       if ( ctx%failed() ) return
       do i = 1, ctx%spice%nprovided_spk
          if ( ctx%spice%provided_spk(i)%handle == handle ) then
             if ( .not. enter_provider ( ctx, 'body', ctx%spice%provided_spk(i)%body ) ) return
+            if ( present(acc) ) then
+               call ctx%spice%provided_spk(i)%provider%acceleration ( ctx, ctx%spice%provided_spk(i)%body, &
+                                                                      et, state, acc, found )
+               ctx%provider_depth = ctx%provider_depth - 1
+               if ( ctx%failed() ) return
+               if ( .not. found ) then
+                  state = 0.0_wp
+                  acc   = 0.0_wp
+                  call ctx%setmsg ( 'The provider of the programmatic ephemeris ' &
+                  //            'of body # gave no acceleration at ET #.' )
+                  call ctx%errint ( '#', ctx%spice%provided_spk(i)%body )
+                  call ctx%errdp  ( '#', et )
+                  call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+               end if
+               return
+            end if
             call ctx%spice%provided_spk(i)%provider%state ( ctx, ctx%spice%provided_spk(i)%body, et, &
                                                             state, found )
             ctx%provider_depth = ctx%provider_depth - 1
@@ -277,6 +296,43 @@ contains
       call ctx%errint ( '#', handle )
       call ctx%sigerr ( 'SPICE(INVALIDHANDLE)' )
    end subroutine provided_state
+
+   !> The default acceleration of an [[ephemeris_provider]]: none
+   !> (`found = .false.`; the queries asking for one signal
+   !> SPICE(NOACCELERATION)).
+   recursive module subroutine ephemeris_provider_acceleration ( self, ctx, body, et, state, acc, found )
+      implicit none
+      class(ephemeris_provider), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: body  !! the body's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: state(6)  !! the state
+      real(wp), intent(out) :: acc(3)  !! the acceleration
+      logical, intent(out) :: found  !! a state and an acceleration are available at ET
+      state = 0.0_wp
+      acc   = 0.0_wp
+      found = .false.
+   end subroutine ephemeris_provider_acceleration
+
+   !> The state and acceleration of [[ephemeris_procedure]]: its `acc_f`'s
+   !> (none if it has none).
+   recursive module subroutine ephemeris_procedure_acceleration ( self, ctx, body, et, state, acc, found )
+      implicit none
+      class(ephemeris_procedure), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: body  !! the body's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: state(6)  !! the state
+      real(wp), intent(out) :: acc(3)  !! the acceleration
+      logical, intent(out) :: found  !! a state and an acceleration are available at ET
+      if ( associated ( self%acc_f ) ) then
+         call self%acc_f ( ctx, body, et, state, acc, found )
+      else
+         state = 0.0_wp
+         acc   = 0.0_wp
+         found = .false.
+      end if
+   end subroutine ephemeris_procedure_acceleration
 
    !> The state of [[ephemeris_procedure]]: its procedure's.
    recursive module subroutine ephemeris_procedure_state ( self, ctx, body, et, state, found )

@@ -138,19 +138,34 @@ contains
 
    !> The state of a prepared query at one epoch (PEPPER): [[spkezr]]'s
    !> result, to the last bit. Bound as the generic `query_state`.
-   recursive module subroutine query_state_one ( ctx, q, et, state, lt )
+   !>
+   !> With ACC, also the acceleration, as [[spkacc]] gives it (aberration
+   !> correction 'NONE' only; [[spkacc]]'s errors).
+   recursive module subroutine query_state_one ( ctx, q, et, state, lt, acc )
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       type(state_query), intent(inout) :: q  !! the query (its segment cache is updated)
       real(wp), intent(in) :: et  !! the epoch (TDB seconds past J2000)
       real(wp), intent(out) :: state(6)  !! the state of the target relative to the observer
       real(wp), intent(out) :: lt  !! the one-way light time between them
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2)
       real(wp) :: dlt
       if ( ctx%failed() ) return
       if ( .not. q%prepared ) then
          call ctx%setmsg ( 'The state query has not been prepared ' &
          //            '(PREPARE_STATE).' )
          call ctx%sigerr ( 'SPICE(NOTINITIALIZED)' )
+         return
+      end if
+      if ( present(acc) ) then
+         if ( .not. q%geometric ) then
+            call ctx%setmsg ( 'The aberration correction # is not available ' &
+            //            'for accelerations: only ''NONE'' is.' )
+            call ctx%errch  ( '#', q%abcorr )
+            call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+            return
+         end if
+         call spkgeo_acc ( ctx, q%target, et, q%frame_name, q%observer, state, lt, acc )
          return
       end if
       if ( q%nsegs > max_cached_segments ) q%nsegs = 0
@@ -167,13 +182,14 @@ contains
 
    !> The states of a prepared query at many epochs (PEPPER). Bound as the
    !> generic `query_state`.
-   recursive module subroutine query_state_batch ( ctx, q, ets, states, lts )
+   recursive module subroutine query_state_batch ( ctx, q, ets, states, lts, accs )
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       type(state_query), intent(inout) :: q  !! the query (its segment cache is updated)
       real(wp), intent(in) :: ets(:)  !! the epochs (TDB seconds past J2000)
       real(wp), intent(out) :: states(:,:)  !! the states, shape (6, size(ets)) at least
       real(wp), intent(out), optional :: lts(:)  !! the light times
+      real(wp), intent(out), optional :: accs(:,:)  !! the accelerations, shape (3, size(ets)) at least (correction 'NONE' only)
       real(wp) :: lt
       integer(ip) :: k
       if ( ctx%failed() ) return
@@ -195,6 +211,23 @@ contains
             call ctx%sigerr ( 'SPICE(INVALIDDIMENSION)' )
             return
          end if
+      end if
+      if ( present(accs) ) then
+         if ( size(accs, 1) /= 3 .or. size(accs, 2) < size(ets) ) then
+            call ctx%setmsg ( 'The accelerations array has shape (#, #); ' &
+            //            '(3, #) is needed.' )
+            call ctx%errint ( '#', size(accs, 1, ip) )
+            call ctx%errint ( '#', size(accs, 2, ip) )
+            call ctx%errint ( '#', size(ets, kind=ip) )
+            call ctx%sigerr ( 'SPICE(INVALIDDIMENSION)' )
+            return
+         end if
+         do k = 1, size(ets, kind=ip)
+            call query_state_one ( ctx, q, ets(k), states(:, k), lt, accs(:, k) )
+            if ( ctx%failed() ) return
+            if ( present(lts) ) lts(k) = lt
+         end do
+         return
       end if
       do k = 1, size(ets, kind=ip)
          call query_state_one ( ctx, q, ets(k), states(:, k), lt )

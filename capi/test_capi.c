@@ -51,6 +51,27 @@ static int linear(void *ctx, void *user, int body, double et, double *state) {
     return 1;
 }
 
+/* The state and acceleration of a body in uniformly accelerated motion:
+   x = 7000 + v t + a t^2 / 2 (user: v[3], a[3]). */
+static int accelerated(void *ctx, void *user, int body, double et, double *state) {
+    (void)ctx;
+    (void)body;
+    const double *v = (const double *)user, *a = v + 3;
+    for (int i = 0; i < 3; i++) {
+        state[i] = (i == 0 ? 7000.0 : 0.0) + et * v[i] + 0.5 * a[i] * et * et;
+        state[i + 3] = v[i] + a[i] * et;
+        state[i + 6] = a[i];
+    }
+    return 1;
+}
+
+static int accelerated_state(void *ctx, void *user, int body, double et, double *state) {
+    double s9[9];
+    accelerated(ctx, user, body, et, s9);
+    memcpy(state, s9, 6 * sizeof(double));
+    return 1;
+}
+
 /* A C kernel loader (see the test below). */
 static int c_identity(void *ctx, void *user, int frame, double et, double *xform, int *relative) {
     (void)ctx; (void)user; (void)frame; (void)et;
@@ -178,6 +199,25 @@ int main(void) {
     CHECK(positions[1][0] == states[1][0] && positions[1][2] == states[1][2], "query position %g %g",
           positions[1][0], positions[1][2]);
     pepper_position_query_free(q);
+
+    /* accelerations: none from a body without an acceleration function;
+       a body with one, by spkacc and by a prepared query */
+    double st9[9];
+    CHECK(pepper_spkacc(ctx, "-999", 100.0, "J2000", "NONE", "EARTH", st9, &lt) == 1, "spkacc without acceleration");
+    pepper_getmsg(ctx, "SHORT", sizeof msg, msg);
+    CHECK(strcmp(msg, "SPICE(NOACCELERATION)") == 0, "short message '%s'", msg);
+    pepper_reset(ctx);
+    double va[6] = {1.0, 2.0, 3.0, 0.1, 0.2, 0.3};
+    CHECK(pepper_spice_add_ephemeris_acc(spice, -998, 399, "J2000", -1e10, 1e10, accelerated_state, accelerated,
+                                         va) == 0, "add_ephemeris_acc");
+    CHECK(pepper_spkacc(ctx, "-998", 10.0, "J2000", "NONE", "EARTH", st9, &lt) == 0, "spkacc");
+    CHECK(st9[0] == 7015.0 && st9[3] == 2.0 && st9[6] == 0.1 && st9[8] == 0.3, "spkacc %g %g %g", st9[0], st9[3],
+          st9[6]);
+    CHECK(pepper_prepare_state(ctx, "-998", "EARTH", "J2000", "NONE", &q) == 0, "prepare_state (accelerations)");
+    double st9s[2][9];
+    CHECK(pepper_query_state_acc(ctx, q, 2, ets, &st9s[0][0], NULL) == 0, "query_state_acc");
+    CHECK(st9s[1][0] == st9[0] && st9s[1][7] == 0.2, "query_state_acc %g %g", st9s[1][0], st9s[1][7]);
+    pepper_state_query_free(q);
 
     /* a kernel built in memory: Hermite segment on a circle, loaded with no
        file, written to an SPK, the file loaded by another instance */

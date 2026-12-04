@@ -4970,6 +4970,92 @@ contains
       return
       end subroutine hrmesp
 
+      !> Value, first and second derivatives of a Hermite interpolating
+      !> polynomial at equally spaced abscissas (PEPPER): [[hrmesp]]
+      !> extended with the second derivative, as [[hrmint2]] extends
+      !> [[hrmint]]. F and DF are [[hrmesp]]'s results to the last bit.
+      module subroutine hrmesp2 ( ctx, n, first, step, yvals, x, work, f, df, d2f )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: n  !! Number of points defining the polynomial.
+      real(wp), intent(in) :: first  !! First abscissa value.
+      real(wp), intent(in) :: step  !! Step size.
+      real(wp), intent(in) :: yvals ( 2*n )  !! Ordinate and derivative values.
+      real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
+      real(wp), intent(inout) :: work  ( 2*n, 3 )  !! Work space array.
+      real(wp), intent(out) :: f  !! Interpolated function value at X.
+      real(wp), intent(out) :: df  !! Interpolated function's derivative at X.
+      real(wp), intent(out) :: d2f  !! Interpolated function's second derivative at X.
+      real(wp) :: c1
+      real(wp) :: c2
+      real(wp) :: denom
+      real(wp) :: newx
+      real(wp) :: temp
+      real(wp) :: xi
+      real(wp) :: xij
+      integer(ip) :: i
+      integer(ip) :: j
+      integer(ip) :: next
+      integer(ip) :: prev
+      integer(ip) :: this
+      if ( ctx%failed() ) return
+      if ( n < 1 ) then
+         call ctx%setmsg ( 'Array size must be positive; was #.' )
+         call ctx%errint ( '#',  n                               )
+         call ctx%sigerr ( 'SPICE(INVALIDSIZE)'                  )
+         return
+      end if
+      if ( step == 0.0_wp ) then
+         call ctx%setmsg ( 'Step size was zero.'    )
+         call ctx%sigerr ( 'SPICE(INVALIDSTEPSIZE)' )
+         return
+      end if
+      newx  =  (  ( x - first ) / step  )  +  1.0_wp
+      do i = 1, 2*n-1, 2
+         work(i,1) = yvals(i)
+      end do
+      do i = 2, 2*n, 2
+         work(i,1) = yvals(i) * step
+      end do
+      work(1:2*n,3) = 0.0_wp
+      do i = 1, n-1
+         c1     = real( (i+1), wp )  - newx
+         c2     =  newx  - real(i, wp)
+         prev = 2*i  - 1
+         this = prev + 1
+         next = this + 1
+         work( prev,  2 )  =    work( this, 1 )
+         work( this, 2 ) = ( work(next, 1) - work(prev, 1) )
+         temp  = work(this, 1) * ( newx - real(i, wp) )  +  work(prev, 1)
+         work( this, 1 ) = (   c1 * work( prev, 1 ) &
+                             + c2 * work( next, 1 )  )
+         work( prev, 1 ) = temp
+      end do
+      work ( 2*n - 1,  2 )  =    work( 2*n,     1 )
+      work ( 2*n - 1,  1 )  =    work( 2*n,     1 ) * ( newx - n ) &
+                               + work( 2*n - 1, 1 )
+      do j = 2, 2*n-1
+         do i = 1, 2*n-j
+            xi       =   real( ( i     + 1 ) / 2, wp )
+            xij      =   real( ( i + j + 1 ) / 2, wp )
+            c1       =     xij   -  newx
+            c2       =     newx  -  xi
+            denom    =     xij   -  xi
+            work(i,3) = (              c1  * work(i,   3) &
+                          +            c2  * work(i+1, 3) &
+                          + 2.0_wp * ( work(i+1, 2) - work(i,   2) )  )  / denom
+            work(i,2) = (              c1  * work(i,   2) &
+                          +            c2  * work(i+1, 2) &
+                          + ( work(i+1, 1) - work(i,   1) )  )  / denom
+            work(i,1) = ( c1 * work(i,1)  +  c2 * work(i+1,1) ) / denom
+         end do
+      end do
+      f   =  work( 1, 1 )
+      df  =  work( 1, 2 )  /  step
+      d2f =  work( 1, 3 )  /  ( step * step )
+      end subroutine hrmesp2
+
       !> Evaluate a Hermite interpolating polynomial at a specified
       !> abscissa value.
       !>
@@ -5349,6 +5435,104 @@ contains
 
       return
       end subroutine hrmint
+
+      !> Value, first and second derivatives of a Hermite interpolating
+      !> polynomial (PEPPER): [[hrmint]] extended with the second derivative.
+      !>
+      !> The recurrence of [[hrmint]] carries the value (column 1 of WORK) and
+      !> its derivative (column 2); column 3 carries the second derivative.
+      !> Each update is (C1*A + C2*B)/DENOM with C1' = -1 and C2' = 1, so the
+      !> second derivative's update is (C1*A'' + C2*B'' + 2*(B' - A'))/DENOM.
+      !> The first stage's polynomials are linear: their second derivatives
+      !> are zero. Columns 1 and 2 are computed with [[hrmint]]'s statements:
+      !> F and DF are its results to the last bit.
+      module subroutine hrmint2 ( ctx, n, xvals, yvals, x, work, f, df, d2f )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: n  !! Number of points defining the polynomial.
+      real(wp), intent(in) :: xvals (   n )  !! Abscissa values.
+      real(wp), intent(in) :: yvals ( 2*n )  !! Ordinate and derivative values.
+      real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
+      real(wp), intent(inout) :: work  ( 2*n, 3 )  !! Work space array.
+      real(wp), intent(out) :: f  !! Interpolated function value at X.
+      real(wp), intent(out) :: df  !! Interpolated function's derivative at X.
+      real(wp), intent(out) :: d2f  !! Interpolated function's second derivative at X.
+      real(wp) :: c1
+      real(wp) :: c2
+      real(wp) :: denom
+      real(wp) :: temp
+      integer(ip) :: i
+      integer(ip) :: j
+      integer(ip) :: next
+      integer(ip) :: prev
+      integer(ip) :: this
+      integer(ip) :: xi
+      integer(ip) :: xij
+      if ( ctx%failed() ) return
+      if ( n < 1 ) then
+         call ctx%setmsg ( 'Array size must be positive; was #.' )
+         call ctx%errint ( '#',  n                               )
+         call ctx%sigerr ( 'SPICE(INVALIDSIZE)'                  )
+         return
+      end if
+      do i = 1, 2*n
+         work(i,1) = yvals(i)
+         work(i,3) = 0.0_wp
+      end do
+      do i = 1, n-1
+         c1     =  xvals(i+1) - x
+         c2     =  x          - xvals(i)
+         denom  =  xvals(i+1) - xvals(i)
+         if ( denom == 0.0_wp ) then
+            call ctx%setmsg ( 'XVALS(#) = XVALS(#) = #' )
+            call ctx%errint ( '#',   i                  )
+            call ctx%errint ( '#',   i+1                )
+            call ctx%errdp  ( '#',   xvals(i)           )
+            call ctx%sigerr ( 'SPICE(DIVIDEBYZERO)'     )
+            return
+         end if
+         prev = 2*i  - 1
+         this = prev + 1
+         next = this + 1
+         work( prev,  2 )  =    work( this, 1 )
+         work( this, 2 ) = ( work(next, 1) - work(prev, 1) ) / denom
+         temp  = work(this, 1) * ( x - xvals(i) )  +  work(prev, 1)
+         work( this, 1 ) = (   c1 * work( prev, 1 ) &
+                             + c2 * work( next, 1 )  )  /  denom
+         work( prev, 1 ) =     temp
+      end do
+      work ( 2*n - 1,  2 )  =    work( 2*n,     1 )
+      work ( 2*n - 1,  1 )  =    work( 2*n,     1 ) * ( x - xvals(n) ) &
+                               + work( 2*n - 1, 1 )
+      do j = 2, 2*n-1
+         do i = 1, 2*n-j
+            xi       =   ( i     + 1 ) / 2
+            xij      =   ( i + j + 1 ) / 2
+            c1       =     xvals(xij)   -   x
+            c2       =     x            -   xvals(xi)
+            denom    =     xvals(xij)   -   xvals(xi)
+            if ( denom == 0.0_wp ) then
+               call ctx%setmsg ( 'XVALS(#) = XVALS(#) = #' )
+               call ctx%errint ( '#',   xi                 )
+               call ctx%errint ( '#',   xij                )
+               call ctx%errdp  ( '#',   xvals(xi)          )
+               call ctx%sigerr ( 'SPICE(DIVIDEBYZERO)'     )
+               return
+            end if
+            work(i,3) = (              c1  * work(i,   3) &
+                          +            c2  * work(i+1, 3) &
+                          + 2.0_wp * ( work(i+1, 2) - work(i,   2) )  ) / denom
+            work(i,2) = (              c1  * work(i,   2) &
+                          +            c2  * work(i+1, 2) &
+                          + ( work(i+1, 1) - work(i,   1) )  ) / denom
+            work(i,1) = ( c1 * work(i,1)  +  c2 * work(i+1,1) ) / denom
+         end do
+      end do
+      f   =  work( 1, 1 )
+      df  =  work( 1, 2 )
+      d2f =  work( 1, 3 )
+      end subroutine hrmint2
 
       !> Evaluate a Lagrange interpolating polynomial for a specified
       !> set of coordinate pairs whose first components are equally

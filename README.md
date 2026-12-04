@@ -37,6 +37,7 @@ The measurements are in [pepper_vs_spicelib.md](pepper_vs_spicelib.md) and [pyth
 - Calculate pointing directions for observational instruments.
 - Identify and analyze astronomical events.
 - Handle rotations and transformations efficiently.
+- Get accelerations from the ephemeris data itself (`spkacc`, `sxform2`), which SPICELIB doesn't offer.
 
 How PEPPER differs from SPICELIB (thread safety, the limits it removes, speed
 comparisons): [pepper_vs_spicelib.md](pepper_vs_spicelib.md).
@@ -377,6 +378,47 @@ call ctx%query_rotation(r, et, rot)            ! PXFORM; query_transform: SXFORM
 
 A query keeps the segments it used and their current records, so a thread
 uses its own queries (as its own context).
+
+## Accelerations
+
+`spkacc` (names, like SPKEZR) and `spkacci` (ID codes, like SPKEZ) return
+the state and the acceleration of a body from the ephemeris data itself:
+the derivative of each segment's fit, never a difference of velocities.
+
+```fortran
+real(wp) :: state(9), lt
+call ctx%spkacc('MOON', et, 'J2000', 'NONE', 'EARTH', state, lt)
+! state(1:3) km, state(4:6) km/s, state(7:9) km/s^2
+```
+
+- **Same data as the state:** the acceleration comes from the record the
+  state comes from, through the same frame chain. `state(1:6)` is SPKEZR's
+  state, to the last bit, and asking for the acceleration doesn't slow down
+  queries that don't.
+- **What each SPK type gives:**
+  - Types 2, 12, 13 and 19 subtype 2: the second derivative of the position
+    fit.
+  - Types 3, 8, 9, 14, 18, 19 subtypes 0 and 1, and 20: the derivative of
+    the velocity fit.
+  - Types 1 and 21: the integrator's own acceleration.
+  - Type 5: the conics' two-body acceleration.
+- **Only as good as the fit.** Each derivative loses accuracy, and the
+  acceleration jumps at record and segment boundaries: fits are made
+  continuous in position, sometimes in velocity, not in acceleration.
+- **Frames:** `sxform2(from, to, et, xform)` extends SXFORM's 6x6 with the
+  frame's second derivative. The 9x9 matrix maps (r, v, a) to (r, v, a); its
+  leading 6x6 is SXFORM's. Inertial, PCK (binary and text), TK and switch
+  frames have one.
+- **Errors, never approximations:** `SPICE(NOACCELERATION)` for SPK types
+  10, 15 and 17, CK, dynamic and programmatic frames, aberration corrections
+  other than `'NONE'`, and programmatic bodies whose provider has no
+  `acceleration` method.
+- **Prepared queries:** `ctx%query_state(q, et, state, lt, acc)`, or
+  `accs(3, n)` for a batch (correction `'NONE'`).
+- **Programmatic bodies:** a provider's optional `acceleration(ctx, body, et,
+  state, acc, found)`, or `ephemeris_procedure`'s `acc_f`.
+
+See [plans/acceleration_plan.md](plans/acceleration_plan.md) for the design.
 
 ## Programmatic ephemerides and frames
 

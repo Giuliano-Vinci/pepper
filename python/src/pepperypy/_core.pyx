@@ -488,8 +488,8 @@ cdef class KernelBuilder:
         self._refs.append(provider)
         c._enter()
         try:
-            if pepper_builder_add_ephemeris(c._ptr, self._ptr, body, center, bf, tbeg, tend, _state_cb,
-                                            <void*>provider, bi):
+            if pepper_builder_add_ephemeris_acc(c._ptr, self._ptr, body, center, bf, tbeg, tend, _state_cb,
+                                                _acc_cb, <void*>provider, bi):
                 c._raise()
         finally:
             c._leave()
@@ -930,7 +930,10 @@ cdef class Spice(_SpiceRoutines):
         """Add a programmatic body: `provider(ctx, body, et)` returns its state
         (6 values: km, km/s) relative to `center` in `frame` at `et`, or None
         if it has none. `ctx` is the Context of the query (to make queries of
-        its own), or None.
+        its own), or None. A provider with an `acceleration(ctx, body, et)`
+        method (9 values: the state and the acceleration, km/s^2, or None)
+        gives accelerations (`spkacc`); without one, `spkacc` raises
+        SpiceNOACCELERATION for the body.
 
         The body takes part in the search for SPK segments as a file loaded
         now (it overrides files loaded before, within [tbeg, tend]).
@@ -938,7 +941,8 @@ cdef class Spice(_SpiceRoutines):
         self._check()
         cdef bytes b = _b(frame)
         with self._lock:
-            st = pepper_spice_add_ephemeris(self._ptr, body, center, b, tbeg, tend, _state_cb, <void*>provider)
+            st = pepper_spice_add_ephemeris_acc(self._ptr, body, center, b, tbeg, tend, _state_cb, _acc_cb,
+                                                <void*>provider)
             if st:
                 self._raise()
             self._bodies[body] = provider
@@ -1450,6 +1454,30 @@ cdef int _state_cb(void *ctx, void *user, int body, double et, double *state) no
         return 1     # the error, not a missing state, is reported
 
 
+cdef int _acc_cb(void *ctx, void *user, int body, double et, double *state) noexcept with gil:
+    # A provider's state and acceleration: its `acceleration(ctx, body, et)`
+    # method (9 values), if it has one.
+    cdef int i
+    if ctx != NULL and pepper_failed(ctx):
+        return 0
+    try:
+        f = getattr(<object>user, 'acceleration', None)
+        if f is None:
+            return 0
+        r = f(_context_object(ctx), body, et)
+        if r is None:
+            return 0
+        a = np.asarray(r, dtype=np.float64).reshape(-1)
+        if a.shape[0] != 9:
+            raise ValueError(f'a provider returned {a.shape[0]} values for a state and acceleration (9 expected)')
+        for i in range(9):
+            state[i] = a[i]
+        return 1
+    except BaseException as e:
+        _callback_failed(ctx, e)
+        return 1     # the error, not a missing acceleration, is reported
+
+
 cdef int _xform_cb(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept with gil:
     cdef int i, j
     if ctx != NULL and pepper_failed(ctx):
@@ -1523,6 +1551,37 @@ cdef class StateQuery:
             e = et
             state = _empty(NPY_DOUBLE, 6, -1)
             st = pepper_query_state(c._ptr, self._q, 1, &e, <double*>cnp.PyArray_DATA(state), &lt)
+            if st:
+                c._raise()
+            return state, lt
+        finally:
+            c._leave()
+
+    def acceleration(self, et):
+        """The states and accelerations, as `spkacc` gives them (correction
+        'NONE' only): `(state (9,), lt)` for an epoch, `(states (n, 9), lts
+        (n,))` for an array of epochs."""
+        cdef Context c = self.context
+        cdef cnp.ndarray ets, states, lts
+        cdef double e, lt
+        cdef cnp.ndarray state
+        cdef int st, n
+        c._enter()
+        try:
+            if _iterable(et) or (isinstance(et, np.ndarray) and (<cnp.ndarray>et).ndim > 0):
+                ets = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+                n = <int>ets.shape[0]
+                states = np.empty((n, 9))
+                lts = np.empty(n)
+                with nogil:
+                    st = pepper_query_state_acc(c._ptr, self._q, n, <const double*>cnp.PyArray_DATA(ets),
+                                                <double*>cnp.PyArray_DATA(states), <double*>cnp.PyArray_DATA(lts))
+                if st:
+                    c._raise()
+                return states, lts
+            e = et
+            state = _empty(NPY_DOUBLE, 9, -1)
+            st = pepper_query_state_acc(c._ptr, self._q, 1, &e, <double*>cnp.PyArray_DATA(state), &lt)
             if st:
                 c._raise()
             return state, lt

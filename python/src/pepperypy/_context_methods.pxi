@@ -7792,6 +7792,59 @@ cdef class _ContextRoutines(_ContextBase):
             self._leave()
         return np.ascontiguousarray(_o_xform[:_n].reshape(_n, 6, 6).transpose(0, 2, 1))
 
+    def eul2xf2(self, eulang, axisa, axisb, axisc):
+        """The 9x9 transformation of position, velocity and acceleration for a rotation given by Euler angles, their rates and their second derivatives (PEPPER): `eul2xf` extended with the rotation's second derivative (plans/acceleration_plan.md).
+        
+        :param eulang: The Euler angles ALPHA, BETA, GAMMA, their rates, and their second derivatives.
+        :param axisa: Axis A of the Euler angle factorization.
+        :param axisb: Axis B of the Euler angle factorization.
+        :param axisc: Axis C of the Euler angle factorization.
+        :return: The transformation of position, velocity and acceleration."""
+        cdef int _c_axisa = axisa
+        cdef int _c_axisb = axisb
+        cdef int _c_axisc = axisc
+        cdef int _st = 0
+        cdef cnp.ndarray _a_eulang = _input(eulang, NPY_DOUBLE, 9, -1, False)
+        cdef cnp.ndarray _a_xform = _empty(NPY_DOUBLE, 9, 9)
+        self._enter()
+        try:
+            _st = pepper_eul2xf2(self._ptr, <double*>cnp.PyArray_DATA(_a_eulang), _c_axisa, _c_axisb, _c_axisc, <double*>cnp.PyArray_DATA(_a_xform))
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_xform
+
+    def eul2xf2_v(self, eulang, axisa, axisb, axisc):
+        """`eul2xf2` at each element of `eulang` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `eul2xf2`. The results are arrays whose first dimension is the number of elements."""
+        cdef int _c_axisa = axisa
+        cdef int _c_axisb = axisb
+        cdef int _c_axisc = axisc
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef cnp.ndarray _v_eulang = np.ascontiguousarray(eulang, dtype=np.float64)
+        if _v_eulang.ndim == 1: _v_eulang = _v_eulang.reshape(1, -1)
+        if _v_eulang.ndim != 2 or _v_eulang.shape[1] != 9: raise ValueError("eulang: expected vectors of 9 values")
+        cdef const double *_pv_eulang = <const double*>cnp.PyArray_DATA(_v_eulang)
+        cdef Py_ssize_t _s_eulang = 0 if _v_eulang.shape[0] == 1 else 9
+        cdef Py_ssize_t _n = _vlen([_v_eulang.shape[0]])
+        cdef cnp.ndarray _o_xform = np.empty((max(_n, 1), 81), dtype=np.float64)
+        cdef double *_q_xform = <double*>cnp.PyArray_DATA(_o_xform)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_eul2xf2(self._ptr, _pv_eulang + _i * _s_eulang, _c_axisa, _c_axisb, _c_axisc, _q_xform + _i * 81)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return np.ascontiguousarray(_o_xform[:_n].reshape(_n, 9, 9).transpose(0, 2, 1))
+
     def ev2lin(self, et, geophs, elems):
         """**Deprecated:** This routine has been superseded by the SPICELIB routine `evsgp4`. *ALL* TLE evaluations should use that routine. NAIF supports `ev2lin` only for backward compatibility.
         
@@ -15460,6 +15513,134 @@ cdef class _ContextRoutines(_ContextBase):
             self._leave()
         return _copy1(NPY_INT32, _c_ids, _c_ids_n)
 
+    def spkacc(self, targ, et, ref, abcorr, obs):
+        """The state and acceleration of a target body relative to an observing body, by names (PEPPER; plans/acceleration_plan.md): `spkezr` extended with the acceleration, as `spkacci` extends `spkez`.
+        
+        :param targ: Target body name (or ID code).
+        :param et: Observer epoch (TDB seconds past J2000).
+        :param ref: Reference frame of the output state.
+        :param abcorr: Aberration correction flag ('NONE').
+        :param obs: Observing body name (or ID code).
+        :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target.; One way light time between observer and target (s)."""
+        cdef double _c_et = et
+        cdef double _c_lt = 0
+        cdef int _st = 0
+        cdef bytes _b_targ = _b(targ)
+        cdef bytes _b_ref = _b(ref)
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef bytes _b_obs = _b(obs)
+        cdef const char *_c_targ = _b_targ
+        cdef const char *_c_ref = _b_ref
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef const char *_c_obs = _b_obs
+        cdef cnp.ndarray _a_state = _empty(NPY_DOUBLE, 9, -1)
+        self._enter()
+        try:
+            _st = pepper_spkacc(self._ptr, _c_targ, _c_et, _c_ref, _c_abcorr, _c_obs, <double*>cnp.PyArray_DATA(_a_state), &_c_lt)
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_state, _c_lt
+
+    def spkacc_v(self, targ, et, ref, abcorr, obs):
+        """`spkacc` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `spkacc`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is spkacc's)")
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef bytes _b_targ = _b(targ)
+        cdef const char *_c_targ = _b_targ
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef bytes _b_ref = _b(ref)
+        cdef const char *_c_ref = _b_ref
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef bytes _b_obs = _b(obs)
+        cdef const char *_c_obs = _b_obs
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_state = np.empty((max(_n, 1), 9), dtype=np.float64)
+        cdef double *_q_state = <double*>cnp.PyArray_DATA(_o_state)
+        cdef cnp.ndarray _o_lt = np.empty(max(_n, 1), dtype=np.float64)
+        cdef double *_q_lt = <double*>cnp.PyArray_DATA(_o_lt)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_spkacc(self._ptr, _c_targ, _pv_et[_i * _s_et], _c_ref, _c_abcorr, _c_obs, _q_state + _i * 9, _q_lt + _i)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _o_state[:_n], _o_lt[:_n]
+
+    def spkacci(self, targ, et, ref, abcorr, obs):
+        """The state and acceleration of a target body relative to an observing body, by ID codes (PEPPER; plans/acceleration_plan.md): `spkez` extended with the acceleration.
+        
+        :param targ: Target body (ID code).
+        :param et: Observer epoch (TDB seconds past J2000).
+        :param ref: Reference frame of the output state.
+        :param abcorr: Aberration correction flag ('NONE').
+        :param obs: Observing body (ID code).
+        :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target.; One way light time between observer and target (s)."""
+        cdef int _c_targ = targ
+        cdef double _c_et = et
+        cdef int _c_obs = obs
+        cdef double _c_lt = 0
+        cdef int _st = 0
+        cdef bytes _b_ref = _b(ref)
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_ref = _b_ref
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef cnp.ndarray _a_state = _empty(NPY_DOUBLE, 9, -1)
+        self._enter()
+        try:
+            _st = pepper_spkacci(self._ptr, _c_targ, _c_et, _c_ref, _c_abcorr, _c_obs, <double*>cnp.PyArray_DATA(_a_state), &_c_lt)
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_state, _c_lt
+
+    def spkacci_v(self, targ, et, ref, abcorr, obs):
+        """`spkacci` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `spkacci`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is spkacci's)")
+        cdef int _c_targ = targ
+        cdef int _c_obs = obs
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef bytes _b_ref = _b(ref)
+        cdef const char *_c_ref = _b_ref
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_state = np.empty((max(_n, 1), 9), dtype=np.float64)
+        cdef double *_q_state = <double*>cnp.PyArray_DATA(_o_state)
+        cdef cnp.ndarray _o_lt = np.empty(max(_n, 1), dtype=np.float64)
+        cdef double *_q_lt = <double*>cnp.PyArray_DATA(_o_lt)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_spkacci(self._ptr, _c_targ, _pv_et[_i * _s_et], _c_ref, _c_abcorr, _c_obs, _q_state + _i * 9, _q_lt + _i)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _o_state[:_n], _o_lt[:_n]
+
     def spkacs(self, targ, et, ref, abcorr, obs):
         """Return the state (position and velocity) of a target body relative to an observer, optionally corrected for light time and stellar aberration, expressed relative to an inertial reference frame.
         
@@ -19492,6 +19673,59 @@ cdef class _ContextRoutines(_ContextBase):
         finally:
             self._leave()
         return np.ascontiguousarray(_o_xform[:_n].reshape(_n, 6, 6).transpose(0, 2, 1))
+
+    def sxform2(self, from_, to, et):
+        """The transformation of position, velocity and acceleration from one frame to another at an epoch (PEPPER): `sxform` extended with the frame's angular acceleration (plans/acceleration_plan.md).
+        
+        :param from_: Name of the frame to transform from.
+        :param to: Name of the frame to transform to.
+        :param et: Epoch of the transformation (TDB seconds past J2000).
+        :return: The transformation of position, velocity and acceleration."""
+        cdef double _c_et = et
+        cdef int _st = 0
+        cdef bytes _b_from = _b(from_)
+        cdef bytes _b_to = _b(to)
+        cdef const char *_c_from = _b_from
+        cdef const char *_c_to = _b_to
+        cdef cnp.ndarray _a_xform = _empty(NPY_DOUBLE, 9, 9)
+        self._enter()
+        try:
+            _st = pepper_sxform2(self._ptr, _c_from, _c_to, _c_et, <double*>cnp.PyArray_DATA(_a_xform))
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_xform
+
+    def sxform2_v(self, from_, to, et):
+        """`sxform2` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `sxform2`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is sxform2's)")
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef bytes _b_from = _b(from_)
+        cdef const char *_c_from = _b_from
+        cdef bytes _b_to = _b(to)
+        cdef const char *_c_to = _b_to
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_xform = np.empty((max(_n, 1), 81), dtype=np.float64)
+        cdef double *_q_xform = <double*>cnp.PyArray_DATA(_o_xform)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_sxform2(self._ptr, _c_from, _c_to, _pv_et[_i * _s_et], _q_xform + _i * 81)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return np.ascontiguousarray(_o_xform[:_n].reshape(_n, 9, 9).transpose(0, 2, 1))
 
     def szpool(self, name):
         """Return the kernel pool size limitations.
