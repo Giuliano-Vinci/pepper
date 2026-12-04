@@ -1972,6 +1972,7 @@ module pepper_instance_module
    contains
       procedure :: transform => rotation_table_transform
       procedure :: rotation => rotation_table_rotation
+      procedure :: transform2 => rotation_table_transform2
    end type rotation_table
 
    interface
@@ -2422,6 +2423,17 @@ module pepper_instance_module
          integer(ip), intent(out) :: relative  !! the base frame
          logical, intent(out) :: found  !! a table covers ET
       end subroutine rotation_table_transform
+
+      recursive module subroutine rotation_table_transform2 ( self, ctx, frame, et, xform, relative, found )
+         implicit none
+         class(rotation_table), intent(in) :: self  !! the frame's tables
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from the frame to RELATIVE
+         integer(ip), intent(out) :: relative  !! the base frame
+         logical, intent(out) :: found  !! a table covers ET
+      end subroutine rotation_table_transform2
 
       recursive module subroutine rotation_table_rotation ( self, ctx, frame, et, rotate, relative, found )
          implicit none
@@ -3337,6 +3349,19 @@ module pepper_instance_module
          real(wp), intent(inout) :: work  ( * )  !! Work space array.
          real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
       end function lgresp
+
+      module subroutine lgrind2 ( ctx, n, xvals, yvals, work, x, p, dp, d2p )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: n  !! Number of points defining the polynomial.
+         real(wp), intent(in) :: xvals ( n )  !! Abscissa values.
+         real(wp), intent(in) :: yvals ( n )  !! Ordinate values.
+         real(wp), intent(inout) :: work  ( n, 3 )  !! Work space array.
+         real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
+         real(wp), intent(out) :: p  !! Polynomial value at X.
+         real(wp), intent(out) :: dp  !! Polynomial derivative at X.
+         real(wp), intent(out) :: d2p  !! Polynomial second derivative at X.
+      end subroutine lgrind2
 
       module subroutine lgrind ( ctx, n, xvals, yvals, work, x, p, dp )
          implicit none
@@ -7562,6 +7587,17 @@ module pepper_instance_module
          real(wp), intent(out) :: av       ( 3 )  !! Angular velocity vector.
          real(wp), intent(out) :: clkout  !! SCLK associated with C-matrix.
       end subroutine cke05
+
+      module subroutine cke05_acc ( ctx, needav, record, cmat, av, clkout, dav )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         logical, intent(in) :: needav  !! .TRUE. if angular velocity is requested.
+         real(wp), intent(inout) :: record   ( * )  !! Data type 5 record.
+         real(wp), intent(out) :: cmat     ( 3, 3 )  !! C-matrix.
+         real(wp), intent(out) :: av       ( 3 )  !! Angular velocity vector.
+         real(wp), intent(out) :: clkout  !! SCLK associated with C-matrix.
+         real(wp), intent(out), optional :: dav ( 3 )  !! (PEPPER) The angular acceleration (rad/s^2), the derivative of AV (needs NEEDAV).
+      end subroutine cke05_acc
 
       module subroutine ckr01 ( ctx, handle, descr, sclkdp, tol, needav, record, found )
          implicit none

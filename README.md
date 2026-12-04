@@ -421,6 +421,8 @@ call ctx%spkacc('MOON', et, 'J2000', 'NONE', 'EARTH', state, lt)
   ephemeris in J2000.
 - **Programmatic bodies:** a provider's optional `acceleration(ctx, body, et,
   state, acc, found)`, or `ephemeris_procedure`'s `acc_f`.
+- **Rotation tables** (`kb%frame_rotations`): the angular acceleration from
+  the interpolation (of the angular velocities, or of the quaternions).
 - **Programmatic frames:** a provider's optional `transform2(ctx, frame, et,
   xform9, relative, found)`, the 9x9 `[R 0 0; dR R 0; d2R 2dR R]`, or
   `frame_procedure`'s `transform2_f` (C: `pepper_spice_add_frame_acc`,

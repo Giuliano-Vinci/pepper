@@ -2260,7 +2260,25 @@ contains
       !>        the quaternion derivative d(UQ)/dt is now used.
       module subroutine cke05 ( ctx, needav, record, cmat, av, clkout )
       use pepper_kinds, only: ip, wp
-      use pepper_math, only: q2m, qdq2av, vdistg, vdotg, vhatg, vnormg, xpsgip
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      logical, intent(in) :: needav  !! .TRUE. if angular velocity is requested.
+      real(wp), intent(inout) :: record   ( * )  !! Data type 5 record.
+      real(wp), intent(out) :: cmat     ( 3, 3 )  !! C-matrix.
+      real(wp), intent(out) :: av       ( 3 )  !! Angular velocity vector.
+      real(wp), intent(out) :: clkout  !! SCLK associated with C-matrix.
+      call cke05_acc ( ctx, needav, record, cmat, av, clkout )
+      end subroutine cke05
+
+      !> [[cke05]] with the angular acceleration (PEPPER): DAV, the
+      !> derivative of AV (rad/s^2, in AV's frame), from the same
+      !> interpolation. Subtypes 0 and 1: the second derivative of the
+      !> interpolated quaternion, through its normalization; subtypes 2 and 3:
+      !> the derivative of the interpolated angular velocity. CMAT, AV and
+      !> CLKOUT are [[cke05]]'s, to the last bit.
+      module subroutine cke05_acc ( ctx, needav, record, cmat, av, clkout, dav )
+      use pepper_kinds, only: ip, wp
+      use pepper_math, only: q2m, qdq2av, qxq, vdistg, vdotg, vhatg, vnormg, xpsgip
       use pepper_inc_ck05
       use pepper_inc_ckparam
       implicit none
@@ -2270,6 +2288,7 @@ contains
       real(wp), intent(out) :: cmat     ( 3, 3 )  !! C-matrix.
       real(wp), intent(out) :: av       ( 3 )  !! Angular velocity vector.
       real(wp), intent(out) :: clkout  !! SCLK associated with C-matrix.
+      real(wp), intent(out), optional :: dav ( 3 )  !! (PEPPER) The angular acceleration (rad/s^2), the derivative of AV (needs NEEDAV).
 
 !
 !     Index of evaluation epoch in record:
@@ -2306,6 +2325,11 @@ contains
       real(wp) :: state  ( 8 )
       real(wp) :: vbuff  ( 6 )
       real(wp) :: work   ( ckmrsz * 2,  2 )
+      real(wp) :: work3  ( ckmrsz * 2,  3 )  !! (PEPPER)
+      real(wp) :: d2s    ( 4 )  !! (PEPPER) the interpolated quaternion's second derivative
+      real(wp) :: pdum  !! (PEPPER)
+      real(wp) :: dpdum  !! (PEPPER)
+      logical :: wantdd  !! (PEPPER) the angular acceleration is asked for
 
       integer(ip) :: from
       integer(ip) :: i
@@ -2323,6 +2347,9 @@ contains
 !
 !     Standard SPICE error handling.
 !
+      wantdd = present(dav)
+      if ( wantdd ) dav = 0.0_wp
+      wantdd = wantdd .and. needav
       if ( ctx%failed() ) return
 
 !
@@ -2498,6 +2525,9 @@ contains
                           sclkdp, &
                           state(i), &
                           state(i+4)  )
+            if ( wantdd .and. i <= 4 ) then
+               call lgrind2 ( ctx, n, record(xstart), record(ystart), work3, sclkdp, pdum, dpdum, d2s(i) )
+            end if
 
          end do
 
@@ -2548,6 +2578,7 @@ contains
 !           Scale the AV from radians/tick to radians/second.
 !
             av = (1.0_wp/rate)*av
+            if ( wantdd ) dav = quaternion_acc ( ds, d2s ) / rate**2
 
          end if
 
@@ -2604,6 +2635,17 @@ contains
 !           The angular velocity already is in units of radians/second.
 !
             av = state(5:7)
+!
+!           PEPPER: the angular acceleration, the derivative of the
+!           interpolated angular velocity (per tick, scaled to seconds).
+!
+            if ( wantdd ) then
+               do i = 5, 7
+                  ystart = pktidx + n * (i-1)
+                  call lgrind ( ctx, n, record(xstart), record(ystart), work, sclkdp, pdum, dav(i-4) )
+               end do
+               dav = (1.0_wp/rate)*dav
+            end if
 
          end if
 
@@ -2646,13 +2688,17 @@ contains
 !           Interpolate the Ith quaternion and quaternion derivative
 !           components.
 !
-            call hrmint ( ctx, n, &
-                          record(xstart), &
-                          locrec, &
-                          sclkdp, &
-                          work, &
-                          state(i  ), &
-                          state(i+4)      )
+            if ( wantdd ) then
+               call hrmint2 ( ctx, n, record(xstart), locrec, sclkdp, work3, state(i), state(i+4), d2s(i) )
+            else
+               call hrmint ( ctx, n, &
+                             record(xstart), &
+                             locrec, &
+                             sclkdp, &
+                             work, &
+                             state(i  ), &
+                             state(i+4)      )
+            end if
 
          end do
 
@@ -2705,6 +2751,7 @@ contains
 !              Scale the AV from radians/tick to radians/second.
 !
                av = (1.0_wp/rate)*av
+               if ( wantdd ) dav = quaternion_acc ( ds, d2s ) / rate**2
 
             else
 !
@@ -2757,6 +2804,11 @@ contains
 !              radians/second.
 !
                av = vbuff(1:3)
+!
+!              PEPPER: the angular acceleration, the derivative of the
+!              interpolated angular velocity (per tick, scaled to seconds).
+!
+               if ( wantdd ) dav = (1.0_wp/rate)*vbuff(4:6)
 
             end if
 !
@@ -2780,7 +2832,33 @@ contains
       clkout = record(epcidx)
 
       return
-      end subroutine cke05
+      contains
+
+         !> (PEPPER) The angular acceleration (per tick^2) of the unit
+         !> quaternion U = Q/|Q| (Q, MAGS = |Q|): the derivative of QDQ2AV's
+         !> -2 Im(U* x U'), which is -2 Im(U* x U'') (U'* x U' is real).
+         !> U'' from Q' (DS) and Q'' (D2S): with N = |Q|, N' = U.Q',
+         !> U' = (Q' - N' U)/N, N'' = U'.Q' + U.Q'' and
+         !> U'' = (Q'' - N'' U - 2 N' U')/N.
+         pure function quaternion_acc ( ds, d2s ) result ( w )
+         real(wp), intent(in) :: ds(4)  !! Q'
+         real(wp), intent(in) :: d2s(4)  !! Q''
+         real(wp) :: w(3)  !! the angular acceleration (per tick^2)
+         real(wp) :: u(0:3), du(0:3), d2u(0:3), ustar(0:3), qtemp(0:3)
+         real(wp) :: dn, d2n
+         u   = q
+         dn  = dot_product ( u, ds )
+         du  = ( ds - dn*u ) / mags
+         d2n = dot_product ( du, ds ) + dot_product ( u, d2s )
+         d2u = ( d2s - d2n*u - 2.0_wp*dn*du ) / mags
+         ustar(0) = u(0)
+         ustar(1:3) = -u(1:3)
+         call qxq ( ustar, d2u, qtemp )
+         w = -2.0_wp*qtemp(1:3)
+         end function quaternion_acc
+
+      end subroutine cke05_acc
+
 
       !> Read a pointing record from a CK segment, data type 1.
       !>

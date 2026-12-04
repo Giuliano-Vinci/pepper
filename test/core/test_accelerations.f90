@@ -14,7 +14,8 @@
 !> - End to end: SPKACC in a rotating frame against a central difference of
 !>   SPKEZR's velocity.
 !> - Programmatic frames: a provider with `transform2` (SXFORM2, SPKACC,
-!>   queries), TK frames below a provider without one, the errors.
+!>   queries), TK frames below a provider without one, the errors; rotation
+!>   tables (CK type 5 subtypes 0, 1 and 3) against an analytic rotation.
 !> - Errors: SPICE(NOACCELERATION) for an aberration correction, a type 17
 !>   segment, a dynamic and a programmatic frame, and a provider without
 !>   an acceleration; a provider with one.
@@ -22,7 +23,7 @@ program test_accelerations
 
    use pepper_kinds, only: ip, wp
    use pepper_instance_module, only: pepper_instance, pepper_context, ephemeris_procedure, &
-      frame_procedure, state_query
+      frame_procedure, state_query, kernel_builder
 
    implicit none
 
@@ -54,6 +55,7 @@ program test_accelerations
    call test_queries()
    call test_providers()
    call test_programmatic_frames()
+   call test_rotation_tables()
    call test_errors()
 
    call spice%kclear()
@@ -798,6 +800,81 @@ contains
       call ctx%sxform2('PROG_BAD', 'J2000', et, x9)
       call check(short_error() == 'SPICE(INCONSISTENTFRAME)', 'a programmatic frame''s inconsistent 9x9')
    end subroutine test_programmatic_frames
+
+   !> Rotation tables (CK type 5 in memory): a rotation about Z with a
+   !> constant angular acceleration, sampled every 10 s, as Lagrange
+   !> without angular velocities (subtype 1), Lagrange with them (3) and
+   !> Hermite (0). SXFORM2: SXFORM's 6x6 to the last bit; d2R/dt2 against
+   !> the analytic one and a central difference of SXFORM's dR/dt.
+   subroutine test_rotation_tables()
+      integer, parameter :: n = 41
+      real(wp), parameter :: et = 203.7_wp, h = 0.5_wp
+      character(*), parameter :: names(3) = [character(16) :: 'TABLE_LAGRANGE', 'TABLE_LAGRANGE_AV', 'TABLE_HERMITE']
+      type(kernel_builder) :: kb
+      real(wp) :: epochs(n), rots(3, 3, n), av(3, n), x9(9, 9), x6(6, 6), xp(6, 6), xm(6, 6), xp2(6, 6), xm2(6, 6)
+      real(wp) :: d2(3, 3), c, s, th, w
+      integer :: k
+      do k = 1, n
+         epochs(k) = 10.0_wp*(k - 1)
+         th = table_angle(epochs(k), 0)
+         c = cos(th)
+         s = sin(th)
+         rots(:, :, k) = reshape([c, -s, 0.0_wp, s, c, 0.0_wp, 0.0_wp, 0.0_wp, 1.0_wp], [3, 3])   ! base to frame
+         av(:, k) = [0.0_wp, 0.0_wp, table_angle(epochs(k), 1)]
+      end do
+      call kb%frame_rotations(ctx, trim(names(1)), 3000021_ip, 399_ip, 'J2000', epochs, rots, 7_ip)
+      call kb%frame_rotations(ctx, trim(names(2)), 3000022_ip, 399_ip, 'J2000', epochs, rots, 7_ip, av=av)
+      call kb%frame_rotations(ctx, trim(names(3)), 3000023_ip, 399_ip, 'J2000', epochs, rots, 7_ip, av=av, &
+                              method='HERMITE')
+      call spice%load_kernel('rotation tables', kb)
+      call check(no_error('rotation tables'), 'rotation tables: loaded')
+      ! the analytic d2R/dt2 of the rotation from the frame to J2000
+      th = table_angle(et, 0)
+      w = table_angle(et, 1)
+      c = cos(th)
+      s = sin(th)
+      d2 = table_angle(et, 2)*reshape([-s, c, 0.0_wp, -c, -s, 0.0_wp, 0.0_wp, 0.0_wp, 0.0_wp], [3, 3]) &
+           + w**2*reshape([-c, -s, 0.0_wp, s, -c, 0.0_wp, 0.0_wp, 0.0_wp, 0.0_wp], [3, 3])
+      do k = 1, size(names)
+         call ctx%sxform2(trim(names(k)), 'J2000', et, x9)
+         call ctx%sxform(trim(names(k)), 'J2000', et, x6)
+         call check(no_error('sxform2 ' // trim(names(k))) .and. all(x9(1:6, 1:6) == x6), &
+                    trim(names(k)) // ': sxform2''s 6x6 is SXFORM''s')
+         if (reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9])) > 1.0e-9_wp) &
+            print '(2a, es10.2)', trim(names(k)), ': ', reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9]))
+         call check(reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9])) < 1.0e-9_wp, &
+                    trim(names(k)) // ': d2R/dt2 (analytic)')
+         call ctx%sxform(trim(names(k)), 'J2000', et + h, xp)
+         call ctx%sxform(trim(names(k)), 'J2000', et - h, xm)
+         call ctx%sxform(trim(names(k)), 'J2000', et + h/2, xp2)
+         call ctx%sxform(trim(names(k)), 'J2000', et - h/2, xm2)
+         d2 = (4*(xp2(4:6, 1:3) - xm2(4:6, 1:3))/h - (xp(4:6, 1:3) - xm(4:6, 1:3))/(2*h))/3
+         if (reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9])) > 1.0e-9_wp) &
+            print '(2a, es10.2)', trim(names(k)), ': ', reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9]))
+         call check(reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9])) < 1.0e-9_wp, &
+                    trim(names(k)) // ': d2R/dt2 (a central difference of SXFORM)')
+         ! restore the analytic d2R for the next table
+         d2 = table_angle(et, 2)*reshape([-s, c, 0.0_wp, -c, -s, 0.0_wp, 0.0_wp, 0.0_wp, 0.0_wp], [3, 3]) &
+              + w**2*reshape([-c, -s, 0.0_wp, s, -c, 0.0_wp, 0.0_wp, 0.0_wp, 0.0_wp], [3, 3])
+      end do
+      call spice%unload('rotation tables')
+   end subroutine test_rotation_tables
+
+   !> The angle of the rotation tables' frames about Z relative to J2000,
+   !> and its first and second derivatives (K = 0, 1, 2) at ET:
+   !> 0.2 + 1e-3 t + 2e-6 t^2.
+   pure real(wp) function table_angle(et, k)
+      real(wp), intent(in) :: et  !! the epoch
+      integer, intent(in) :: k  !! the derivative
+      select case (k)
+      case (0)
+         table_angle = 0.2_wp + 1.0e-3_wp*et + 2.0e-6_wp*et**2
+      case (1)
+         table_angle = 1.0e-3_wp + 4.0e-6_wp*et
+      case default
+         table_angle = 4.0e-6_wp
+      end select
+   end function table_angle
 
    !> The 9x9 identity.
    pure function identity9() result(x)

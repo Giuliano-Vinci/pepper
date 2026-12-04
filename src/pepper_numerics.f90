@@ -6292,6 +6292,73 @@ contains
       return
       end subroutine lgrind
 
+      !> Evaluate a Lagrange interpolating polynomial, its first and its
+      !> second derivative (PEPPER): [[lgrind]] extended with the second
+      !> derivative.
+      !>
+      !> Columns 1 and 2 of WORK carry [[lgrind]]'s value and derivative
+      !> (its statements: P and DP are its results to the last bit); column
+      !> 3 the second derivative. Each update is (C1*A + C2*B)/DENOM with
+      !> C1' = 1 and C2' = -1, so the derivative's is (C1*A' + C2*B' + A -
+      !> B)/DENOM and the second derivative's (C1*A'' + C2*B'' +
+      !> 2*(A' - B'))/DENOM, from the previous stage's values.
+      module subroutine lgrind2 ( ctx, n, xvals, yvals, work, x, p, dp, d2p )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: n  !! Number of points defining the polynomial.
+      real(wp), intent(in) :: xvals ( n )  !! Abscissa values.
+      real(wp), intent(in) :: yvals ( n )  !! Ordinate values.
+      real(wp), intent(inout) :: work  ( n, 3 )  !! Work space array.
+      real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
+      real(wp), intent(out) :: p  !! Polynomial value at X.
+      real(wp), intent(out) :: dp  !! Polynomial derivative at X.
+      real(wp), intent(out) :: d2p  !! Polynomial second derivative at X.
+      real(wp) :: c1
+      real(wp) :: c2
+      real(wp) :: denom
+      integer(ip) :: i
+      integer(ip) :: j
+      p   = 0.0_wp
+      dp  = 0.0_wp
+      d2p = 0.0_wp
+      if ( ctx%failed() ) return
+      if ( n < 1 ) then
+         call ctx%setmsg ( 'Array size must be positive; was #.' )
+         call ctx%errint ( '#',  n                               )
+         call ctx%sigerr ( 'SPICE(INVALIDSIZE)'                  )
+         return
+      end if
+      do i = 1, n
+         work(i,1)  =  yvals(i)
+         work(i,2)  =  0.0_wp
+         work(i,3)  =  0.0_wp
+      end do
+      do j = 1, n-1
+         do i = 1, n-j
+            denom    =     xvals(i)  -  xvals(i+j)
+            if ( denom == 0.0_wp ) then
+               call ctx%setmsg ( 'XVALS(#) = XVALS(#) = #' )
+               call ctx%errint ( '#',   i                  )
+               call ctx%errint ( '#',   i + j              )
+               call ctx%errdp  ( '#',   xvals(i)           )
+               call ctx%sigerr ( 'SPICE(DIVIDEBYZERO)'     )
+               return
+            end if
+            c1       =     x         -  xvals(i+j)
+            c2       =     xvals(i)  -  x
+            work(i,3) = (   ( c1*work(i,3) + c2*work(i+1,3) ) &
+                          + 2.0_wp*( work(i,2) - work(i+1,2) )  ) / denom
+            work(i,2) = (   ( c1*work(i,2) + c2*work(i+1,2) ) &
+                          + (    work(i,1) -    work(i+1,1) )  ) / denom
+            work(i,1) =     ( c1*work(i,1) + c2*work(i+1,1) )    / denom
+         end do
+      end do
+      p   =  work(1,1)
+      dp  =  work(1,2)
+      d2p =  work(1,3)
+      end subroutine lgrind2
+
       !> Evaluate a Lagrange interpolating polynomial for a specified
       !> set of coordinate pairs, at a specified abscissa value.
       !>

@@ -785,8 +785,12 @@ call spice%unload('my_frame_data')                ! the frame is gone
   shifted, since they cannot be negative). A kernel with a frame computed
   by code (`kb%add_frame`) cannot be written (SPICE(NOTWRITABLE)).
 
-Rotation tables have no second derivative yet (they are CK segments):
-accelerations in or through their frames signal SPICE(NOACCELERATION).
+Accelerations (`sxform2`, `spkacc` in or through the frame) get the frame's
+angular acceleration from the same interpolation: the derivative of the
+interpolated angular velocity with `av` (Lagrange or Hermite), the second
+derivative of the interpolated quaternion without it. Like any second
+derivative of an interpolation, it is less accurate than the rotation, and
+jumps where the interpolation window moves; give `av` when you have it.
 
 Errors: SPICE(INVALIDDEGREE), SPICE(UNSUPPORTEDINTERP) (another method, or
 Hermite without `av`), SPICE(ZEROQUATERNION), SPICE(NOTAROTATION) (a matrix
@@ -824,7 +828,7 @@ where the data has none. Aberration correction `'NONE'` only, for now.
 |---|---|---|
 | SPICE kernels | the derivative of each SPK segment's fit (all types but 10, 15 and 17) | inertial, TK, PCK (text and binary), switch frames; not CK or dynamic frames |
 | Providers | the provider's `acceleration` (`acc_f`) | the provider's `transform2` (`transform2_f`) |
-| Programmatic kernels | the interpolation's (types 9 and 13) | rotation tables: none |
+| Programmatic kernels | the interpolation's (types 9 and 13) | rotation tables: the interpolation's |
 | Kernel loaders | as the segments or models the loader adds | as the frames the loader adds |
 
 The acceleration is only as accurate as the fit it comes from, and it
@@ -1056,7 +1060,7 @@ the complete rules of how a loader is chosen.
 | SPICE(NOFILEFORKERNEL) | an operation that needs a file (such as reading its comments through a unit) on a kernel built in memory |
 | SPICE(NOEPHEMERISDATA) | a provider returned `found = .false.` |
 | SPICE(RECURSIONTOODEEP) | providers nested more than 50 deep |
-| SPICE(NOACCELERATION) | an acceleration from a source without one: a provider without `acceleration`, a frame provider without `transform2`, a rotation table, a CK or dynamic frame, SPK types 10, 15 and 17, a correction other than `'NONE'` |
+| SPICE(NOACCELERATION) | an acceleration from a source without one: a provider without `acceleration`, a frame provider without `transform2`, a CK or dynamic frame, SPK types 10, 15 and 17, a correction other than `'NONE'` |
 | SPICE(INCONSISTENTFRAME) | a frame provider's `transform2` leads to another frame than its `transform` |
 
 A loader's own errors are its library's (e.g. SPICE(BADCSVFILE) above).

@@ -427,6 +427,16 @@ What was built in phases 1–3, where it differs from the design above:
   `pepper_spice_add_frame_acc` and `pepper_builder_add_frame_acc` (a
   `pepper_xform2_fn`, column-major 9x9); PepperyPy: a provider's
   `transform2(ctx, frame, et)` method or `add_frame`'s `transform2`.
+- **Rotation tables** (`kb%frame_rotations`: CK type 5 segments in memory,
+  programmatic frames) have `transform2`: CKE05_ACC (CKE05 with an optional
+  `dav`, the angular acceleration) gives the derivative of the interpolated
+  angular velocity (subtypes 2 and 3; LGRIND, HRMINT) or the second
+  derivative of the interpolated quaternion through its normalization
+  (subtypes 0 and 1; HRMINT2, and LGRIND2, LGRIND with a second
+  derivative). With RAV2XF's dR/dt = -R [w x], d2R/dt2 = R ([w x]^2 -
+  [dw/dt x]). Tested against an analytic rotation (about 1e-11 relative)
+  for subtypes 0, 1 and 3. CK files' frames still signal NOACCELERATION:
+  CKE05_ACC is the type 5 part of phase 5's CK item.
 - **Not tested:** PCK type 3's second derivative (SPICELIB has no type 3
   writer). Its code follows PCKE03: d(MAV)/dt × R + MAV × dR/dt.
 
