@@ -221,6 +221,9 @@ contains
       end do
       call ctx%spkw02(h, 2002_ip, center, 'J2000', t0, t1, 'type 2', intlen, nrec, 3_ip, cdata2, t0)
       call ctx%spkw03(h, 2003_ip, center, 'J2000', t0, t1, 'type 3', intlen, nrec, 3_ip, cdata3, t0)
+      ! chains with links in other frames (an inertial one, a rotating one)
+      call ctx%spkw02(h, 3002_ip, 2013_ip, 'ECLIPJ2000', t0, t1, 'type 2 on 2013', intlen, nrec, 3_ip, cdata2, t0)
+      call ctx%spkw03(h, 3003_ip, 2002_ip, 'IAU_EARTH', t0, t1, 'type 3 on 2002', intlen, nrec, 3_ip, cdata3, t0)
       call ctx%spk14b(h, 'type 14', 2014_ip, center, 'J2000', t0, t1, 3_ip)
       call ctx%spk14a(h, nrec, reshape(rec14, [26*nrec]), ep14)
       call ctx%spk14e(h)
@@ -605,22 +608,41 @@ contains
       a = (sp(4:6) - sm(4:6))/(2*h)
    end function vdiff2
 
-   !> Prepared state queries with accelerations: SPKACCI's results, one
-   !> epoch at a time and in a batch.
+   !> Prepared state queries with accelerations: SPKACC's results, to the
+   !> last bit, one epoch at a time and in a batch, for chains of segments
+   !> of types 2, 3 and 13 with links in inertial and rotating frames, in
+   !> inertial and rotating output frames.
    subroutine test_queries()
+      character(*), parameter :: frames(5) = [character(12) :: 'J2000', 'ECLIPJ2000', 'IAU_EARTH', &
+                                              'MY_PCK', 'TK_ON_PCK']
+      character(*), parameter :: pairs(2, 8) = reshape([character(5) :: &
+         '2002', 'EARTH', '2003', 'EARTH', '2013', 'EARTH', '2002', '2013', &
+         'EARTH', '2003', '3002', 'EARTH', '3003', '2013', '3002', '3003'], [2, 8])
       type(state_query) :: q
-      real(wp) :: ets(20), states(6, 20), accs(3, 20), lts(20), st(9), s6(6), a(3), lt
-      integer :: k
+      real(wp) :: ets(40), states(6, 40), accs(3, 40), lts(40), st(9), s6(6), a(3), lt
+      integer :: i, j, k
       logical :: same
-      ets = [(1.0e4_wp*k + 17.0_wp, k = 1, 20)]
-      call ctx%prepare_state(q, '2013', 'EARTH', 'IAU_EARTH', 'NONE')
-      call ctx%query_state(q, ets, states, lts, accs)
+      ! epochs back and forth across the records (the cached record changes)
+      ets = [(t0 + 17.0_wp + mod(k*37, 39)*1.0e4_wp, k = 1, 40)]
       same = .true.
-      do k = 1, 20
-         call ctx%spkacc('2013', ets(k), 'IAU_EARTH', 'NONE', 'EARTH', st, lt)
-         call ctx%query_state(q, ets(k), s6, lt, a)
-         same = same .and. all(states(:, k) == st(1:6)) .and. all(accs(:, k) == st(7:9)) &
-                .and. all(s6 == st(1:6)) .and. all(a == st(7:9))
+      do i = 1, size(pairs, 2)
+         do j = 1, size(frames)
+            call ctx%prepare_state(q, trim(pairs(1, i)), trim(pairs(2, i)), trim(frames(j)), 'NONE')
+            call ctx%query_state(q, ets, states, lts, accs)
+            do k = 1, size(ets)
+               call ctx%spkacc(trim(pairs(1, i)), ets(k), trim(frames(j)), 'NONE', trim(pairs(2, i)), st, lt)
+               call ctx%query_state(q, ets(k), s6, lt, a)
+               if (.not. (all(states(:, k) == st(1:6)) .and. all(accs(:, k) == st(7:9)) &
+                          .and. all(s6 == st(1:6)) .and. all(a == st(7:9)) .and. lts(k) == lt)) then
+                  if (same) print '(5a, i0)', 'query differs: ', trim(pairs(1, i)), ' from ', &
+                                              trim(pairs(2, i)), ' in ' // trim(frames(j)) // ' at ', k
+                  same = .false.
+               end if
+               ! the states without accelerations: SPKEZR's
+               call ctx%query_state(q, ets(k), s6, lt)
+               same = same .and. all(s6 == st(1:6))
+            end do
+         end do
       end do
       call check(no_error('query accelerations') .and. same, 'prepared queries: SPKACC''s accelerations')
       call ctx%prepare_state(q, '2013', 'EARTH', 'IAU_EARTH', 'LT')

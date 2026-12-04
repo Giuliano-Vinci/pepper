@@ -363,7 +363,7 @@ The core check uses trajectories that the fits reproduce exactly.
   versions into separate routines that share the record reading.
 - **FRMCHG2 duplicates FRMCHG's chain search.** Prefer one implementation
   parameterized by the dimension (6 or 9), not a copy, so the two cannot
-  diverge.
+  diverge. (Done: `frmchg_acc`; see Implementation notes.)
 - **Users may expect smooth accelerations.** The documentation must say that
   the acceleration of a fit is only as good as the fit, and jumps at record
   boundaries.
@@ -387,16 +387,27 @@ What was built in phases 1–3, where it differs from the design above:
   HRMESP2 carry the value and the first derivative through their originals'
   statements, and CHBINT's value is CHBVAL's. `spkacc`'s `state(1:6)` is
   SPKEZR's to the last bit, which the tests check for every type.
-- **FRMCHG2.** It finds the two frames' nearest common ancestor with FRMGET,
-  as FRMCHG does, and multiplies the 9x9 links (FRMGET2) below it on each
-  side, so frames above the ancestor (a CK frame, say) aren't evaluated.
-  Its leading 6x6 block is then replaced by FRMCHG's result, so states
-  transformed with it are SPKEZR's. This keeps FRMCHG unchanged, at the cost
-  of a second chain walk on the acceleration path only.
+- **FRMCHG2** is FRMCHG with an optional 9x9 output (`frmchg_acc`, which
+  FRMCHG calls): one walk of the frame tree, FRMCHG's 6x6 arithmetic
+  unchanged. Inertial, PCK and TK links are evaluated once, by FRMGET2,
+  whose leading 6x6 block is FRMGET's; other links by FRMGET, and in 9x9 only
+  if the result uses them (links below the frames' nearest common ancestor),
+  so a CK frame above the ancestor doesn't stop an acceleration. The 9x9's
+  leading block is FRMCHG's result, so states transformed with it are
+  SPKEZR's. (A first version called FRMCHG and then walked the tree again
+  with FRMGET and FRMGET2: three evaluations of each PCK frame instead of
+  one.)
 - **Switch frames** extend ZZSWFXFM to `ndim = 9`. A switch frame whose
   selected base is a CK frame signals SPICE(NOACCELERATION).
-- **Prepared queries** with accelerations go through `spkgeo_acc`, not the
-  segment-caching fast path: same results, without the fast path's speed.
+- **Prepared queries** with accelerations use the fast path (`fast_geo`
+  with `acc`: the cached type 2 and 3 records, only the chain links the
+  result needs), with `spkgeo_acc`'s arithmetic beside each state
+  operation: `spkacc`'s results to the last bit, which the tests check for
+  chains with links in inertial and rotating frames. Measured (release,
+  random epochs): a type 2 body in J2000 0.10 µs against `spkacc`'s 0.28 µs
+  (a query without the acceleration: 0.09 µs); a type 13 body in IAU_EARTH
+  0.94 µs against 1.16 µs (without: 0.56 µs; the rest is the text PCK's
+  second derivative and the Hermite third column).
 - **Programmatic bodies.** `ephemeris_provider%acceleration` returns the
   state and the acceleration together; `ephemeris_procedure` has `acc_f`.
   The C interface adds `pepper_spice_add_ephemeris_acc` and

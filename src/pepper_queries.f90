@@ -22,6 +22,11 @@
 !> links, missing data, the relativistic correction) are evaluated by the
 !> SPICELIB routines, with their errors.
 !>
+!> A state query with the acceleration (correction 'NONE') gives
+!> [[spkacc]]'s result, to the last bit, on the same fast path: the
+!> segments' accelerations (types 2 and 3 from the cached record) combined
+!> beside the states with [[spkgeo_acc]]'s arithmetic.
+!>
 !> A position query gives the result of SPKPOS the same way, with SPKPOS's
 !> arithmetic (SPKGPS, SPKAPO, SPKEZP's branch for non-inertial frames).
 !> It evaluates no velocities that the result does not use: for types 2
@@ -139,8 +144,8 @@ contains
    !> The state of a prepared query at one epoch (PEPPER): [[spkezr]]'s
    !> result, to the last bit. Bound as the generic `query_state`.
    !>
-   !> With ACC, also the acceleration, as [[spkacc]] gives it (aberration
-   !> correction 'NONE' only; [[spkacc]]'s errors).
+   !> With ACC, also the acceleration: [[spkacc]]'s, to the last bit, on the
+   !> fast path (aberration correction 'NONE' only; [[spkacc]]'s errors).
    recursive module subroutine query_state_one ( ctx, q, et, state, lt, acc )
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
@@ -165,7 +170,8 @@ contains
             call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
             return
          end if
-         call spkgeo_acc ( ctx, q%target, et, q%frame_name, q%observer, state, lt, acc )
+         if ( q%nsegs > max_cached_segments ) q%nsegs = 0
+         call fast_geo ( ctx, q, q%target, et, q%frame, q%frame_name, q%observer, state, lt, acc )
          return
       end if
       if ( q%nsegs > max_cached_segments ) q%nsegs = 0
@@ -637,13 +643,15 @@ contains
 
    !> The state of a segment's body relative to its center at ET, in the
    !> segment's frame: SPKPVN, with the current record kept for types 2
-   !> and 3 (whose record is chosen as SPKR02 and SPKR03 choose it).
-   recursive subroutine evaluate_segment ( ctx, q, k, et, state )
+   !> and 3 (whose record is chosen as SPKR02 and SPKR03 choose it). With
+   !> ACC, also the acceleration ([[spkpvn_acc]]'s).
+   recursive subroutine evaluate_segment ( ctx, q, k, et, state, acc )
       class(pepper_context), intent(inout) :: ctx  !! the context
       type(state_query), intent(inout) :: q  !! the query
       integer(ip), intent(in) :: k  !! the segment's index in Q%SEGS
       real(wp), intent(in) :: et  !! the epoch
       real(wp), intent(out) :: state(6)  !! the state
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration
       integer(ip) :: ref
       integer(ip) :: center
       associate ( s => q%segs(k) )
@@ -651,12 +659,12 @@ contains
          call fetch_record ( ctx, s, et )
          if ( ctx%failed() ) return
          if ( s%type == 2 ) then
-            call spke02 ( ctx, et, s%record, state )
+            call spke02_acc ( ctx, et, s%record, state, acc )
          else
-            call spke03 ( ctx, et, s%record, state )
+            call spke03_acc ( ctx, et, s%record, state, acc )
          end if
       else
-         call spkpvn ( ctx, s%handle, s%descr, et, ref, state, center )
+         call spkpvn_acc ( ctx, s%handle, s%descr, et, ref, state, center, acc )
       end if
       end associate
    end subroutine evaluate_segment
@@ -665,7 +673,10 @@ contains
    !> SPKGEO. The target's chain is found first from the segments'
    !> descriptors, and only its links up to the body where it meets the
    !> observer's chain are evaluated (SPKGEO evaluates all of them).
-   recursive subroutine fast_geo ( ctx, q, targ, et, refid, refname, obs, state, lt )
+   !>
+   !> With ACC, also the acceleration: [[spkgeo_acc]]'s arithmetic, beside
+   !> each operation on the states, with [[frmchg2]] at non-inertial links.
+   recursive subroutine fast_geo ( ctx, q, targ, et, refid, refname, obs, state, lt, acc )
       use pepper_constants, only: clight
       use pepper_math, only: mxv, mxvg, vnorm
       class(pepper_context), intent(inout) :: ctx  !! the context
@@ -677,10 +688,17 @@ contains
       integer(ip), intent(in) :: obs  !! the observer
       real(wp), intent(out) :: state(6)  !! the state
       real(wp), intent(out) :: lt  !! the one-way light time
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration
       character(40) :: ident
       real(wp) :: descr(5)
       real(wp) :: sobs(6)
       real(wp) :: starg(6, chlen)
+      real(wp) :: atarg(3, chlen)
+      real(wp) :: aobs(3)
+      real(wp) :: atemp(3)
+      real(wp) :: avtemp(3)
+      real(wp) :: x9(9, 9)
+      logical :: wantacc
       real(wp) :: stemp(6)
       real(wp) :: stxfrm(6, 6)
       real(wp) :: rot(3, 3)
@@ -701,9 +719,11 @@ contains
       logical :: nofrm
 
       if ( ctx%failed() ) return
+      wantacc = present(acc)
       if ( targ == obs ) then
          lt    = 0.0_wp
          state = 0.0_wp
+         if ( wantacc ) acc = 0.0_wp
          return
       end if
 !
@@ -715,6 +735,7 @@ contains
       ctarg(i) = targ
       found    = .true.
       starg(:,i) = 0.0_wp
+      if ( wantacc ) atarg(:,i) = 0.0_wp
       do while (           found &
                   .and.  ( i        < chlen ) &
                   .and.  ( ctarg(i) /= obs   ) &
@@ -734,7 +755,7 @@ contains
 !
 !        A chain longer than SPKGEO's table: SPKGEO handles it.
 !
-         call spkgeo ( ctx, targ, et, refname, obs, state, lt )
+         call spkgeo_acc ( ctx, targ, et, refname, obs, state, lt, acc )
          return
       end if
       tframe(1) = tframe(2)
@@ -745,6 +766,7 @@ contains
 !
       cobs = obs
       sobs = 0.0_wp
+      if ( wantacc ) aobs = 0.0_wp
       if ( ctarg(nct) == cobs ) then
          ctpos  = nct
          cframe = tframe(ctpos)
@@ -763,7 +785,13 @@ contains
             k = segment_slot ( ctx, q, handle, descr )
             if ( ctx%failed() ) return
             tmpfrm = q%segs(k)%frame
-            if ( legs == 0 ) then
+            if ( wantacc ) then
+               if ( legs == 0 ) then
+                  call evaluate_segment ( ctx, q, k, et, sobs, aobs )
+               else
+                  call evaluate_segment ( ctx, q, k, et, stemp, atemp )
+               end if
+            else if ( legs == 0 ) then
                call evaluate_segment ( ctx, q, k, et, sobs )
             else
                call evaluate_segment ( ctx, q, k, et, stemp )
@@ -778,18 +806,28 @@ contains
                if ( legs > 0 ) then
                   vtemp = sobs + stemp
                   sobs = vtemp
+                  if ( wantacc ) aobs = aobs + atemp
                end if
             else if ( is_inertial_pair ( cframe, tmpfrm ) ) then
                call irfrot ( ctx, cframe, tmpfrm, rot )
                call mxv    ( rot,    sobs(1),   vtemp(1)  )
                call mxv    ( rot,    sobs(4),   vtemp(4)  )
+               if ( wantacc ) avtemp = matmul ( rot, aobs )
                sobs = vtemp + stemp
+               if ( wantacc ) aobs = avtemp + atemp
                cframe = tmpfrm
             else
-               call frmchg ( ctx, cframe, tmpfrm, et,   stxfrm )
+               if ( wantacc ) then
+                  call frmchg2 ( ctx, cframe, tmpfrm, et, x9 )
+                  stxfrm = x9(1:6,1:6)
+               else
+                  call frmchg ( ctx, cframe, tmpfrm, et,   stxfrm )
+               end if
                if ( ctx%failed() ) return
                call mxvg   ( stxfrm, sobs,   6, 6, vtemp  )
+               if ( wantacc ) avtemp = matmul ( x9(7:9,1:6), sobs ) + matmul ( x9(7:9,7:9), aobs )
                sobs = vtemp + stemp
+               if ( wantacc ) aobs = avtemp + atemp
                cframe = tmpfrm
             end if
             legs  = legs + 1
@@ -800,7 +838,7 @@ contains
 !
 !        Not enough data: SPKGEO signals the error.
 !
-         call spkgeo ( ctx, targ, et, refname, obs, state, lt )
+         call spkgeo_acc ( ctx, targ, et, refname, obs, state, lt, acc )
          return
       end if
 !
@@ -808,7 +846,11 @@ contains
 !     its first loop: the same states).
 !
       do i = 1, ctpos - 1
-         call evaluate_segment ( ctx, q, tseg(i), et, starg(:,i+1) )
+         if ( wantacc ) then
+            call evaluate_segment ( ctx, q, tseg(i), et, starg(:,i+1), atarg(:,i+1) )
+         else
+            call evaluate_segment ( ctx, q, tseg(i), et, starg(:,i+1) )
+         end if
          if ( ctx%failed() ) return
       end do
 !
@@ -821,44 +863,72 @@ contains
          if ( tframe(i) == tframe(i+1) ) then
             vtemp = starg(:,i) + starg(:,i+1)
             starg(:,i+1) = vtemp
+            if ( wantacc ) atarg(:,i+1) = atarg(:,i) + atarg(:,i+1)
          else if ( is_inertial_pair ( tframe(i), tframe(i+1) ) ) then
             call irfrot ( ctx, tframe(i),  tframe(i+1),     rot          )
             call mxv    ( rot,        starg(1,i),      stemp(1)     )
             call mxv    ( rot,        starg(4,i),      stemp(4)     )
+            if ( wantacc ) atemp = matmul ( rot, atarg(:,i) )
             vtemp = stemp + starg(:,i+1)
             starg(:,i+1) = vtemp
+            if ( wantacc ) atarg(:,i+1) = atemp + atarg(:,i+1)
          else
-            call frmchg ( ctx, tframe(i),  tframe(i+1), et,  stxfrm       )
+            if ( wantacc ) then
+               call frmchg2 ( ctx, tframe(i), tframe(i+1), et, x9 )
+               stxfrm = x9(1:6,1:6)
+            else
+               call frmchg ( ctx, tframe(i),  tframe(i+1), et,  stxfrm       )
+            end if
             if ( ctx%failed() ) return
             call mxvg   ( stxfrm,     starg(1,i),  6,6, stemp        )
+            if ( wantacc ) atemp = matmul ( x9(7:9,1:6), starg(:,i) ) + matmul ( x9(7:9,7:9), atarg(:,i) )
             vtemp = stemp + starg(:,i+1)
             starg(:,i+1) = vtemp
+            if ( wantacc ) atarg(:,i+1) = atemp + atarg(:,i+1)
          end if
       end do
       if ( tframe(ctpos) == cframe ) then
          state = starg(:,ctpos) - sobs
+         if ( wantacc ) acc = atarg(:,ctpos) - aobs
       else if ( tframe(ctpos) == refid ) then
          if ( is_inertial_pair ( cframe, refid ) ) then
             call irfrot ( ctx, cframe, refid,   rot      )
             call mxv    ( rot,    sobs(1), stemp(1) )
             call mxv    ( rot,    sobs(4), stemp(4) )
+            if ( wantacc ) atemp = matmul ( rot, aobs )
          else
-            call frmchg ( ctx, cframe, refid, et,  stxfrm )
+            if ( wantacc ) then
+               call frmchg2 ( ctx, cframe, refid, et, x9 )
+               stxfrm = x9(1:6,1:6)
+            else
+               call frmchg ( ctx, cframe, refid, et,  stxfrm )
+            end if
             if ( ctx%failed() ) return
             call mxvg   ( stxfrm, sobs,  6,6, stemp  )
+            if ( wantacc ) atemp = matmul ( x9(7:9,1:6), sobs ) + matmul ( x9(7:9,7:9), aobs )
          end if
          cframe = refid
          state = starg(:,ctpos) - stemp
+         if ( wantacc ) acc = atarg(:,ctpos) - atemp
       else if ( is_inertial_pair ( tframe(ctpos), cframe ) ) then
          call irfrot ( ctx, tframe(ctpos),  cframe,               rot      )
          call mxv    ( rot,            starg(1,ctpos),       stemp(1) )
          call mxv    ( rot,            starg(4,ctpos),       stemp(4) )
+         if ( wantacc ) atemp = matmul ( rot, atarg(:,ctpos) )
          state = stemp - sobs
+         if ( wantacc ) acc = atemp - aobs
       else
-         call frmchg ( ctx, tframe(ctpos),  cframe,          et,  stxfrm )
+         if ( wantacc ) then
+            call frmchg2 ( ctx, tframe(ctpos), cframe, et, x9 )
+            stxfrm = x9(1:6,1:6)
+         else
+            call frmchg ( ctx, tframe(ctpos),  cframe,          et,  stxfrm )
+         end if
          if ( ctx%failed() ) return
          call mxvg   ( stxfrm,         starg(1,ctpos),  6,6, stemp  )
+         if ( wantacc ) atemp = matmul ( x9(7:9,1:6), starg(:,ctpos) ) + matmul ( x9(7:9,7:9), atarg(:,ctpos) )
          state = stemp - sobs
+         if ( wantacc ) acc = atemp - aobs
       end if
       if ( cframe == refid ) then
          continue
@@ -867,11 +937,22 @@ contains
          call mxv    ( rot,     state(1),   stemp(1) )
          call mxv    ( rot,     state(4),   stemp(4) )
          state = stemp
+         if ( wantacc ) then
+            atemp = matmul ( rot, acc )
+            acc = atemp
+         end if
       else
-         call frmchg ( ctx, cframe,  refid, et,  stxfrm )
+         if ( wantacc ) then
+            call frmchg2 ( ctx, cframe, refid, et, x9 )
+            stxfrm = x9(1:6,1:6)
+         else
+            call frmchg ( ctx, cframe,  refid, et,  stxfrm )
+         end if
          if ( ctx%failed() ) return
          call mxvg   ( stxfrm,  state, 6, 6, stemp )
+         if ( wantacc ) atemp = matmul ( x9(7:9,1:6), state ) + matmul ( x9(7:9,7:9), acc )
          state = stemp
+         if ( wantacc ) acc = atemp
       end if
       lt = vnorm  ( state ) / clight
    end subroutine fast_geo

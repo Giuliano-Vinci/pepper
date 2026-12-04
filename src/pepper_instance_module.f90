@@ -8912,6 +8912,16 @@ module pepper_instance_module
          real(wp), intent(out) :: xform ( 6, 6 )  !! a state transformation matrix
       end subroutine frmchg
 
+      recursive module subroutine frmchg_acc ( ctx, frame1, frame2, et, xform, xform9 )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: frame1  !! the frame id-code for some reference frame
+         integer(ip), intent(in) :: frame2  !! the frame id-code for some reference frame
+         real(wp), intent(in) :: et  !! an epoch in TDB seconds past J2000.
+         real(wp), intent(out) :: xform ( 6, 6 )  !! a state transformation matrix
+         real(wp), intent(out), optional :: xform9 ( 9, 9 )  !! (PEPPER) the 9x9 transformation ([[frmchg2]])
+      end subroutine frmchg_acc
+
       recursive module subroutine refchg ( ctx, frame1, frame2, et, rotate )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context

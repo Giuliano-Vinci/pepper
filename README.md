@@ -414,7 +414,10 @@ call ctx%spkacc('MOON', et, 'J2000', 'NONE', 'EARTH', state, lt)
   other than `'NONE'`, and programmatic bodies whose provider has no
   `acceleration` method.
 - **Prepared queries:** `ctx%query_state(q, et, state, lt, acc)`, or
-  `accs(3, n)` for a batch (correction `'NONE'`).
+  `accs(3, n)` for a batch (correction `'NONE'`), on the queries' fast path
+  (cached Chebyshev records, only the links the result needs): `spkacc`'s
+  results, to the last bit, in about a third of its time for a planetary
+  ephemeris in J2000.
 - **Programmatic bodies:** a provider's optional `acceleration(ctx, body, et,
   state, acc, found)`, or `ephemeris_procedure`'s `acc_f`.
 
