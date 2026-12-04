@@ -7,9 +7,9 @@ it: every SPK evaluator stops at the state.
 
 Status: phases 1–3 implemented (2026-12-03): geometric accelerations
 (`spkacc`, `spkacci`), `sxform2` and `eul2xf2`, prepared queries, the C
-interface and PepperyPy; programmatic frames' `transform2` (from phase 5,
-2026-12-03). Phase 4 (light time, stellar aberration) and the rest of
-phase 5 are not started. See [Implementation notes](#implementation-notes) for where
+interface and PepperyPy; programmatic frames' `transform2` and rotation
+tables (from phase 5, 2026-12-03). Phase 4 (light time, stellar aberration)
+and the rest of phase 5 are not started: see [Future work](#future-work). See [Implementation notes](#implementation-notes) for where
 the code departs from the design below.
 
 ## Goal
@@ -303,13 +303,17 @@ too complicated, accept `LT` and `CN` and reject `+S` with
    - gen_capi (the C API) and PepperyPy (`spkacc`, vectorized).
    - `py-bench` before and after.
    - Documentation (fdoc), the README feature list, the PepperyPy README.
-4. **Light time**, then stellar aberration.
+4. **Light time**, then stellar aberration (see [Future work](#future-work):
+   stellar aberration needs the observer's jerk).
 5. **Later, if wanted:**
    - types 15 and 17;
    - CK frames;
    - dynamic frames (of-date and Euler first, two-vector frames last);
    - programmatic frames' `transform2` (done);
+   - rotation tables' `transform2` (done);
    - an opt-in numerical fallback.
+
+   [Future work](#future-work) has the details and an order.
 
 Each phase ends with `pixi run test`, `pixi run tspice`, `pixi run tspice-release`,
 `pixi run test-parallel` and (phases 3–5) `pixi run -e python py-test`.
@@ -443,6 +447,85 @@ What was built in phases 1–3, where it differs from the design above:
 Answers to the open questions below, for this pass: (1) `spkacc` and
 `spkacci`; (2) no legacy wrapper; (3) no numerical fallback; (4) open, for
 phase 4; (5) `sxform2` is public (with `eul2xf2`).
+
+## Future work
+
+What remains after phases 1–3 and the programmatic frames and rotation
+tables (2026-12-03), in the suggested order.
+
+1. **Light time** (`LT`, `CN`, `XLT`, `XCN`; phase 4). Everything it needs
+   exists. l̈t comes from differentiating c·lt = |r_t(τ) − r_o(t)| a second
+   time, using SPKLTC's l̇t; then a = a_t(τ)(1 ± l̇t)² ± v_t(τ)·l̈t − a_o.
+   SPKEZ's branch for non-inertial frames evaluates the frame at
+   `et ∓ ltcent`: d²/dt² R(t ∓ ltcent(t)) = R̈(1 ∓ l̇t)² ∓ Ṙ·l̈t, with l̈t of
+   the frame's center. Extend SPKLTC, that SPKEZ branch, and the query fast
+   path (`fast_ltc`, `fast_noninertial`, the light-time part of
+   `fast_acs`). Tests: bitwise states, and central differences of SPKEZR's
+   velocity, which is analytic for these corrections.
+2. **CK frames.** A CK branch in FRMGET2 (and in ZZSWFXFM's switch frames
+   with a CK base), with each type's angular acceleration:
+
+   | CK type | Angular acceleration |
+   |---|---|
+   | 1 (discrete pointing) | none: stays SPICE(NOACCELERATION) |
+   | 2 (constant rate per interval) | zero: R̈ = R[ω×]² |
+   | 3 (linear interpolation) | the slope of the interpolated angular velocity |
+   | 4 (Chebyshev) | the derivative of the angular-velocity series |
+   | 5 | `cke05_acc` (done, for rotation tables) |
+   | 6 | as type 5 (the same interpolation, CKE06) |
+
+   Spacecraft attitude is mostly CK, so this is the most useful item after
+   light time.
+3. **Constant-position and constant-velocity targets and observers**
+   (SPKCPO, SPKCPT, SPKCVO, SPKCVT): `_acc` variants. A ground station is
+   usually a constant position in a rotating body-fixed frame, so it has a
+   real (centripetal) acceleration in an inertial frame: `sxform2` gives it.
+4. **SPK types 15 and 17.** Analytic: type 15 is the two-body acceleration
+   rotated by the two precessions, plus the product-rule terms of the
+   precession rates; type 17 is EQNCPV's second derivative. Type 10 (SGP4)
+   stays an error: SGP4 has no usable analytic second derivative.
+5. **Dynamic frames.** Of-date frames (one more derivative of ZZEPRC76,
+   ZZENUT80, ZZMOBLIQ) and Euler frames (POLYDS to order 2), then EUL2XF2.
+   Two-vector frames: feasible when both defining vectors are positions
+   (their second derivatives are accelerations, which exist); a velocity
+   defining vector needs the jerk (see the explanation below the list),
+   and stays an error unless an opt-in numerical fallback is added.
+6. **Utilities.** The inverse of `eul2xf2` (a 9x9 to Euler angles, rates
+   and their derivatives), and RAV2XF2/XF2RAV2 (rotation, angular velocity
+   and angular acceleration to and from a 9x9), for users of `sxform2`.
+7. **Stellar aberration** (`+S`). The correction depends on the observer's
+   velocity, so its second derivative depends on the derivative of the
+   observer's acceleration: the jerk. Nothing gives a jerk analytically (an
+   SPK fit's third derivative is poor; providers and frames have no third
+   derivative), and SPICELIB itself takes the observer's acceleration for
+   `+S` from a central difference (SPKACS, QDERIV). The jerk term is not
+   negligible: |p|·j/c is about 1e-5 km/s² for the Moon seen from low Earth
+   orbit. Choices: keep rejecting `+S` (current), the opt-in numerical
+   jerk (a difference of the analytic accelerations), or third derivatives
+   throughout (another round of phases 1–3; poorer results).
+8. **Tests and measurement.** PCK type 3's second derivative and CK type 5
+   subtype 2 are untested (no writer makes them). `py-bench` doesn't time
+   `spkacc` or accelerated prepared queries; add them.
+9. **Legacy `SPKACC`** in `src/legacy`: declined for now (open question 2).
+
+**Why a velocity axis needs the jerk.** A two-vector frame's axes are unit
+vectors built from the defining vectors: for a velocity primary axis,
+x̂ = v/|v|, and the other axes from v × u and so on. R's columns are such
+unit vectors, so R depends on v. Then:
+
+- R depends on v (and on the other defining vector);
+- Ṙ depends on v and v̇ = a: this is why SPICE needs an acceleration
+  for the 6x6 of these frames, and takes it from a central difference of
+  velocities (ZZDYNFRM, QDERIV);
+- R̈ depends on v, a and ȧ = j, the jerk (the third derivative of
+  position).
+
+Each derivative of the frame needs one more derivative of its defining
+vectors. A position axis needs position, velocity and acceleration for R̈,
+which exist; a velocity axis needs velocity, acceleration and jerk. The jerk
+of a fit is the third derivative of an interpolating polynomial (or of
+Chebyshev series): large relative errors, and discontinuous at each record.
+Providers give no jerk at all.
 
 ## Open questions
 
