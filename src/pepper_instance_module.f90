@@ -1811,12 +1811,21 @@ module pepper_instance_module
    !> transformation's rotation block unless a provider overrides it with a
    !> faster one.
    !>
+   !> `transform2` (optional) gives the 9x9 transformation of position,
+   !> velocity and acceleration, `[R 0 0; dR R 0; d2R 2dR R]`, for the
+   !> queries that ask for accelerations ([[sxform2]], [[spkacc]]). Its
+   !> default has none (`found = .false.`): those queries then signal
+   !> SPICE(NOACCELERATION) when they need this frame's link. Its leading
+   !> 6x6 block is not used (`transform`'s is, so states are the same with
+   !> and without accelerations): it should be `transform`'s.
+   !>
    !> Providers are called from any context, so from several threads at
    !> once: they must not change shared data (`self` is `intent(in)`).
    type, abstract, public :: frame_provider
    contains
       procedure(frame_provider_transform), deferred :: transform
       procedure :: rotation => frame_provider_rotation
+      procedure :: transform2 => frame_provider_transform2
    end type frame_provider
 
    abstract interface
@@ -1870,6 +1879,19 @@ module pepper_instance_module
          logical, intent(out) :: found  !! a state and an acceleration are available at ET
       end subroutine ephemeris_acceleration_function
 
+      !> A plain procedure giving a programmatic frame's 9x9 transformation
+      !> ([[frame_procedure]]'s optional `transform2_f`).
+      subroutine frame_function2 ( ctx, frame, et, xform, relative, found )
+         import :: pepper_context, ip, wp
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch (TDB seconds past J2000)
+         real(wp), intent(out) :: xform(9, 9)  !! the transformation of position, velocity and acceleration from this frame to RELATIVE
+         integer(ip), intent(out) :: relative  !! the ID code of the frame transformed to
+         logical, intent(out) :: found  !! the transformation is available at ET
+      end subroutine frame_function2
+
       !> A plain procedure as the source of a programmatic frame
       !> ([[frame_procedure]]).
       subroutine frame_function ( ctx, frame, et, xform, relative, found )
@@ -1898,8 +1920,11 @@ module pepper_instance_module
    !> A plain procedure as a [[frame_provider]].
    type, extends(frame_provider), public :: frame_procedure
       procedure(frame_function), pointer, nopass :: f => null()  !! the procedure
+      !> the procedure giving the 9x9 transformation (optional)
+      procedure(frame_function2), pointer, nopass :: transform2_f => null()
    contains
       procedure :: transform => frame_procedure_transform
+      procedure :: transform2 => frame_procedure_transform2
    end type frame_procedure
 
    !> A programmatic ephemeris: a body's registration and its virtual SPK
@@ -2004,6 +2029,28 @@ module pepper_instance_module
          logical, intent(out) :: found  !! the transformation is available at ET
       end subroutine frame_procedure_transform
 
+      recursive module subroutine frame_procedure_transform2 ( self, ctx, frame, et, xform, relative, found )
+         implicit none
+         class(frame_procedure), intent(in) :: self  !! the provider
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+         integer(ip), intent(out) :: relative  !! the frame transformed to
+         logical, intent(out) :: found  !! the transformation is available at ET
+      end subroutine frame_procedure_transform2
+
+      recursive module subroutine frame_provider_transform2 ( self, ctx, frame, et, xform, relative, found )
+         implicit none
+         class(frame_provider), intent(in) :: self  !! the provider
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+         integer(ip), intent(out) :: relative  !! the frame transformed to
+         logical, intent(out) :: found  !! the transformation is available at ET
+      end subroutine frame_provider_transform2
+
       recursive module subroutine frame_provider_rotation ( self, ctx, frame, et, rotate, relative, found )
          implicit none
          class(frame_provider), intent(in) :: self  !! the provider
@@ -2065,6 +2112,16 @@ module pepper_instance_module
          integer(ip), intent(out) :: outfrm  !! the frame transformed to
          logical, intent(out) :: found  !! a transformation is available
       end subroutine provided_transform
+
+      recursive module subroutine provided_transform2 ( ctx, frame, et, xform, outfrm, found )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from FRAME to OUTFRM
+         integer(ip), intent(out) :: outfrm  !! the frame transformed to
+         logical, intent(out) :: found  !! a transformation is available
+      end subroutine provided_transform2
 
       module subroutine clear_provided_ephemerides ( ctx )
          implicit none

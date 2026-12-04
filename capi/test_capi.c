@@ -72,6 +72,36 @@ static int accelerated_state(void *ctx, void *user, int body, double et, double 
     return 1;
 }
 
+/* A frame turning about Z with a constant angular acceleration alpha
+   (user) relative to J2000: angle alpha t^2 / 2. c_spin9 is its 9x9
+   (column-major), c_spin its 6x6. */
+static int c_spin9(void *ctx, void *user, int frame, double et, double *xform, int *relative) {
+    (void)ctx; (void)frame;
+    double alpha = *(const double *)user, th = 0.5 * alpha * et * et, w = alpha * et;
+    double c = cos(th), s = sin(th);
+    double r[3][3] = {{c, -s, 0}, {s, c, 0}, {0, 0, 1}};                       /* r[i][j]: row i */
+    double dr[3][3] = {{-s * w, -c * w, 0}, {c * w, -s * w, 0}, {0, 0, 0}};
+    double d2r[3][3] = {{-s * alpha - c * w * w, -c * alpha + s * w * w, 0},
+                        {c * alpha - s * w * w, -s * alpha - c * w * w, 0}, {0, 0, 0}};
+    for (int k = 0; k < 81; k++) xform[k] = 0.0;
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            for (int b = 0; b < 3; b++) xform[(i + 3 * b) + 9 * (j + 3 * b)] = r[i][j];
+            xform[(i + 3) + 9 * j] = dr[i][j];
+            xform[(i + 6) + 9 * (j + 3)] = 2.0 * dr[i][j];
+            xform[(i + 6) + 9 * j] = d2r[i][j];
+        }
+    *relative = 1;
+    return 1;
+}
+static int c_spin(void *ctx, void *user, int frame, double et, double *xform, int *relative) {
+    double x9[81];
+    c_spin9(ctx, user, frame, et, x9, relative);
+    for (int j = 0; j < 6; j++)
+        for (int i = 0; i < 6; i++) xform[i + 6 * j] = x9[i + 9 * j];
+    return 1;
+}
+
 /* A C kernel loader (see the test below). */
 static int c_identity(void *ctx, void *user, int frame, double et, double *xform, int *relative) {
     (void)ctx; (void)user; (void)frame; (void)et;
@@ -218,6 +248,22 @@ int main(void) {
     CHECK(pepper_query_state_acc(ctx, q, 2, ets, &st9s[0][0], NULL) == 0, "query_state_acc");
     CHECK(st9s[1][0] == st9[0] && st9s[1][7] == 0.2, "query_state_acc %g %g", st9s[1][0], st9s[1][7]);
     pepper_state_query_free(q);
+
+    /* a programmatic frame with a 9x9 transformation: sxform2 is its 9x9;
+       one without: SPICE(NOACCELERATION) */
+    double alpha = 1e-6, x9[81], x9e[81];
+    int rel;
+    CHECK(pepper_spice_add_frame_acc(spice, "C_SPIN", 1400901, 399, c_spin, c_spin9, &alpha) == 0,
+          "add_frame_acc");
+    CHECK(pepper_sxform2(ctx, "C_SPIN", "J2000", 30.0, x9) == 0, "sxform2 C_SPIN");
+    c_spin9(NULL, &alpha, 1400901, 30.0, x9e, &rel);
+    CHECK(memcmp(x9, x9e, sizeof x9) == 0, "sxform2 C_SPIN: the provider's 9x9 (%g %g)", x9[6], x9e[6]);
+    CHECK(pepper_spkacc(ctx, "-998", 30.0, "C_SPIN", "NONE", "EARTH", st9, &lt) == 0, "spkacc in C_SPIN");
+    CHECK(pepper_spice_add_frame(spice, "C_SPIN6", 1400902, 399, c_spin, &alpha) == 0, "add_frame");
+    CHECK(pepper_sxform2(ctx, "C_SPIN6", "J2000", 30.0, x9) == 1, "sxform2 without a 9x9");
+    pepper_getmsg(ctx, "SHORT", sizeof msg, msg);
+    CHECK(strcmp(msg, "SPICE(NOACCELERATION)") == 0, "short message '%s'", msg);
+    pepper_reset(ctx);
 
     /* a kernel built in memory: Hermite segment on a circle, loaded with no
        file, written to an SPK, the file loaded by another instance */

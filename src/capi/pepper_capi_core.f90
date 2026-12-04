@@ -106,8 +106,10 @@ module pepper_capi_core
    type, extends(frame_provider) :: capi_frame
       type(c_funptr) :: fn = c_null_funptr  !! the function ([[pepper_xform_fn]])
       type(c_ptr) :: user = c_null_ptr  !! its data
+      type(c_funptr) :: xform2_fn = c_null_funptr  !! the 9x9 transformation function ([[pepper_xform2_fn]]), or null
    contains
       procedure :: transform => capi_frame_transform
+      procedure :: transform2 => capi_frame_transform2
    end type capi_frame
 
    abstract interface
@@ -225,6 +227,19 @@ module pepper_capi_core
          real(c_double), intent(out) :: xform(6, 6)  !! the transformation
          integer(c_int), intent(out) :: relative  !! the ID code of the frame transformed to
       end function pepper_xform_fn
+
+      !> The 9x9 transformation of position, velocity and acceleration of a
+      !> programmatic frame: from the frame to the frame `relative`
+      !> (column-major 9x9). Returns 0 if none is available at `et`.
+      integer(c_int) function pepper_xform2_fn ( ctx, user, frame, et, xform, relative ) bind(c)
+         import :: c_ptr, c_double, c_int
+         type(c_ptr), value :: ctx  !! the context of the query (null outside the C interface)
+         type(c_ptr), value :: user  !! the caller's data
+         integer(c_int), value :: frame  !! the frame's ID code
+         real(c_double), value :: et  !! the epoch (TDB seconds past J2000)
+         real(c_double), intent(out) :: xform(9, 9)  !! the transformation
+         integer(c_int), intent(out) :: relative  !! the ID code of the frame transformed to
+      end function pepper_xform2_fn
 
       !> A kernel loader's reader: fill `builder` from `file` with the
       !> `pepper_builder_*` functions; errors in `ctx`. Returns 0 if the file
@@ -1112,6 +1127,31 @@ contains
       found = fn(handle, self%user, frame, et, xform, relative) /= 0
    end subroutine capi_frame_transform
 
+   !> [[frame_provider]]'s transform2 of the C interface: calls the 9x9
+   !> function (none if it is null).
+   subroutine capi_frame_transform2 ( self, ctx, frame, et, xform, relative, found )
+      class(capi_frame), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: frame  !! the frame's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+      integer(ip), intent(out) :: relative  !! the frame transformed to
+      logical, intent(out) :: found  !! the transformation is available at ET
+      procedure(pepper_xform2_fn), pointer :: fn
+      type(c_ptr) :: handle
+      xform = 0.0_wp
+      relative = 0
+      found = .false.
+      if ( .not. c_associated(self%xform2_fn) ) return
+      handle = c_null_ptr
+      select type (ctx)
+      type is (capi_context)
+         handle = ctx%self
+      end select
+      call c_f_procpointer(self%xform2_fn, fn)
+      found = fn(handle, self%user, frame, et, xform, relative) /= 0
+   end subroutine capi_frame_transform2
+
    ! ----------------------------------------------------------------------
    ! Kernel loaders written in C, and the builder's providers and frames
    ! ----------------------------------------------------------------------
@@ -1336,6 +1376,29 @@ contains
       call kb%add_frame(c, f_name, int(code, ip), int(center, ip), capi_frame(fn=fn, user=user))
       pepper_builder_add_frame = status_of(c)
    end function pepper_builder_add_frame
+
+   !> Add a programmatic frame with 9x9 transformations to a builder: as
+   !> [[pepper_builder_add_frame]], and [[pepper_spice_add_frame_acc]]'s
+   !> `xform2_fn` (null for none).
+   integer(c_int) function pepper_builder_add_frame_acc ( ctx, builder, name, code, center, fn, xform2_fn, user ) &
+         bind(c, name='pepper_builder_add_frame_acc')
+      type(c_ptr), value :: ctx  !! a context (for the errors)
+      type(c_ptr), value :: builder  !! the builder
+      character(kind=c_char), intent(in) :: name(*)  !! the frame's name
+      integer(c_int), value :: code  !! its ID code
+      integer(c_int), value :: center  !! its center
+      type(c_funptr), value :: fn  !! the transformation function ([[pepper_xform_fn]])
+      type(c_funptr), value :: xform2_fn  !! the 9x9 transformation function ([[pepper_xform2_fn]]), or null
+      type(c_ptr), value :: user  !! their data
+      type(capi_context), pointer :: c
+      type(kernel_builder), pointer :: kb
+      character(:), allocatable :: f_name
+      c => context_of(ctx)
+      call c_f_pointer(builder, kb)
+      call c_to_f(name, f_name)
+      call kb%add_frame(c, f_name, int(code, ip), int(center, ip), capi_frame(fn=fn, user=user, xform2_fn=xform2_fn))
+      pepper_builder_add_frame_acc = status_of(c)
+   end function pepper_builder_add_frame_acc
 
    !> Add a table of rotations to a builder (`kernel_builder%frame_rotations`):
    !> a frame NAME (CODE, CENTER) whose rotations from BASE are, at the `n`
@@ -1677,6 +1740,28 @@ contains
       call s%add_frame(f_name, code, center, capi_frame(fn=fn, user=user))
       pepper_spice_add_frame = spice_status(s)
    end function pepper_spice_add_frame
+
+   !> Add a programmatic frame with 9x9 transformations (PEPPER): as
+   !> [[pepper_spice_add_frame]], and `xform2_fn(ctx, user, frame, et,
+   !> xform, relative)` gives the 9x9 transformation of position, velocity
+   !> and acceleration for the queries that ask for accelerations
+   !> ([[sxform2]], [[spkacc]]); null for none.
+   integer(c_int) function pepper_spice_add_frame_acc ( spice, name, code, center, fn, xform2_fn, user ) &
+         bind(c, name='pepper_spice_add_frame_acc')
+      type(c_ptr), value :: spice  !! the instance
+      character(kind=c_char), intent(in) :: name(*)  !! the frame's name
+      integer(c_int), value :: code  !! its ID code
+      integer(c_int), value :: center  !! the ID code of its center
+      type(c_funptr), value :: fn  !! the transformation function ([[pepper_xform_fn]])
+      type(c_funptr), value :: xform2_fn  !! the 9x9 transformation function ([[pepper_xform2_fn]]), or null
+      type(c_ptr), value :: user  !! their data
+      type(pepper_instance), pointer :: s
+      character(:), allocatable :: f_name
+      s => spice_of(spice)
+      call c_to_f(name, f_name)
+      call s%add_frame(f_name, code, center, capi_frame(fn=fn, user=user, xform2_fn=xform2_fn))
+      pepper_spice_add_frame_acc = spice_status(s)
+   end function pepper_spice_add_frame_acc
 
    ! ------------------------------------------------------------------
    ! Prepared queries

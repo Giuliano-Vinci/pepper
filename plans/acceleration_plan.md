@@ -7,8 +7,9 @@ it: every SPK evaluator stops at the state.
 
 Status: phases 1–3 implemented (2026-12-03): geometric accelerations
 (`spkacc`, `spkacci`), `sxform2` and `eul2xf2`, prepared queries, the C
-interface and PepperyPy. Phases 4 (light time, stellar aberration) and 5
-are not started. See [Implementation notes](#implementation-notes) for where
+interface and PepperyPy; programmatic frames' `transform2` (from phase 5,
+2026-12-03). Phase 4 (light time, stellar aberration) and the rest of
+phase 5 are not started. See [Implementation notes](#implementation-notes) for where
 the code departs from the design below.
 
 ## Goal
@@ -191,7 +192,7 @@ FRMCHG and SXFORM with 9×9 transformations. FRMGET's per-class links become:
 | Switch | the active base frame's link | 2 |
 | CK | type 2 (constant angular velocity over each interval): R̈ = Ω²R, with Ω the cross-product matrix of the rate. Types 3–6: the derivative of the interpolated angular velocity, or the second derivative of the quaternion interpolant | 5 |
 | Dynamic (ZZDYNFRM) | of-date frames (precession and nutation models) and Euler frames: analytic second derivatives. Two-vector frames: need the jerk of the defining vectors (the third derivative) when a defining vector is a velocity | 5 |
-| Programmatic frames | the frame provider's optional `transform2` (9×9); otherwise an error | 2 (error), 5 |
+| Programmatic frames | the frame provider's optional `transform2` (9×9); otherwise an error | done |
 
 **EUL2XF2.** This is EUL2XF with second derivatives. R = A(θ₁) B(θ₂) C(θ₃),
 where each factor is a rotation about one axis:
@@ -307,7 +308,7 @@ too complicated, accept `LT` and `CN` and reject `+S` with
    - types 15 and 17;
    - CK frames;
    - dynamic frames (of-date and Euler first, two-vector frames last);
-   - programmatic frames' `transform2`;
+   - programmatic frames' `transform2` (done);
    - an opt-in numerical fallback.
 
 Each phase ends with `pixi run test`, `pixi run tspice`, `pixi run tspice-release`,
@@ -414,6 +415,18 @@ What was built in phases 1–3, where it differs from the design above:
   `pepper_builder_add_ephemeris_acc` (a `pepper_acc_fn` of 9 values) and
   `pepper_query_state_acc`. In PepperyPy, a provider's optional
   `acceleration(ctx, body, et)` method, and `StateQuery.acceleration`.
+- **Programmatic frames.** `frame_provider%transform2` (default: none)
+  gives the 9x9; `frame_procedure` has `transform2_f`. FRMGET2 calls it
+  (`provided_transform2`); a provider without one at ET gives way to the
+  next registration only if it has no `transform` there either, else
+  SPICE(NOACCELERATION). FRMCHG's walk evaluates programmatic links with
+  `transform` (its 6x6, so states are SPKEZR's) and calls `transform2` only
+  for the links the 9x9 uses: a programmatic frame above the frames' common
+  ancestor needs no `transform2`. A `transform2` leading to another frame
+  than `transform` signals SPICE(INCONSISTENTFRAME). C:
+  `pepper_spice_add_frame_acc` and `pepper_builder_add_frame_acc` (a
+  `pepper_xform2_fn`, column-major 9x9); PepperyPy: a provider's
+  `transform2(ctx, frame, et)` method or `add_frame`'s `transform2`.
 - **Not tested:** PCK type 3's second derivative (SPICELIB has no type 3
   writer). Its code follows PCKE03: d(MAV)/dt × R + MAV × dR/dt.
 

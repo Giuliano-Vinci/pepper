@@ -12,6 +12,7 @@ cdef extern from "pepper.h" nogil:
     ctypedef int (*pepper_state_fn)(void *ctx, void *user, int body, double et, double *state) noexcept
     ctypedef int (*pepper_acc_fn)(void *ctx, void *user, int body, double et, double *state) noexcept
     ctypedef int (*pepper_xform_fn)(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept
+    ctypedef int (*pepper_xform2_fn)(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept
     ctypedef int (*pepper_load_fn)(void *ctx, void *user, void *builder, const char *file) noexcept
     ctypedef int (*pepper_detect_fn)(void *user, const char *file, const char *head, int nhead) noexcept
     ctypedef void (*pepper_unload_fn)(void *user, const char *file) noexcept
@@ -48,6 +49,7 @@ cdef extern from "pepper.h" nogil:
     int pepper_spice_add_ephemeris(void *spice, int body, int center, const char *frame, double tbeg, double tend, pepper_state_fn fn, void *user)
     int pepper_spice_add_ephemeris_acc(void *spice, int body, int center, const char *frame, double tbeg, double tend, pepper_state_fn fn, pepper_acc_fn acc_fn, void *user)
     int pepper_spice_add_frame(void *spice, const char *name, int code, int center, pepper_xform_fn fn, void *user)
+    int pepper_spice_add_frame_acc(void *spice, const char *name, int code, int center, pepper_xform_fn fn, pepper_xform2_fn xform2_fn, void *user)
     void *pepper_builder_new()
     void pepper_builder_free(void *builder)
     int pepper_builder_spk(void *ctx, void *builder, int type, int body, int center, const char *frame, int n, const double *epochs, const double *states, int degree, int bounds, double tbeg, double tend, const char *ident, int adapt)
@@ -59,6 +61,7 @@ cdef extern from "pepper.h" nogil:
     int pepper_builder_add_ephemeris(void *ctx, void *builder, int body, int center, const char *frame, double tbeg, double tend, pepper_state_fn fn, void *user, const char *ident)
     int pepper_builder_add_ephemeris_acc(void *ctx, void *builder, int body, int center, const char *frame, double tbeg, double tend, pepper_state_fn fn, pepper_acc_fn acc_fn, void *user, const char *ident)
     int pepper_builder_add_frame(void *ctx, void *builder, const char *name, int code, int center, pepper_xform_fn fn, void *user)
+    int pepper_builder_add_frame_acc(void *ctx, void *builder, const char *name, int code, int center, pepper_xform_fn fn, pepper_xform2_fn xform2_fn, void *user)
     int pepper_builder_frame_rotations(void *ctx, void *builder, const char *name, int code, int center, const char *base, int n, const double *epochs, const double *quats, const double *rots, int degree, const double *av, const char *method, int inverse, int bounds, double tbeg, double tend, const char *ident)
     int pepper_spice_add_loader(void *spice, const char *name, int n, int width, const char *exts, pepper_load_fn load, pepper_detect_fn detect, pepper_unload_fn unload, void *user, int replace)
     int pepper_spice_remove_loader(void *spice, const char *name)

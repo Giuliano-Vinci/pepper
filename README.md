@@ -408,9 +408,10 @@ call ctx%spkacc('MOON', et, 'J2000', 'NONE', 'EARTH', state, lt)
 - **Frames:** `sxform2(from, to, et, xform)` extends SXFORM's 6x6 with the
   frame's second derivative. The 9x9 matrix maps (r, v, a) to (r, v, a); its
   leading 6x6 is SXFORM's. Inertial, PCK (binary and text), TK and switch
-  frames have one.
+  frames have one, and programmatic frames whose provider has `transform2`.
 - **Errors, never approximations:** `SPICE(NOACCELERATION)` for SPK types
-  10, 15 and 17, CK, dynamic and programmatic frames, aberration corrections
+  10, 15 and 17, CK and dynamic frames, programmatic frames without
+  `transform2` (unless the result doesn't need their link), aberration corrections
   other than `'NONE'`, and programmatic bodies whose provider has no
   `acceleration` method.
 - **Prepared queries:** `ctx%query_state(q, et, state, lt, acc)`, or
@@ -420,6 +421,11 @@ call ctx%spkacc('MOON', et, 'J2000', 'NONE', 'EARTH', state, lt)
   ephemeris in J2000.
 - **Programmatic bodies:** a provider's optional `acceleration(ctx, body, et,
   state, acc, found)`, or `ephemeris_procedure`'s `acc_f`.
+- **Programmatic frames:** a provider's optional `transform2(ctx, frame, et,
+  xform9, relative, found)`, the 9x9 `[R 0 0; dR R 0; d2R 2dR R]`, or
+  `frame_procedure`'s `transform2_f` (C: `pepper_spice_add_frame_acc`,
+  `pepper_builder_add_frame_acc`). Its leading 6x6 isn't used: `transform`'s
+  is, so states are the same with and without accelerations.
 
 See [plans/acceleration_plan.md](plans/acceleration_plan.md) for the design.
 

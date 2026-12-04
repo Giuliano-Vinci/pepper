@@ -975,8 +975,8 @@ contains
 !              frame of link NODE-1 unless it is a product already, which
 !              has its 9x9).
 !
-               if ( .not. has9(node) ) call frmget2 ( ctx, frame(node), et, t9(1,1,node), relto, found )
-               if ( .not. has9(node-1) ) call frmget2 ( ctx, frame(node-1), et, t9(1,1,node-1), relto, found )
+               if ( .not. has9(node) ) call lazy9 ( frame(node), relto, t9(1,1,node) )
+               if ( .not. has9(node-1) ) call lazy9 ( frame(node-1), frame(node), t9(1,1,node-1) )
                if ( ctx%failed() ) return
                t9(:,:,node-1) = matmul ( t9(:,:,node), t9(:,:,node-1) )
                has9(node-1) = .true.
@@ -1119,7 +1119,7 @@ contains
 !
             if ( want9 ) then
                call get_link ( this, trans2(1,1,put), l9, relto, found, got9 )
-               if ( found .and. .not. got9 ) call frmget2 ( ctx, this, et, l9, relto, found )
+               if ( found .and. .not. got9 ) call lazy9 ( this, relto, l9 )
                if ( found ) p9 = l9
             else
                call frmget ( ctx, this,  et, trans2(1,1,put), relto, found  )
@@ -1142,7 +1142,7 @@ contains
 !
             if ( want9 ) then
                call get_link ( this, tempxf, l9, relto, found, got9 )
-               if ( found .and. .not. got9 ) call frmget2 ( ctx, this, et, l9, relto, found )
+               if ( found .and. .not. got9 ) call lazy9 ( this, relto, l9 )
                if ( found ) p9 = matmul ( l9, p9 )
             else
                call frmget ( ctx, this,  et, tempxf, relto,  found  )
@@ -1321,15 +1321,13 @@ contains
          integer(ip), intent(in) :: n  !! the number of links
          real(wp), intent(out) :: x9(9, 9)  !! the product
          integer(ip) :: k
-         integer(ip) :: outfrm
-         logical :: got
          x9 = 0.0_wp
          do k = 1, 9
             x9(k,k) = 1.0_wp
          end do
          do k = 1, n
             if ( .not. has9(k) ) then
-               call frmget2 ( ctx, frame(k), et, t9(1,1,k), outfrm, got )
+               call lazy9 ( frame(k), frame(k+1), t9(1,1,k) )
                if ( ctx%failed() ) return
             end if
             if ( k == 1 ) then
@@ -1339,6 +1337,31 @@ contains
             end if
          end do
          end subroutine chain9
+
+         !> (PEPPER) The 9x9 link of frame FRM, which FRMGET found leading to
+         !> frame NEXT ([[frmget2]], and its errors: SPICE(NOACCELERATION)
+         !> for frames without a second derivative). A 9x9 link to another
+         !> frame (a programmatic frame's provider whose `transform2` and
+         !> `transform` disagree) signals SPICE(INCONSISTENTFRAME).
+         recursive subroutine lazy9 ( frm, next, x9 )
+         integer(ip), intent(in) :: frm  !! the frame
+         integer(ip), intent(in) :: next  !! the frame its 6x6 link leads to
+         real(wp), intent(inout) :: x9(9, 9)  !! its 9x9 link
+         integer(ip) :: outfrm
+         logical :: got
+         call frmget2 ( ctx, frm, et, x9, outfrm, got )
+         if ( ctx%failed() ) return
+         if ( .not. got .or. outfrm /= next ) then
+            call ctx%setmsg ( 'The 9x9 transformation of frame # at ET # ' &
+            //            'leads to frame # (0: none), its 6x6 ' &
+            //            'transformation to frame #.' )
+            call ctx%errint ( '#', frm )
+            call ctx%errdp  ( '#', et )
+            call ctx%errint ( '#', outfrm )
+            call ctx%errint ( '#', next )
+            call ctx%sigerr ( 'SPICE(INCONSISTENTFRAME)' )
+         end if
+         end subroutine lazy9
 
       end subroutine frmchg_acc
 
@@ -2289,8 +2312,10 @@ contains
 
       !> The 9x9 transformation from a frame to the next one in its chain
       !> (PEPPER): [[frmget]] with the second derivative. Inertial, PCK
-      !> (binary and text), TK and switch frames have one; CK, dynamic and
-      !> programmatic frames signal SPICE(NOACCELERATION).
+      !> (binary and text), TK and switch frames have one, and programmatic
+      !> frames whose provider has `transform2` ([[frame_provider]]); CK and
+      !> dynamic frames, and programmatic frames whose provider has none,
+      !> signal SPICE(NOACCELERATION).
       recursive module subroutine frmget2 ( ctx, infrm, et, xform, outfrm, found )
       use pepper_kinds, only: ip, wp
       use pepper_inc_frmtyp, frmtyp_all => all  ! PEPPER: ALL (unused) would hide the intrinsic
@@ -2339,11 +2364,14 @@ contains
          call xform9_build ( rotate, zero, zero, xform )
       else if ( type == swtch ) then
          call zzswfxfm ( ctx, infrm, et, 9, xform, outfrm, found )
+      else if ( type == prgmtc ) then
+         call provided_transform2 ( ctx, infrm, et, xform, outfrm, found )
       else
          call frmnam ( ctx, infrm, name )
          call ctx%setmsg ( 'The frame # (ID code #) is of class #, whose ' &
          //            'orientation has no second derivative in PEPPER ' &
-         //            '(only inertial, PCK, TK and switch frames have one): ' &
+         //            '(only inertial, PCK, TK, switch and programmatic ' &
+         //            'frames whose provider has transform2 have one): ' &
          //            'no acceleration can be given in or through it.' )
          call ctx%errch  ( '#', name )
          call ctx%errint ( '#', infrm )
@@ -2397,8 +2425,10 @@ contains
       !>
       !> Its leading 6x6 block is [[sxform]]'s result, to the last bit. The
       !> frames of the chain between FROM and TO must have a second
-      !> derivative: inertial, PCK (binary and text), TK and switch frames;
-      !> CK, dynamic and programmatic frames signal SPICE(NOACCELERATION).
+      !> derivative: inertial, PCK (binary and text), TK and switch frames,
+      !> and programmatic frames whose provider has `transform2`; CK and
+      !> dynamic frames, and programmatic frames without it, signal
+      !> SPICE(NOACCELERATION).
       recursive module subroutine sxform2 ( ctx, from, to, et, xform )
       use pepper_kinds, only: ip, wp
       implicit none

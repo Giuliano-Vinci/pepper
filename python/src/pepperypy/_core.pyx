@@ -494,17 +494,20 @@ cdef class KernelBuilder:
         finally:
             c._leave()
 
-    def add_frame(self, name, int code, int center, provider, ctx=None):
+    def add_frame(self, name, int code, int center, provider, ctx=None, transform2=None):
         """Add a programmatic frame to the kernel: `provider(ctx, frame, et)`
-        returns `(xform, relative)` or None (as for Spice.add_frame). Owned by
-        the kernel once loaded."""
+        returns `(xform, relative)` or None, and `transform2` the 9x9
+        transformation (as for Spice.add_frame). Owned by the kernel once
+        loaded."""
         self._valid()
         cdef _ContextBase c = self._ctx(ctx)
         cdef bytes bn = _b(name)
-        self._refs.append(provider)
+        holder = _FrameProvider(provider, transform2)
+        self._refs.append(holder)
         c._enter()
         try:
-            if pepper_builder_add_frame(c._ptr, self._ptr, bn, code, center, _xform_cb, <void*>provider):
+            if pepper_builder_add_frame_acc(c._ptr, self._ptr, bn, code, center, _xform_cb, _xform2_cb,
+                                            <void*>holder):
                 c._raise()
         finally:
             c._leave()
@@ -955,18 +958,25 @@ cdef class Spice(_SpiceRoutines):
                 self._raise()
             self._bodies.pop(body, None)
 
-    def add_frame(self, name, int code, int center, provider):
+    def add_frame(self, name, int code, int center, provider, transform2=None):
         """Add a programmatic frame (no frame kernel needed):
         `provider(ctx, frame, et)` returns `(xform, relative)`, the 6x6 state
         transformation from this frame to the frame `relative` (a name or ID
-        code), or None if it has none at `et`."""
+        code), or None if it has none at `et`.
+
+        For accelerations (`spkacc`, `sxform2`), `transform2(ctx, frame, et)`
+        (or the provider's `transform2` method) returns `(xform9, relative)`,
+        the 9x9 transformation of position, velocity and acceleration
+        `[[R, 0, 0], [dR, R, 0], [d2R, 2 dR, R]]`, or None; without it, those
+        raise SpiceNOACCELERATION when they need this frame."""
         self._check()
         cdef bytes b = _b(name)
+        holder = _FrameProvider(provider, transform2)
         with self._lock:
-            st = pepper_spice_add_frame(self._ptr, b, code, center, _xform_cb, <void*>provider)
+            st = pepper_spice_add_frame_acc(self._ptr, b, code, center, _xform_cb, _xform2_cb, <void*>holder)
             if st:
                 self._raise()
-            self._frames[code] = provider
+            self._frames[code] = holder
             self._frames[str(name).upper()] = code
 
     def remove_frame(self, name):
@@ -1478,21 +1488,46 @@ cdef int _acc_cb(void *ctx, void *user, int body, double et, double *state) noex
         return 1     # the error, not a missing acceleration, is reported
 
 
+class _FrameProvider:
+    """A programmatic frame's provider and its 9x9 transformation (the
+    `transform2` argument, or the provider's `transform2` method)."""
+
+    def __init__(self, provider, transform2=None):
+        self.provider = provider
+        self.transform2 = transform2 if transform2 is not None else getattr(provider, 'transform2', None)
+
+    def __call__(self, ctx, frame, et):
+        return self.provider(ctx, frame, et)
+
+
 cdef int _xform_cb(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept with gil:
+    return _frame_cb(ctx, (<object>user), frame, et, xform, relative, 6)
+
+
+cdef int _xform2_cb(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept with gil:
+    f = (<object>user).transform2
+    if f is None:
+        return 0
+    return _frame_cb(ctx, f, frame, et, xform, relative, 9)
+
+
+cdef int _frame_cb(void *ctx, f, int frame, double et, double *xform, int *relative, int n) noexcept with gil:
+    # A frame provider's n x n transformation (6: `transform`, 9:
+    # `transform2`), column-major.
     cdef int i, j
     if ctx != NULL and pepper_failed(ctx):
         return 0
     try:
-        r = (<object>user)(_context_object(ctx), frame, et)
+        r = f(_context_object(ctx), frame, et)
         if r is None:
             return 0
         x, rel = r
         a = np.asarray(x, dtype=np.float64)
-        if a.shape != (6, 6):
-            raise ValueError(f'a frame provider returned a transformation of shape {a.shape} (6x6 expected)')
-        for i in range(6):
-            for j in range(6):
-                xform[i + 6 * j] = a[i, j]
+        if a.shape != (n, n):
+            raise ValueError(f'a frame provider returned a transformation of shape {a.shape} ({n}x{n} expected)')
+        for i in range(n):
+            for j in range(n):
+                xform[i + n * j] = a[i, j]
         if isinstance(rel, str):
             c = _context_object(ctx)
             relative[0] = c.namfrm(rel) if c is not None else 0

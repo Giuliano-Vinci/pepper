@@ -712,6 +712,102 @@ contains
       call ctx%sigerr ( 'SPICE(UNKNOWNFRAMETYPE)' )
    end subroutine provided_transform
 
+   !> The 9x9 transformation of a programmatic frame (FRMGET2's class 7)
+   !> (PEPPER): its provider's `transform2`, the most recent registration
+   !> first. A provider without one at ET gives way to the next if it has
+   !> no transformation either (outside its coverage); if it has one (no
+   !> second derivative), SPICE(NOACCELERATION).
+   recursive module subroutine provided_transform2 ( ctx, frame, et, xform, outfrm, found )
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: frame  !! the frame's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from FRAME to OUTFRM
+      integer(ip), intent(out) :: outfrm  !! the frame transformed to
+      logical, intent(out) :: found  !! a transformation is available
+      real(wp) :: x6(6, 6)
+      integer(ip) :: i
+      integer(ip) :: rel6
+      logical :: known
+      logical :: has6
+      character(32) :: name
+      xform  = 0.0_wp
+      outfrm = 0
+      found  = .false.
+      if ( ctx%failed() ) return
+      known = .false.
+      do i = ctx%spice%nprovided_frames, 1, -1
+         if ( ctx%spice%provided_frames(i)%code == frame ) then
+            known = .true.
+            if ( .not. enter_provider ( ctx, 'frame', frame ) ) return
+            call ctx%spice%provided_frames(i)%provider%transform2 ( ctx, frame, et, xform, outfrm, found )
+            if ( .not. ( found .or. ctx%failed() ) ) then
+               call ctx%spice%provided_frames(i)%provider%transform ( ctx, frame, et, x6, rel6, has6 )
+            else
+               has6 = .false.
+            end if
+            ctx%provider_depth = ctx%provider_depth - 1
+            if ( found .or. ctx%failed() ) return
+            if ( has6 ) then
+               xform  = 0.0_wp
+               outfrm = 0
+               call frmnam ( ctx, frame, name )
+               call ctx%setmsg ( 'The provider of the programmatic frame # ' &
+               //            '(ID code #) gave no 9x9 transformation ' &
+               //            '(transform2) at ET #: no acceleration can be ' &
+               //            'given in or through the frame.' )
+               call ctx%errch  ( '#', name )
+               call ctx%errint ( '#', frame )
+               call ctx%errdp  ( '#', et )
+               call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+               return
+            end if
+         end if
+      end do
+      if ( known ) return
+      call ctx%setmsg ( 'The reference frame # has class 7 (programmatic), ' &
+      //            'but no provider has been added for it (ADD_FRAME).' )
+      call ctx%errint ( '#', frame )
+      call ctx%sigerr ( 'SPICE(UNKNOWNFRAMETYPE)' )
+   end subroutine provided_transform2
+
+   !> A [[frame_provider]]'s 9x9 transformation: by default, none
+   !> (`found = .false.`; the queries that need it signal
+   !> SPICE(NOACCELERATION)).
+   recursive module subroutine frame_provider_transform2 ( self, ctx, frame, et, xform, relative, found )
+      implicit none
+      class(frame_provider), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: frame  !! the frame's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+      integer(ip), intent(out) :: relative  !! the frame transformed to
+      logical, intent(out) :: found  !! the transformation is available at ET
+      xform    = 0.0_wp
+      relative = 0
+      found    = .false.
+   end subroutine frame_provider_transform2
+
+   !> The 9x9 transformation of [[frame_procedure]]: its `transform2_f`'s
+   !> (none if it has none).
+   recursive module subroutine frame_procedure_transform2 ( self, ctx, frame, et, xform, relative, found )
+      implicit none
+      class(frame_procedure), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: frame  !! the frame's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+      integer(ip), intent(out) :: relative  !! the frame transformed to
+      logical, intent(out) :: found  !! the transformation is available at ET
+      if ( associated ( self%transform2_f ) ) then
+         call self%transform2_f ( ctx, frame, et, xform, relative, found )
+      else
+         xform    = 0.0_wp
+         relative = 0
+         found    = .false.
+      end if
+   end subroutine frame_procedure_transform2
+
    !> A [[frame_provider]]'s rotation: by default, the rotation block of
    !> its `transform`.
    recursive module subroutine frame_provider_rotation ( self, ctx, frame, et, rotate, relative, found )

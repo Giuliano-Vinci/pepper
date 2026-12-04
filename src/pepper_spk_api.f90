@@ -25357,7 +25357,8 @@ contains
       !>
       !> No acceleration is ever obtained by differencing: segments of types
       !> 10, 15 and 17, programmatic bodies whose provider has no
-      !> `acceleration`, CK, dynamic and programmatic frames in the chain,
+      !> `acceleration`, CK and dynamic frames in the chain, programmatic
+      !> frames whose provider has no `transform2`,
       !> and aberration corrections other than 'NONE' signal
       !> SPICE(NOACCELERATION).
       recursive module subroutine spkacci ( ctx, targ, et, ref, abcorr, obs, state, lt )

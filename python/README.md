@@ -167,9 +167,12 @@ acceleration (9 values: km, km/s, km/s²) from the ephemeris data itself, the
 derivative of each segment's fit. `sxform2` extends SXFORM's 6x6 to a 9x9
 with the frame's second derivative. A programmatic body's provider gives
 accelerations with an `acceleration(ctx, body, et)` method returning 9
-values. Where the data can't give one (SPK types 10, 15 and 17, CK, dynamic
-and programmatic frames, aberration corrections other than `'NONE'`), they
-raise `SpiceNOACCELERATION`; they never difference velocities.
+values; a programmatic frame's, with a `transform2(ctx, frame, et)` method
+(or `add_frame`'s `transform2` argument) returning `(xform9, relative)`, the
+9x9 `[[R, 0, 0], [dR, R, 0], [d2R, 2 dR, R]]`. Where the data can't give one
+(SPK types 10, 15 and 17, CK and dynamic frames, programmatic frames without
+`transform2`, aberration corrections other than `'NONE'`), they raise
+`SpiceNOACCELERATION`; they never difference velocities.
 
 ```python
 state, lt = ctx.spkacc('MOON', et, 'J2000', 'NONE', 'EARTH')   # state[6:] in km/s^2

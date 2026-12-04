@@ -85,6 +85,11 @@ typedef int (*pepper_acc_fn)(void *ctx, void *user, int body, double et, double 
 /* The state transformation (column-major 6x6) from a programmatic frame to
    the frame *relative; returns 0 if none at et. */
 typedef int (*pepper_xform_fn)(void *ctx, void *user, int frame, double et, double *xform, int *relative);
+/* The 9x9 transformation of position, velocity and acceleration (column-major
+   [R 0 0; dR R 0; d2R 2dR R]) from a programmatic frame to *relative, as
+   pepper_xform_fn; returns 0 if none at et (the queries asking for
+   accelerations then signal SPICE(NOACCELERATION)). */
+typedef int (*pepper_xform2_fn)(void *ctx, void *user, int frame, double et, double *xform, int *relative);
 
 /* ---- Instances and contexts ---- */
 
@@ -157,6 +162,9 @@ int pepper_spice_add_ephemeris_acc(void *spice, int body, int center, const char
                                    void *user);
 int pepper_spice_add_frame(void *spice, const char *name, int code, int center,
                            pepper_xform_fn fn, void *user);
+/* the same with the 9x9 transformations (xform2_fn; NULL for none) */
+int pepper_spice_add_frame_acc(void *spice, const char *name, int code, int center,
+                               pepper_xform_fn fn, pepper_xform2_fn xform2_fn, void *user);
 
 /* ---- Kernels built in memory ---- */
 
@@ -190,6 +198,8 @@ int pepper_builder_add_ephemeris_acc(void *ctx, void *builder, int body, int cen
                                      void *user, const char *ident);
 int pepper_builder_add_frame(void *ctx, void *builder, const char *name, int code, int center,
                              pepper_xform_fn fn, void *user);
+int pepper_builder_add_frame_acc(void *ctx, void *builder, const char *name, int code, int center,
+                                 pepper_xform_fn fn, pepper_xform2_fn xform2_fn, void *user);
 /* A table of rotations from base to the frame at the n epochs (ET):
    quaternions double[n][4] (scalar first; rots NULL) or matrices, n
    column-major 3x3 (quats NULL); av NULL or double[n][3] (rad/s, in base);

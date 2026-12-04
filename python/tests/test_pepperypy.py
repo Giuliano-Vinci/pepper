@@ -452,6 +452,49 @@ def test_python_frame(spice):
         ctx.namfrm('PY_ROTATING') or ctx.pxform('PY_ROTATING', 'J2000', ET)
 
 
+def test_frame_transform2(spice):
+    """A Python frame with a 9x9 transformation (a `transform2` method, or
+    the `transform2` argument) gives accelerations; one without raises
+    SpiceNOACCELERATION."""
+    alpha = 1e-9
+
+    class Spin:
+        def __call__(self, ctx, frame, et):
+            return self.transform2(ctx, frame, et)[0][:6, :6], 'J2000'
+
+        def transform2(self, ctx, frame, et):
+            t = et - ET
+            th, w = 0.5 * alpha * t * t, alpha * t
+            c, s = np.cos(th), np.sin(th)
+            r = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+            dr = w * np.array([[-s, -c, 0.0], [c, -s, 0.0], [0.0, 0.0, 0.0]])
+            d2r = (alpha * np.array([[-s, -c, 0.0], [c, -s, 0.0], [0.0, 0.0, 0.0]])
+                   + w * w * np.array([[-c, s, 0.0], [-s, -c, 0.0], [0.0, 0.0, 0.0]]))
+            x = np.zeros((9, 9))
+            for b in range(3):
+                x[3 * b:3 * b + 3, 3 * b:3 * b + 3] = r
+            x[3:6, :3] = dr
+            x[6:, 3:6] = 2 * dr
+            x[6:, :3] = d2r
+            return x, 1
+
+    spin = Spin()
+    spice.add_frame('PY_SPIN9', 1400097, 399, spin)
+    spice.add_frame('PY_SPIN9B', 1400096, 399, lambda ctx, f, et: spin(ctx, f, et), transform2=spin.transform2)
+    spice.add_frame('PY_SPIN6', 1400095, 399, lambda ctx, f, et: spin(ctx, f, et))
+    ctx = spice.context()
+    et = ET + 1000.0
+    for name in ('PY_SPIN9', 'PY_SPIN9B'):
+        x = ctx.sxform2(name, 'J2000', et)
+        assert np.array_equal(x, spin.transform2(ctx, 1400097, et)[0])
+    st = ctx.spkacc('MOON', et, 'PY_SPIN9', 'NONE', 'EARTH')[0]
+    assert np.array_equal(st[:6], ctx.spkezr('MOON', et, 'PY_SPIN9', 'NONE', 'EARTH')[0])
+    with pytest.raises(pepperypy.exceptions.SpiceNOACCELERATION):
+        ctx.sxform2('PY_SPIN6', 'J2000', et)
+    for name in ('PY_SPIN9', 'PY_SPIN9B', 'PY_SPIN6'):
+        spice.remove_frame(name)
+
+
 def test_provider_exception(spice):
     def broken(ctx, body, et):
         raise RuntimeError('no orbit today')

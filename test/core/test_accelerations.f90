@@ -13,6 +13,8 @@
 !>   to the last bit); switch frames with a PCK and a TK base.
 !> - End to end: SPKACC in a rotating frame against a central difference of
 !>   SPKEZR's velocity.
+!> - Programmatic frames: a provider with `transform2` (SXFORM2, SPKACC,
+!>   queries), TK frames below a provider without one, the errors.
 !> - Errors: SPICE(NOACCELERATION) for an aberration correction, a type 17
 !>   segment, a dynamic and a programmatic frame, and a provider without
 !>   an acceleration; a provider with one.
@@ -51,6 +53,7 @@ program test_accelerations
    call test_rotating()
    call test_queries()
    call test_providers()
+   call test_programmatic_frames()
    call test_errors()
 
    call spice%kclear()
@@ -719,6 +722,163 @@ contains
       call ctx%sxform2('J2000', 'NO_SUCH_FRAME', 1.0e5_wp, x9)
       call check(short_error() == 'SPICE(UNKNOWNFRAME)', 'sxform2: an unknown frame')
    end subroutine test_errors
+
+   !> Programmatic frames: a provider with `transform2` (SXFORM2 against
+   !> central differences of SXFORM, SPKACC against a central difference of
+   !> SPKEZR's velocity, prepared queries against SPKACC); TK frames below a
+   !> provider without one (its link is not needed); its own link, and a
+   !> provider whose 9x9 leads to another frame than its 6x6 (errors).
+   subroutine test_programmatic_frames()
+      real(wp), parameter :: et = 2.2e5_wp, h = 2.0_wp
+      type(frame_procedure) :: f
+      type(state_query) :: q
+      real(wp) :: x9(9, 9), x6(6, 6), xp(6, 6), xm(6, 6), xp2(6, 6), xm2(6, 6), d2(3, 3), y9(9, 9)
+      real(wp) :: st(9), s6(6), a(3), lt
+      f%f => prog_rot
+      f%transform2_f => prog_rot9
+      call spice%add_frame('PROG_ROT', 3000011_ip, 399_ip, f)
+      ! the 9x9: SXFORM's 6x6, and a central difference of its dR/dt (Richardson)
+      call ctx%sxform2('PROG_ROT', 'J2000', et, x9)
+      call ctx%sxform('PROG_ROT', 'J2000', et, x6)
+      call check(no_error('sxform2 PROG_ROT') .and. all(x9(1:6, 1:6) == x6), &
+                 'programmatic frame: sxform2''s 6x6 is SXFORM''s')
+      call ctx%sxform('PROG_ROT', 'J2000', et + h, xp)
+      call ctx%sxform('PROG_ROT', 'J2000', et - h, xm)
+      call ctx%sxform('PROG_ROT', 'J2000', et + h/2, xp2)
+      call ctx%sxform('PROG_ROT', 'J2000', et - h/2, xm2)
+      d2 = (4*(xp2(4:6, 1:3) - xm2(4:6, 1:3))/h - (xp(4:6, 1:3) - xm(4:6, 1:3))/(2*h))/3
+      call check(reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9])) < 1.0e-7_wp, &
+                 'programmatic frame: sxform2''s d2R/dt2 (a central difference)')
+      call check(maxval(abs(x9(7:9, 4:6) - 2*x9(4:6, 1:3))) < 1.0e-18_wp .and. &
+                 maxval(abs(x9(7:9, 7:9) - x9(1:3, 1:3))) < 1.0e-15_wp .and. all(x9(1:6, 7:9) == 0.0_wp), &
+                 'programmatic frame: sxform2''s other blocks')
+      call ctx%sxform2('J2000', 'PROG_ROT', et, y9)
+      call check(no_error('sxform2 J2000 to PROG_ROT') .and. &
+                 maxval(abs(matmul(y9, x9) - identity9())) < 1.0e-12_wp, 'programmatic frame: the inverse')
+      ! SPKACC in the frame, and the prepared query
+      call ctx%spkacc('2013', et, 'PROG_ROT', 'NONE', 'EARTH', st, lt)
+      call ctx%spkezr('2013', et, 'PROG_ROT', 'NONE', 'EARTH', s6, lt)
+      call check(no_error('spkacc PROG_ROT') .and. all(st(1:6) == s6), &
+                 'spkacc in a programmatic frame: SPKEZR''s state')
+      a = (4*vdiff('PROG_ROT', et, h/2) - vdiff('PROG_ROT', et, h))/3
+      call check(reldiff(st(7:9), a) < 1.0e-7_wp, 'spkacc in a programmatic frame: a central difference')
+      call ctx%prepare_state(q, '2013', 'EARTH', 'PROG_ROT', 'NONE')
+      call ctx%query_state(q, et, s6, lt, a)
+      call check(no_error('query PROG_ROT') .and. all(s6 == st(1:6)) .and. all(a == st(7:9)), &
+                 'prepared query in a programmatic frame: SPKACC''s')
+      ! TK frames below a programmatic frame without transform2: their
+      ! common ancestor is the programmatic frame, whose link is not needed
+      f%f => spin
+      f%transform2_f => null()
+      call spice%add_frame('PROG_NO', 3000014_ip, 399_ip, f)
+      call define_frame('TK_ON_PROG1', 3000012_ip, 4_ip, 3000012_ip, 399_ip)
+      call spice%pcpool('TKFRAME_3000012_RELATIVE', 1_ip, ['PROG_NO'])
+      call spice%pcpool('TKFRAME_3000012_SPEC', 1_ip, ['ANGLES'])
+      call spice%pcpool('TKFRAME_3000012_UNITS', 1_ip, ['DEGREES'])
+      call spice%pipool('TKFRAME_3000012_AXES', 3_ip, [3_ip, 1_ip, 3_ip])
+      call spice%pdpool('TKFRAME_3000012_ANGLES', 3_ip, [15.0_wp, -25.0_wp, 35.0_wp])
+      call define_frame('TK_ON_PROG2', 3000013_ip, 4_ip, 3000013_ip, 399_ip)
+      call spice%pcpool('TKFRAME_3000013_RELATIVE', 1_ip, ['PROG_NO'])
+      call spice%pcpool('TKFRAME_3000013_SPEC', 1_ip, ['ANGLES'])
+      call spice%pcpool('TKFRAME_3000013_UNITS', 1_ip, ['DEGREES'])
+      call spice%pipool('TKFRAME_3000013_AXES', 3_ip, [1_ip, 2_ip, 3_ip])
+      call spice%pdpool('TKFRAME_3000013_ANGLES', 3_ip, [5.0_wp, 6.0_wp, -7.0_wp])
+      call ctx%sxform2('TK_ON_PROG1', 'TK_ON_PROG2', et, x9)
+      call ctx%sxform('TK_ON_PROG1', 'TK_ON_PROG2', et, x6)
+      call check(no_error('sxform2 below PROG_NO') .and. all(x9(1:6, 1:6) == x6) .and. &
+                 all(x9(7:9, 1:6) == 0.0_wp), 'TK frames below a programmatic frame without transform2')
+      call ctx%sxform2('TK_ON_PROG1', 'PROG_NO', et, x9)
+      call check(no_error('sxform2 TK to PROG_NO'), 'a TK frame to its programmatic frame without transform2')
+      call ctx%sxform2('TK_ON_PROG1', 'J2000', et, x9)
+      call check(short_error() == 'SPICE(NOACCELERATION)', 'through a programmatic frame without transform2')
+      ! a 9x9 to another frame than the 6x6
+      f%f => spin
+      f%transform2_f => prog_rot9
+      call spice%add_frame('PROG_BAD', 3000015_ip, 399_ip, f)
+      call ctx%sxform2('PROG_BAD', 'J2000', et, x9)
+      call check(short_error() == 'SPICE(INCONSISTENTFRAME)', 'a programmatic frame''s inconsistent 9x9')
+   end subroutine test_programmatic_frames
+
+   !> The 9x9 identity.
+   pure function identity9() result(x)
+      real(wp) :: x(9, 9)  !! the identity
+      integer :: k
+      x = 0.0_wp
+      do k = 1, 9
+         x(k, k) = 1.0_wp
+      end do
+   end function identity9
+
+   !> The angle of PROG_ROT about Z relative to IAU_EARTH, and its first and
+   !> second derivatives (K = 0, 1, 2) at ET: 0.3 + 2e-4 t + 5e-10 t^2.
+   pure real(wp) function prog_angle(et, k)
+      real(wp), intent(in) :: et  !! the epoch
+      integer, intent(in) :: k  !! the derivative
+      select case (k)
+      case (0)
+         prog_angle = 0.3_wp + 2.0e-4_wp*et + 5.0e-10_wp*et**2
+      case (1)
+         prog_angle = 2.0e-4_wp + 1.0e-9_wp*et
+      case default
+         prog_angle = 1.0e-9_wp
+      end select
+   end function prog_angle
+
+   !> PROG_ROT's rotation to IAU_EARTH and its derivatives (K = 0, 1, 2).
+   pure function prog_matrix(et, k) result(r)
+      real(wp), intent(in) :: et  !! the epoch
+      integer, intent(in) :: k  !! the derivative
+      real(wp) :: r(3, 3)  !! the rotation or its derivative
+      real(wp) :: c, s, w, dw
+      c = cos(prog_angle(et, 0))
+      s = sin(prog_angle(et, 0))
+      w = prog_angle(et, 1)
+      dw = prog_angle(et, 2)
+      select case (k)
+      case (0)
+         r = reshape([c, s, 0.0_wp, -s, c, 0.0_wp, 0.0_wp, 0.0_wp, 1.0_wp], [3, 3])
+      case (1)
+         r = w*reshape([-s, c, 0.0_wp, -c, -s, 0.0_wp, 0.0_wp, 0.0_wp, 0.0_wp], [3, 3])
+      case default
+         r = dw*reshape([-s, c, 0.0_wp, -c, -s, 0.0_wp, 0.0_wp, 0.0_wp, 0.0_wp], [3, 3]) &
+             + w**2*reshape([-c, -s, 0.0_wp, s, -c, 0.0_wp, 0.0_wp, 0.0_wp, 0.0_wp], [3, 3])
+      end select
+   end function prog_matrix
+
+   !> PROG_ROT's 6x6 transformation to IAU_EARTH.
+   subroutine prog_rot(ctx, frame, et, xform, relative, found)
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: frame  !! the frame
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(6, 6)  !! the transformation to IAU_EARTH
+      integer(ip), intent(out) :: relative  !! the frame transformed to
+      logical, intent(out) :: found  !! a transformation is available
+      xform = 0.0_wp
+      xform(1:3, 1:3) = prog_matrix(et, 0)
+      xform(4:6, 4:6) = xform(1:3, 1:3)
+      xform(4:6, 1:3) = prog_matrix(et, 1)
+      relative = 10013
+      found = .not. ctx%failed() .and. frame /= 0
+   end subroutine prog_rot
+
+   !> PROG_ROT's 9x9 transformation to IAU_EARTH.
+   subroutine prog_rot9(ctx, frame, et, xform, relative, found)
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: frame  !! the frame
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the transformation to IAU_EARTH
+      integer(ip), intent(out) :: relative  !! the frame transformed to
+      logical, intent(out) :: found  !! a transformation is available
+      xform = 0.0_wp
+      xform(1:3, 1:3) = prog_matrix(et, 0)
+      xform(4:6, 4:6) = xform(1:3, 1:3)
+      xform(7:9, 7:9) = xform(1:3, 1:3)
+      xform(4:6, 1:3) = prog_matrix(et, 1)
+      xform(7:9, 4:6) = 2*xform(4:6, 1:3)
+      xform(7:9, 1:3) = prog_matrix(et, 2)
+      relative = 10013
+      found = .not. ctx%failed() .and. frame /= 0
+   end subroutine prog_rot9
 
    !> A frame spinning about Z relative to J2000.
    subroutine spin(ctx, frame, et, xform, relative, found)
