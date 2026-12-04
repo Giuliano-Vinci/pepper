@@ -2917,7 +2917,7 @@ contains
       c_pepper_dnearp = status_of(c_)
    end function c_pepper_dnearp
 
-   !> C interface of `dp2hx`: Convert a double precision number to an equivalent character string using a base 16 "scientific notation."  ## Detailed Input  NUMBER   is the double precision number to be converted to a character string representation.
+   !> C interface of `dp2hx`: Convert a double precision number to an equivalent character string using a base 16 "scientific notation."
    integer(c_int) function c_pepper_dp2hx ( ctx, number, hxstr_size, hxstr, hxssiz ) bind(c, name='pepper_dp2hx')
       type(c_ptr), value :: ctx  !! the context
       real(c_double), value :: number  !! D.p. number to be converted.
@@ -5783,7 +5783,7 @@ contains
       c_pepper_gftfov = status_of(c_)
    end function c_pepper_gftfov
 
-   !> C interface of `gr2jul`: Convert Year Month and Day on the  Gregorian Calendar to the Julian Calendar  ## Detailed Input  YEAR     is an integer representing the year of an epoch, E, in the Gregorian calendar.
+   !> C interface of `gr2jul`: Convert Year Month and Day on the Gregorian Calendar to the Julian Calendar.
    integer(c_int) function c_pepper_gr2jul ( ctx, year, month, day, doy ) bind(c, name='pepper_gr2jul')
       type(c_ptr), value :: ctx  !! the context
       integer(c_int), intent(inout) :: year  !! Year  of Gregorian Calendar/Julian Calendar
@@ -6403,7 +6403,7 @@ contains
       c_pepper_isrot = status_of(c_)
    end function c_pepper_isrot
 
-   !> C interface of `jul2gr`: Convert Year Month and Day on the Julian Calendar to the Gregorian Calendar  ## Detailed Input  YEAR     is an integer representing the year of an epoch, E, in the Julian proleptic calendar.
+   !> C interface of `jul2gr`: Convert Year Month and Day on the Julian Calendar to the Gregorian Calendar.
    integer(c_int) function c_pepper_jul2gr ( ctx, year, month, day, doy ) bind(c, name='pepper_jul2gr')
       type(c_ptr), value :: ctx  !! the context
       integer(c_int), intent(inout) :: year  !! Year  of Julian Calendar/Gregorian Calendar
@@ -6550,7 +6550,7 @@ contains
       c_pepper_kernel_info = status_of(c_)
    end function c_pepper_kernel_info
 
-   !> C interface of `kinfo`: Return information about a specific kernel  ## Detailed Input  FILE     is the name of a kernel file for which KEEPER information is desired.
+   !> C interface of `kinfo`: Return information about a specific kernel.
    integer(c_int) function c_pepper_kinfo ( ctx, file, filtyp_size, filtyp, srcfil_size, srcfil, handle, &
          found ) bind(c, name='pepper_kinfo')
       type(c_ptr), value :: ctx  !! the context
@@ -6588,7 +6588,7 @@ contains
       c_pepper_kplfrm = status_of(c_)
    end function c_pepper_kplfrm
 
-   !> C interface of `kpsolv`: Solve the equation X = < EVEC, U(X) > where U(X) is the unit vector [ COS(X), SIN(X) ] and  < , > denotes the two-dimensional dot product.
+   !> C interface of `kpsolv`: Solve the equation X = < EVEC, U(X) > where U(X) is the unit vector [ COS(X), SIN(X) ] and < , > denotes the two-dimensional dot product.
    integer(c_int) function c_pepper_kpsolv ( ctx, evec, fresult ) bind(c, name='pepper_kpsolv')
       type(c_ptr), value :: ctx  !! the context
       real(c_double), intent(in) :: evec(2)  !! A 2-vector whose magnitude is less than 1.
@@ -7382,7 +7382,7 @@ contains
       c_pepper_pckopn = status_of(c_)
    end function c_pepper_pckopn
 
-   !> C interface of `pckuds`: Unpack the contents of a PCK segment descriptor  ## Detailed Input  DESCR    is a PCK segment descriptor.
+   !> C interface of `pckuds`: Unpack the contents of a PCK segment descriptor.
    integer(c_int) function c_pepper_pckuds ( ctx, descr, body, frame, type, first, last, begin, end ) bind(c, &
          name='pepper_pckuds')
       type(c_ptr), value :: ctx  !! the context
@@ -9871,7 +9871,7 @@ contains
       c_pepper_spkopn = status_of(c_)
    end function c_pepper_spkopn
 
-   !> C interface of `spkpds`: Perform routine error checks and if all check pass, pack the descriptor for an SPK segment  ## Detailed Input  BODY     is the NAIF ID code for the body of the segment.
+   !> C interface of `spkpds`: Perform routine error checks and if all check pass, pack the descriptor for an SPK segment.
    integer(c_int) function c_pepper_spkpds ( ctx, body, center, frame, type, first, last, descr ) bind(c, &
          name='pepper_spkpds')
       type(c_ptr), value :: ctx  !! the context
@@ -12336,7 +12336,7 @@ contains
       c_pepper_spice_pckuof = spice_status(s_)
    end function c_pepper_spice_pckuof
 
-   !> C interface of `remove_ephemeris`: remove_ephemeris.
+   !> C interface of `remove_ephemeris`: Remove a programmatic ephemeris (PEPPER): the body's other segments (files) apply again.
    integer(c_int) function c_pepper_spice_remove_ephemeris ( spice, body ) bind(c, name='pepper_spice_remove_ephemeris')
       type(c_ptr), value :: spice  !! the instance
       integer(c_int), value :: body  !! the body's ID code
@@ -12346,7 +12346,7 @@ contains
       c_pepper_spice_remove_ephemeris = spice_status(s_)
    end function c_pepper_spice_remove_ephemeris
 
-   !> C interface of `remove_frame`: remove_frame.
+   !> C interface of `remove_frame`: Remove a programmatic frame and its definition from the kernel pool (PEPPER).
    integer(c_int) function c_pepper_spice_remove_frame ( spice, name ) bind(c, name='pepper_spice_remove_frame')
       type(c_ptr), value :: spice  !! the instance
       character(kind=c_char), intent(in) :: name(*)  !! the frame's name
@@ -14444,7 +14444,7 @@ contains
       c_pepper_samsbi = 0_c_int
    end function c_pepper_samsbi
 
-   !> C interface of `samsub`: Determine whether or not two substrings are the same  The function returns .TRUE.
+   !> C interface of `samsub`: Determine whether or not two substrings are the same.
    integer(c_int) function c_pepper_samsub ( str1, b1, e1, str2, b2, e2, fresult ) bind(c, name='pepper_samsub')
       character(kind=c_char), intent(in) :: str1(*)  !! A string
       integer(c_int), value :: b1  !! Beginning of a substring in STR1
@@ -14717,7 +14717,7 @@ contains
       c_pepper_touchd = 0_c_int
    end function c_pepper_touchd
 
-   !> C interface of `touchi`: Return the value of the input integer  The function returns the value of INT.
+   !> C interface of `touchi`: Return the value of the input integer.
    integer(c_int) function c_pepper_touchi ( int, fresult ) bind(c, name='pepper_touchi')
       integer(c_int), value :: int  !! any integer
       integer(c_int), intent(out) :: fresult  !! the result
@@ -14727,7 +14727,7 @@ contains
       c_pepper_touchi = 0_c_int
    end function c_pepper_touchi
 
-   !> C interface of `touchl`: Return the value of the input logical  The function returns the value of LOG.
+   !> C interface of `touchl`: Return the value of the input logical.
    integer(c_int) function c_pepper_touchl ( log, fresult ) bind(c, name='pepper_touchl')
       integer(c_int), value :: log  !! any logical
       integer(c_int), intent(out) :: fresult  !! the result

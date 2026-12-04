@@ -636,7 +636,7 @@ int pepper_dlaopn(void *ctx, const char *fname, const char *ftype, const char *i
 int pepper_dlatdr(void *ctx, double x, double y, double z, double *jacobi);
 /* dnearp: Compute the state (position and velocity) of an ellipsoid surface point nearest to the position component of a specified state. */
 int pepper_dnearp(void *ctx, const double *state, double a, double b, double c, double *dnear, double *dalt, int *found);
-/* dp2hx: Convert a double precision number to an equivalent character string using a base 16 "scientific notation."  ## Detailed Input  NUMBER   is the double precision number to be converted to a character string representation. */
+/* dp2hx: Convert a double precision number to an equivalent character string using a base 16 "scientific notation." */
 int pepper_dp2hx(void *ctx, double number, int hxstr_size, char *hxstr, int *hxssiz);
 /* dpfmt: Create a formatted string that represents a double precision number, using a format picture. */
 int pepper_dpfmt(void *ctx, double x, const char *pictur, int str_size, char *str);
@@ -906,7 +906,7 @@ int pepper_gfstep(void *ctx, double time, double *step);
 int pepper_gfstol(void *ctx, double value);
 /* gftfov: Determine time intervals when a specified ephemeris object intersects the space bounded by the field-of-view (FOV) of a specified instrument. */
 int pepper_gftfov(void *ctx, const char *inst, const char *target, const char *tshape, const char *tframe, const char *abcorr, const char *obsrvr, double step, const double *cnfine, double *result);
-/* gr2jul: Convert Year Month and Day on the  Gregorian Calendar to the Julian Calendar  ## Detailed Input  YEAR     is an integer representing the year of an epoch, E, in the Gregorian calendar. */
+/* gr2jul: Convert Year Month and Day on the Gregorian Calendar to the Julian Calendar. */
 int pepper_gr2jul(void *ctx, int *year, int *month, int *day, int *doy);
 /* hrmesp: Evaluate, at a specified point, a Hermite interpolating polynomial for a specified set of equally spaced abscissa values and corresponding pairs of function and function derivative values. */
 int pepper_hrmesp(void *ctx, int n, double first, double step, const double *yvals, double x, double *work, double *f, double *df);
@@ -978,7 +978,7 @@ int pepper_iso2utc(void *ctx, const char *tstrng, int utcstr_size, char *utcstr,
 int pepper_isopen(void *ctx, const char *file, int *fresult);
 /* isrot: Indicate whether a 3x3 matrix is a rotation matrix. */
 int pepper_isrot(void *ctx, const double *m, double ntol, double dtol, int *fresult);
-/* jul2gr: Convert Year Month and Day on the Julian Calendar to the Gregorian Calendar  ## Detailed Input  YEAR     is an integer representing the year of an epoch, E, in the Julian proleptic calendar. */
+/* jul2gr: Convert Year Month and Day on the Julian Calendar to the Gregorian Calendar. */
 int pepper_jul2gr(void *ctx, int *year, int *month, int *day, int *doy);
 /* kdata: Return data for the nth kernel that is among a list of specified kernel types. */
 int pepper_kdata(void *ctx, int which, const char *kind, int file_size, char *file, int filtyp_size, char *filtyp, int srcfil_size, char *srcfil, int *handle, int *found);
@@ -990,11 +990,11 @@ int pepper_kernel_data(void *ctx, int which, const char *kind, const char **file
 int pepper_kernel_format(void *ctx, const char *file, const char **loader, int *loader_len, const char **format, int *format_len, int *found);
 /* kernel_info: The data of a kernel loaded through FURNSH, with file names of any length (PEPPER; [[kinfo]], which truncates to its arguments' lengths). */
 int pepper_kernel_info(void *ctx, const char *file, const char **filtyp, int *filtyp_len, const char **source, int *source_len, int *handle, int *found);
-/* kinfo: Return information about a specific kernel  ## Detailed Input  FILE     is the name of a kernel file for which KEEPER information is desired. */
+/* kinfo: Return information about a specific kernel. */
 int pepper_kinfo(void *ctx, const char *file, int filtyp_size, char *filtyp, int srcfil_size, char *srcfil, int *handle, int *found);
 /* kplfrm: Return a SPICE set containing the frame IDs of all reference frames of a given class having specifications in the kernel pool. */
 int pepper_kplfrm(void *ctx, int frmcls, int *idset);
-/* kpsolv: Solve the equation X = < EVEC, U(X) > where U(X) is the unit vector [ COS(X), SIN(X) ] and  < , > denotes the two-dimensional dot product. */
+/* kpsolv: Solve the equation X = < EVEC, U(X) > where U(X) is the unit vector [ COS(X), SIN(X) ] and < , > denotes the two-dimensional dot product. */
 int pepper_kpsolv(void *ctx, const double *evec, double *fresult);
 /* ktotal: Return the number of kernels of a specified type that are currently loaded via the FURNSH interface. */
 int pepper_ktotal(void *ctx, const char *kind, int *count);
@@ -1090,7 +1090,7 @@ int pepper_pckfrm(void *ctx, const char *pckfnm, int *ids);
 int pepper_pckmat(void *ctx, int body, double et, int *ref, double *tsipm, int *found);
 /* pckopn: Create a new PCK file, returning the handle of the opened file. */
 int pepper_pckopn(void *ctx, const char *name, const char *ifname, int ncomch, int *handle);
-/* pckuds: Unpack the contents of a PCK segment descriptor  ## Detailed Input  DESCR    is a PCK segment descriptor. */
+/* pckuds: Unpack the contents of a PCK segment descriptor. */
 int pepper_pckuds(void *ctx, const double *descr, int *body, int *frame, int *type, double *first, double *last, int *begin, int *end);
 /* pckw02: Write a type 2 segment to a PCK binary file given the file handle, body-fixed frame class ID, frame, time range covered by the segment, and the Chebyshev polynomial coefficients. */
 int pepper_pckw02(void *ctx, int handle, int clssid, const char *frame, double first, double last, const char *segid, double intlen, int n, int polydg, const double *cdata, double btime);
@@ -1390,7 +1390,7 @@ int pepper_spkobj(void *ctx, const char *spkfnm, int *ids);
 int pepper_spkopa(void *ctx, const char *file, int *handle);
 /* spkopn: Create a new SPK file, returning the handle of the opened file. */
 int pepper_spkopn(void *ctx, const char *fname, const char *ifname, int ncomch, int *handle);
-/* spkpds: Perform routine error checks and if all check pass, pack the descriptor for an SPK segment  ## Detailed Input  BODY     is the NAIF ID code for the body of the segment. */
+/* spkpds: Perform routine error checks and if all check pass, pack the descriptor for an SPK segment. */
 int pepper_spkpds(void *ctx, int body, int center, const char *frame, int type, double first, double last, double *descr);
 /* spkpos: Return the position of a target body relative to an observing body, optionally corrected for light time (planetary aberration) and stellar aberration. */
 int pepper_spkpos(void *ctx, const char *targ, double et, const char *ref, const char *abcorr, const char *obs, double *ptarg, double *lt);
@@ -1672,9 +1672,9 @@ int pepper_spice_ldpool(void *spice, const char *fname);
 int pepper_spice_pcklof(void *spice, const char *fname, int *handle);
 /* pckuof: Unload a binary PCK file so that it will no longer be searched by the readers. */
 int pepper_spice_pckuof(void *spice, int handle);
-/* remove_ephemeris: remove_ephemeris. */
+/* remove_ephemeris: Remove a programmatic ephemeris (PEPPER): the body's other segments (files) apply again. */
 int pepper_spice_remove_ephemeris(void *spice, int body);
-/* remove_frame: remove_frame. */
+/* remove_frame: Remove a programmatic frame and its definition from the kernel pool (PEPPER). */
 int pepper_spice_remove_frame(void *spice, const char *name);
 /* spklef: Load an ephemeris file for use by the readers. */
 int pepper_spice_spklef(void *spice, const char *fname, int *handle);
@@ -1994,7 +1994,7 @@ int pepper_samchi(const char *str1, int l1, const char *str2, int l2, int *fresu
 int pepper_sameai(const int *a1, const int *a2, int ndim, int *fresult);
 /* samsbi: Determine whether or not two substrings are the same up to case. */
 int pepper_samsbi(const char *str1, int b1, int e1, const char *str2, int b2, int e2, int *fresult);
-/* samsub: Determine whether or not two substrings are the same  The function returns .TRUE. */
+/* samsub: Determine whether or not two substrings are the same. */
 int pepper_samsub(const char *str1, int b1, int e1, const char *str2, int b2, int e2, int *fresult);
 /* scanrj: Reject those tokens descriptors whose identities are among those of a specific collection. */
 int pepper_scanrj(const int *ids, int n, int *ntokns, int *ident, int *beg, int *end);
@@ -2038,9 +2038,9 @@ int pepper_swapd(double *a, double *b);
 int pepper_swapi(int *a, int *b);
 /* touchd: Return the value of a double precision number. */
 int pepper_touchd(double dp, double *fresult);
-/* touchi: Return the value of the input integer  The function returns the value of INT. */
+/* touchi: Return the value of the input integer. */
 int pepper_touchi(int int_, int *fresult);
-/* touchl: Return the value of the input logical  The function returns the value of LOG. */
+/* touchl: Return the value of the input logical. */
 int pepper_touchl(int log, int *fresult);
 /* trace: Return the trace of a 3x3 matrix. */
 int pepper_trace(const double *matrix, double *fresult);
