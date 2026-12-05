@@ -3701,6 +3701,12 @@ class SpiceNOFRAMECONNECT(SpiceyPyError):
     pass
 
 
+class SpiceNOACCELERATION(SpiceyPyError):
+    """PEPPER: an acceleration was asked of data, a frame or a correction
+    that cannot give one (never obtained by differencing)."""
+    pass
+
+
 class SpiceNOFRAMEDATA(SpiceyPyError):
     pass
 
@@ -5838,6 +5844,7 @@ exceptions = {
     "SPICE(NOFILES)": SpiceNOFILES,
     "SPICE(NOFILESPEC)": SpiceNOFILESPEC,
     "SPICE(NOFRAMECONNECT)": SpiceNOFRAMECONNECT,
+    "SPICE(NOACCELERATION)": SpiceNOACCELERATION,
     "SPICE(NOFRAMEDATA)": SpiceNOFRAMEDATA,
     "SPICE(NOFRAMENAME)": SpiceNOFRAMENAME,
     "SPICE(NOFRAMESKERNELNAME)": SpiceNOFRAMESKERNELNAME,

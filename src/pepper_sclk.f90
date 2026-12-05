@@ -4202,6 +4202,21 @@ contains
       !>        calls to SCLI01 to fetch NFIELD and DELCDE values.
       module subroutine scec01 ( ctx, sc, et, sclkdp )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: sc  !! NAIF spacecraft ID code.
+      real(wp), intent(out) :: sclkdp  !! Type 1 SCLK, encoded as continuous ticks since clock start.
+      real(wp), intent(in) :: et  !! Ephemeris time, seconds past J2000.
+      call scec01_acc ( ctx, sc, et, sclkdp )
+      end subroutine scec01
+
+      !> [[scec01]] with the clock's rate (PEPPER): DSCLK, the derivative of
+      !> SCLKDP with respect to ET (the partition's ticks per second of
+      !> parallel time, times d(TDT)/d(TDB) for a clock kept in TDT). The
+      !> derivative of a CK's interpolation per tick, times DSCLK, is its
+      !> derivative per second ([[ckfxfm_acc]]).
+      module subroutine scec01_acc ( ctx, sc, et, sclkdp, dsclk )
+      use pepper_kinds, only: ip, wp
       use pepper_inc_zzctr
       use pepper_inc_zzsc01
       implicit none
@@ -4209,6 +4224,9 @@ contains
       integer(ip), intent(in) :: sc  !! NAIF spacecraft ID code.
       real(wp), intent(out) :: sclkdp  !! Type 1 SCLK, encoded as continuous ticks since clock start.
       real(wp), intent(in) :: et  !! Ephemeris time, seconds past J2000.
+      real(wp), intent(out), optional :: dsclk  !! (PEPPER) d(SCLKDP)/d(ET): ticks per TDB second
+      real(wp) :: dpart  !! (PEPPER) d(parallel time)/d(ET)
+      real(wp) :: ma  !! (PEPPER) the mean anomaly of the Earth-Moon barycenter
       character(1), parameter :: del    ( ndelim ) = &
          [ character(1) :: '.', ':', '-', ',', ' ' ]
       real(wp) :: timdif
@@ -4276,14 +4294,19 @@ contains
 !     already made this check.
 !
       if ( timsys == tdb ) then
-
          partim = et
-
+         dpart  = 1.0_wp
       else if ( timsys == tdt ) then
-
          partim = unitim ( ctx, et, 'TDB', 'TDT' )
-
          if ( ctx%failed() ) return
+!
+!        PEPPER: d(TDT)/d(TDB), from UNITIM's TDB = TDT + K sin(E),
+!        E = M + EB sin(M), M = M0 + M1 TDT.
+!
+         associate ( u => ctx%unitim_state )
+         ma    = u%m(0) + u%m(1)*partim
+         dpart = 1.0_wp / ( 1.0_wp + u%k*cos( ma + u%eb*sin(ma) )*u%m(1)*( 1.0_wp + u%eb*cos(ma) ) )
+         end associate
 
       else
 !
@@ -4431,6 +4454,7 @@ contains
       rate   =  1.0_wp   /  (  ( dpbuff( cofbas + 3 + (lower-1)*3 ) ) / tikmsc  )
 
       sclkdp =  const  +  ( rate * timdif )
+      if ( present(dsclk) ) dsclk = rate*dpart
 
 !
 !     Now, we'll see whether the SCLK value we've found is meaningful.
@@ -4470,7 +4494,7 @@ contains
 
       return
       end associate
-      end subroutine scec01
+      end subroutine scec01_acc
 
       !> Return the type of a specified clock. The clock need not be
       !> type 1.

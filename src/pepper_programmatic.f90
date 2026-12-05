@@ -243,20 +243,39 @@ contains
    end subroutine clear_provided_ephemerides
 
    !> The state of a programmatic ephemeris's virtual segment (SPKPVN's
-   !> type 100): its provider's, at ET (PEPPER).
-   recursive module subroutine provided_state ( ctx, handle, et, state )
+   !> type 100): its provider's, at ET (PEPPER). With ACC, the state and
+   !> the acceleration of the provider's `acceleration`.
+   recursive module subroutine provided_state ( ctx, handle, et, state, acc )
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       integer(ip), intent(in) :: handle  !! the virtual file's handle
       real(wp), intent(in) :: et  !! the epoch
       real(wp), intent(out) :: state(6)  !! the state relative to the registered center
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (present: from the provider's `acceleration`)
       integer(ip) :: i
       logical :: found
       state = 0.0_wp
+      if ( present(acc) ) acc = 0.0_wp
       if ( ctx%failed() ) return
       do i = 1, ctx%spice%nprovided_spk
          if ( ctx%spice%provided_spk(i)%handle == handle ) then
             if ( .not. enter_provider ( ctx, 'body', ctx%spice%provided_spk(i)%body ) ) return
+            if ( present(acc) ) then
+               call ctx%spice%provided_spk(i)%provider%acceleration ( ctx, ctx%spice%provided_spk(i)%body, &
+                                                                      et, state, acc, found )
+               ctx%provider_depth = ctx%provider_depth - 1
+               if ( ctx%failed() ) return
+               if ( .not. found ) then
+                  state = 0.0_wp
+                  acc   = 0.0_wp
+                  call ctx%setmsg ( 'The provider of the programmatic ephemeris ' &
+                  //            'of body # gave no acceleration at ET #.' )
+                  call ctx%errint ( '#', ctx%spice%provided_spk(i)%body )
+                  call ctx%errdp  ( '#', et )
+                  call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+               end if
+               return
+            end if
             call ctx%spice%provided_spk(i)%provider%state ( ctx, ctx%spice%provided_spk(i)%body, et, &
                                                             state, found )
             ctx%provider_depth = ctx%provider_depth - 1
@@ -277,6 +296,43 @@ contains
       call ctx%errint ( '#', handle )
       call ctx%sigerr ( 'SPICE(INVALIDHANDLE)' )
    end subroutine provided_state
+
+   !> The default acceleration of an [[ephemeris_provider]]: none
+   !> (`found = .false.`; the queries asking for one signal
+   !> SPICE(NOACCELERATION)).
+   recursive module subroutine ephemeris_provider_acceleration ( self, ctx, body, et, state, acc, found )
+      implicit none
+      class(ephemeris_provider), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: body  !! the body's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: state(6)  !! the state
+      real(wp), intent(out) :: acc(3)  !! the acceleration
+      logical, intent(out) :: found  !! a state and an acceleration are available at ET
+      state = 0.0_wp
+      acc   = 0.0_wp
+      found = .false.
+   end subroutine ephemeris_provider_acceleration
+
+   !> The state and acceleration of [[ephemeris_procedure]]: its `acc_f`'s
+   !> (none if it has none).
+   recursive module subroutine ephemeris_procedure_acceleration ( self, ctx, body, et, state, acc, found )
+      implicit none
+      class(ephemeris_procedure), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: body  !! the body's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: state(6)  !! the state
+      real(wp), intent(out) :: acc(3)  !! the acceleration
+      logical, intent(out) :: found  !! a state and an acceleration are available at ET
+      if ( associated ( self%acc_f ) ) then
+         call self%acc_f ( ctx, body, et, state, acc, found )
+      else
+         state = 0.0_wp
+         acc   = 0.0_wp
+         found = .false.
+      end if
+   end subroutine ephemeris_procedure_acceleration
 
    !> The state of [[ephemeris_procedure]]: its procedure's.
    recursive module subroutine ephemeris_procedure_state ( self, ctx, body, et, state, found )
@@ -655,6 +711,102 @@ contains
       call ctx%errint ( '#', frame )
       call ctx%sigerr ( 'SPICE(UNKNOWNFRAMETYPE)' )
    end subroutine provided_transform
+
+   !> The 9x9 transformation of a programmatic frame (FRMGET2's class 7)
+   !> (PEPPER): its provider's `transform2`, the most recent registration
+   !> first. A provider without one at ET gives way to the next if it has
+   !> no transformation either (outside its coverage); if it has one (no
+   !> second derivative), SPICE(NOACCELERATION).
+   recursive module subroutine provided_transform2 ( ctx, frame, et, xform, outfrm, found )
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: frame  !! the frame's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from FRAME to OUTFRM
+      integer(ip), intent(out) :: outfrm  !! the frame transformed to
+      logical, intent(out) :: found  !! a transformation is available
+      real(wp) :: x6(6, 6)
+      integer(ip) :: i
+      integer(ip) :: rel6
+      logical :: known
+      logical :: has6
+      character(32) :: name
+      xform  = 0.0_wp
+      outfrm = 0
+      found  = .false.
+      if ( ctx%failed() ) return
+      known = .false.
+      do i = ctx%spice%nprovided_frames, 1, -1
+         if ( ctx%spice%provided_frames(i)%code == frame ) then
+            known = .true.
+            if ( .not. enter_provider ( ctx, 'frame', frame ) ) return
+            call ctx%spice%provided_frames(i)%provider%transform2 ( ctx, frame, et, xform, outfrm, found )
+            if ( .not. ( found .or. ctx%failed() ) ) then
+               call ctx%spice%provided_frames(i)%provider%transform ( ctx, frame, et, x6, rel6, has6 )
+            else
+               has6 = .false.
+            end if
+            ctx%provider_depth = ctx%provider_depth - 1
+            if ( found .or. ctx%failed() ) return
+            if ( has6 ) then
+               xform  = 0.0_wp
+               outfrm = 0
+               call frmnam ( ctx, frame, name )
+               call ctx%setmsg ( 'The provider of the programmatic frame # ' &
+               //            '(ID code #) gave no 9x9 transformation ' &
+               //            '(transform2) at ET #: no acceleration can be ' &
+               //            'given in or through the frame.' )
+               call ctx%errch  ( '#', name )
+               call ctx%errint ( '#', frame )
+               call ctx%errdp  ( '#', et )
+               call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+               return
+            end if
+         end if
+      end do
+      if ( known ) return
+      call ctx%setmsg ( 'The reference frame # has class 7 (programmatic), ' &
+      //            'but no provider has been added for it (ADD_FRAME).' )
+      call ctx%errint ( '#', frame )
+      call ctx%sigerr ( 'SPICE(UNKNOWNFRAMETYPE)' )
+   end subroutine provided_transform2
+
+   !> A [[frame_provider]]'s 9x9 transformation: by default, none
+   !> (`found = .false.`; the queries that need it signal
+   !> SPICE(NOACCELERATION)).
+   recursive module subroutine frame_provider_transform2 ( self, ctx, frame, et, xform, relative, found )
+      implicit none
+      class(frame_provider), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: frame  !! the frame's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+      integer(ip), intent(out) :: relative  !! the frame transformed to
+      logical, intent(out) :: found  !! the transformation is available at ET
+      xform    = 0.0_wp
+      relative = 0
+      found    = .false.
+   end subroutine frame_provider_transform2
+
+   !> The 9x9 transformation of [[frame_procedure]]: its `transform2_f`'s
+   !> (none if it has none).
+   recursive module subroutine frame_procedure_transform2 ( self, ctx, frame, et, xform, relative, found )
+      implicit none
+      class(frame_procedure), intent(in) :: self  !! the provider
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: frame  !! the frame's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+      integer(ip), intent(out) :: relative  !! the frame transformed to
+      logical, intent(out) :: found  !! the transformation is available at ET
+      if ( associated ( self%transform2_f ) ) then
+         call self%transform2_f ( ctx, frame, et, xform, relative, found )
+      else
+         xform    = 0.0_wp
+         relative = 0
+         found    = .false.
+      end if
+   end subroutine frame_procedure_transform2
 
    !> A [[frame_provider]]'s rotation: by default, the rotation block of
    !> its `transform`.

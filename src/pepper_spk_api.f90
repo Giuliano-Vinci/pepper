@@ -4880,6 +4880,22 @@ contains
       !>-    SPICELIB Version 1.0.0, 18-JUL-1991 (JEM)
       recursive module subroutine spkgeo ( ctx, targ, et, ref, obs, state, lt )
       use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: targ  !! Target body.
+      real(wp), intent(in) :: et  !! Target epoch.
+      character(*), intent(in) :: ref  !! Target reference frame.
+      integer(ip), intent(in) :: obs  !! Observing body.
+      real(wp), intent(out) :: state    ( 6 )  !! State of target.
+      real(wp), intent(out) :: lt  !! Light time.
+      call spkgeo_acc ( ctx, targ, et, ref, obs, state, lt )
+      end subroutine spkgeo
+
+      !> [[spkgeo]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity (plans/acceleration_plan.md).
+      recursive module subroutine spkgeo_acc ( ctx, targ, et, ref, obs, state, lt, acc )
+      use pepper_kinds, only: ip, wp
       use pepper_constants, only: clight
       use pepper_math, only: mxv, mxvg, vnorm
       use pepper_strings, only: frstnp, intstr, prefix, suffix, repmi_inplace
@@ -4893,6 +4909,7 @@ contains
       integer(ip), intent(in) :: obs  !! Observing body.
       real(wp), intent(out) :: state    ( 6 )  !! State of target.
       real(wp), intent(out) :: lt  !! Light time.
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
       character(40) :: ident
       character(40) :: tname
       character(40) :: oname
@@ -4901,6 +4918,12 @@ contains
       real(wp) :: sobs   ( 6        )
       real(wp) :: starg  ( 6, chlen )
       real(wp) :: stemp  ( 6        )
+      real(wp) :: atarg  ( 3, chlen )  !! (PEPPER) the accelerations of the target chain
+      real(wp) :: aobs   ( 3        )  !! (PEPPER) the observer's acceleration
+      real(wp) :: atemp  ( 3        )  !! (PEPPER)
+      real(wp) :: avtemp ( 3        )  !! (PEPPER)
+      real(wp) :: x9     ( 9, 9     )  !! (PEPPER) a transformation of position, velocity and acceleration
+      logical :: wantacc  !! (PEPPER) the acceleration is asked for
       real(wp) :: stxfrm ( 6, 6     )
       real(wp) :: rot    ( 3, 3     )
       real(wp) :: vtemp  ( 6        )
@@ -4952,6 +4975,7 @@ contains
          lt = 0.0_wp
 
          state = 0.0_wp
+         if ( present(acc) ) acc = 0.0_wp
          return
 
       end if
@@ -5087,6 +5111,8 @@ contains
       found    = .true.
 
       starg(:,i) = 0.0_wp
+      wantacc = present(acc)
+      atarg(:,i) = 0.0_wp
 
       do while (           found &
                   .and.  ( i        < chlen ) &
@@ -5106,8 +5132,12 @@ contains
 !
             i = i + 1
 
-            call spkpvn ( ctx, handle,    descr,      et, &
-                          tframe(i), starg(1,i), ctarg(i) )
+            if ( wantacc ) then
+               call spkpvn_acc ( ctx, handle, descr, et, tframe(i), starg(1,i), ctarg(i), atarg(:,i) )
+            else
+               call spkpvn ( ctx, handle,    descr,      et, &
+                             tframe(i), starg(1,i), ctarg(i) )
+            end if
 !
 !           Here's what we have.  STARG is the state of CTARG(I-1)
 !           relative to CTARG(I) in reference frame TFRAME(I)
@@ -5152,8 +5182,12 @@ contains
 !              overwrites the old.  The state is called
 !              STEMP.
 !
-               call spkpvn ( ctx, handle, descr, et, tmpfrm, stemp, &
-                             ctarg(chlen))
+               if ( wantacc ) then
+                  call spkpvn_acc ( ctx, handle, descr, et, tmpfrm, stemp, ctarg(chlen), atemp )
+               else
+                  call spkpvn ( ctx, handle, descr, et, tmpfrm, stemp, &
+                                ctarg(chlen))
+               end if
 
                if ( ctx%failed() ) return
 
@@ -5166,24 +5200,33 @@ contains
                if ( tframe(chlen) == tmpfrm ) then
 
                   vtemp = starg(:,chlen)
+                  if ( wantacc ) avtemp = atarg(:,chlen)
 
                else if ( isinrt ( tframe(chlen), tmpfrm ) ) then
 
                   call irfrot( ctx, tframe(chlen), tmpfrm,         rot      )
                   call mxv   ( rot,           starg(1,chlen), vtemp(1) )
                   call mxv   ( rot,           starg(4,chlen), vtemp(4) )
+                  if ( wantacc ) avtemp = matmul ( rot, atarg(:,chlen) )
 
                else
 
-                  call frmchg( ctx, tframe(chlen), tmpfrm,   et,   stxfrm )
+                  if ( wantacc ) then
+                     call frmchg2 ( ctx, tframe(chlen), tmpfrm, et, x9 )
+                     stxfrm = x9(1:6,1:6)
+                  else
+                     call frmchg( ctx, tframe(chlen), tmpfrm,   et,   stxfrm )
+                  end if
 
                   if ( ctx%failed() ) return
 
                   call mxvg  ( stxfrm, starg (1,chlen), 6, 6, vtemp  )
+                  if ( wantacc ) avtemp = matmul ( x9(7:9,1:6), starg(:,chlen) ) + matmul ( x9(7:9,7:9), atarg(:,chlen) )
 
                end if
 
                starg(:,chlen) = vtemp + stemp
+               if ( wantacc ) atarg(:,chlen) = avtemp + atemp
 
                tframe(chlen) = tmpfrm
 
@@ -5221,6 +5264,7 @@ contains
 !
       cobs = obs
       sobs = 0.0_wp
+      if ( wantacc ) aobs = 0.0_wp
 
 !
 !     Perhaps we have a common node already.
@@ -5271,9 +5315,17 @@ contains
 !           new COBS.
 !
             if ( legs == 0 ) then
-               call spkpvn ( ctx, handle, descr, et, tmpfrm, sobs,  cobs )
+               if ( wantacc ) then
+                  call spkpvn_acc ( ctx, handle, descr, et, tmpfrm, sobs,  cobs, aobs )
+               else
+                  call spkpvn ( ctx, handle, descr, et, tmpfrm, sobs,  cobs )
+               end if
             else
-               call spkpvn ( ctx, handle, descr, et, tmpfrm, stemp, cobs )
+               if ( wantacc ) then
+                  call spkpvn_acc ( ctx, handle, descr, et, tmpfrm, stemp, cobs, atemp )
+               else
+                  call spkpvn ( ctx, handle, descr, et, tmpfrm, stemp, cobs )
+               end if
             end if
 
             if ( ctx%failed() ) return
@@ -5297,6 +5349,7 @@ contains
                if ( legs > 0 ) then
                   vtemp = sobs + stemp
                   sobs = vtemp
+                  if ( wantacc ) aobs = aobs + atemp
                end if
 
             else if ( isinrt( cframe, tmpfrm ) ) then
@@ -5304,17 +5357,26 @@ contains
                call irfrot ( ctx, cframe, tmpfrm, rot )
                call mxv    ( rot,    sobs(1),   vtemp(1)  )
                call mxv    ( rot,    sobs(4),   vtemp(4)  )
+               if ( wantacc ) avtemp = matmul ( rot, aobs )
                sobs = vtemp + stemp
+               if ( wantacc ) aobs = avtemp + atemp
                cframe = tmpfrm
 
             else
 
-               call frmchg ( ctx, cframe, tmpfrm, et,   stxfrm )
+               if ( wantacc ) then
+                  call frmchg2 ( ctx, cframe, tmpfrm, et, x9 )
+                  stxfrm = x9(1:6,1:6)
+               else
+                  call frmchg ( ctx, cframe, tmpfrm, et,   stxfrm )
+               end if
 
                if ( ctx%failed() ) return
 
                call mxvg   ( stxfrm, sobs,   6, 6, vtemp  )
+               if ( wantacc ) avtemp = matmul ( x9(7:9,1:6), sobs ) + matmul ( x9(7:9,7:9), aobs )
                sobs = vtemp + stemp
+               if ( wantacc ) aobs = avtemp + atemp
                cframe = tmpfrm
 
             end if
@@ -5420,24 +5482,34 @@ contains
 
             vtemp = starg(:,i) + starg(:,i+1)
             starg(:,i+1) = vtemp
+            if ( wantacc ) atarg(:,i+1) = atarg(:,i) + atarg(:,i+1)
 
          else if ( isinrt ( tframe(i), tframe(i+1) ) ) then
 
             call irfrot ( ctx, tframe(i),  tframe(i+1),     rot          )
             call mxv    ( rot,        starg(1,i),      stemp(1)     )
             call mxv    ( rot,        starg(4,i),      stemp(4)     )
+            if ( wantacc ) atemp = matmul ( rot, atarg(:,i) )
             vtemp = stemp + starg(:,i+1)
             starg(:,i+1) = vtemp
+            if ( wantacc ) atarg(:,i+1) = atemp + atarg(:,i+1)
 
          else
 
-            call frmchg ( ctx, tframe(i),  tframe(i+1), et,  stxfrm       )
+            if ( wantacc ) then
+               call frmchg2 ( ctx, tframe(i), tframe(i+1), et, x9 )
+               stxfrm = x9(1:6,1:6)
+            else
+               call frmchg ( ctx, tframe(i),  tframe(i+1), et,  stxfrm       )
+            end if
 
             if ( ctx%failed() ) return
 
             call mxvg   ( stxfrm,     starg(1,i),  6,6, stemp        )
+            if ( wantacc ) atemp = matmul ( x9(7:9,1:6), starg(:,i) ) + matmul ( x9(7:9,7:9), atarg(:,i) )
             vtemp = stemp + starg(:,i+1)
             starg(:,i+1) = vtemp
+            if ( wantacc ) atarg(:,i+1) = atemp + atarg(:,i+1)
 
          end if
 
@@ -5452,6 +5524,7 @@ contains
       if ( tframe(ctpos) == cframe ) then
 
          state = starg(:,ctpos) - sobs
+         if ( wantacc ) acc = atarg(:,ctpos) - aobs
 
       else if ( tframe(ctpos) == refid ) then
 
@@ -5466,14 +5539,21 @@ contains
             call irfrot ( ctx, cframe, refid,   rot      )
             call mxv    ( rot,    sobs(1), stemp(1) )
             call mxv    ( rot,    sobs(4), stemp(4) )
+            if ( wantacc ) atemp = matmul ( rot, aobs )
 
          else
 
-            call frmchg ( ctx, cframe, refid, et,  stxfrm )
+            if ( wantacc ) then
+               call frmchg2 ( ctx, cframe, refid, et, x9 )
+               stxfrm = x9(1:6,1:6)
+            else
+               call frmchg ( ctx, cframe, refid, et,  stxfrm )
+            end if
 
             if ( ctx%failed() ) return
 
             call mxvg   ( stxfrm, sobs,  6,6, stemp  )
+            if ( wantacc ) atemp = matmul ( x9(7:9,1:6), sobs ) + matmul ( x9(7:9,7:9), aobs )
 
          end if
 
@@ -5483,6 +5563,7 @@ contains
 !
          cframe = refid
          state = starg(:,ctpos) - stemp
+         if ( wantacc ) acc = atarg(:,ctpos) - atemp
 
       else if ( isinrt( tframe(ctpos), cframe ) ) then
 !
@@ -5492,18 +5573,27 @@ contains
          call irfrot ( ctx, tframe(ctpos),  cframe,               rot      )
          call mxv    ( rot,            starg(1,ctpos),       stemp(1) )
          call mxv    ( rot,            starg(4,ctpos),       stemp(4) )
+         if ( wantacc ) atemp = matmul ( rot, atarg(:,ctpos) )
          state = stemp - sobs
+         if ( wantacc ) acc = atemp - aobs
 
       else
 !
 !        Use the more general routine FRMCHG to make the transformation.
 !
-         call frmchg ( ctx, tframe(ctpos),  cframe,          et,  stxfrm )
+         if ( wantacc ) then
+            call frmchg2 ( ctx, tframe(ctpos), cframe, et, x9 )
+            stxfrm = x9(1:6,1:6)
+         else
+            call frmchg ( ctx, tframe(ctpos),  cframe,          et,  stxfrm )
+         end if
 
          if ( ctx%failed() ) return
 
          call mxvg   ( stxfrm,         starg(1,ctpos),  6,6, stemp  )
+         if ( wantacc ) atemp = matmul ( x9(7:9,1:6), starg(:,ctpos) ) + matmul ( x9(7:9,7:9), atarg(:,ctpos) )
          state = stemp - sobs
+         if ( wantacc ) acc = atemp - aobs
 
       end if
 
@@ -5524,16 +5614,25 @@ contains
          call irfrot ( ctx, cframe,  refid,      rot      )
          call mxv    ( rot,     state(1),   stemp(1) )
          call mxv    ( rot,     state(4),   stemp(4) )
+         if ( wantacc ) atemp = matmul ( rot, acc )
          state = stemp
+         if ( wantacc ) acc = atemp
 
       else
 
-         call frmchg ( ctx, cframe,  refid, et,  stxfrm )
+         if ( wantacc ) then
+            call frmchg2 ( ctx, cframe, refid, et, x9 )
+            stxfrm = x9(1:6,1:6)
+         else
+            call frmchg ( ctx, cframe,  refid, et,  stxfrm )
+         end if
 
          if ( ctx%failed() ) return
 
          call mxvg   ( stxfrm,  state, 6, 6, stemp )
+         if ( wantacc ) atemp = matmul ( x9(7:9,1:6), state ) + matmul ( x9(7:9,7:9), acc )
          state = stemp
+         if ( wantacc ) acc = atemp
 
       end if
 
@@ -5541,7 +5640,7 @@ contains
 
       return
       end associate
-      end subroutine spkgeo
+      end subroutine spkgeo_acc
 
       !> Compute the geometric position of a target body relative to an
       !> observing body.
@@ -14163,6 +14262,32 @@ contains
       !>
       !>-    SPICELIB Version 1.0.0, 11-JAN-2008 (NJB)
       recursive module subroutine spkltc ( ctx, targ, et, ref, abcorr, stobs, starg, lt, dlt )
+      use pepper_kinds, only: wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: targ  !! Target body.
+      real(wp), intent(in) :: et  !! Observer epoch.
+      character(*), intent(in) :: ref  !! Inertial reference frame of output state.
+      character(*), intent(in) :: abcorr  !! Aberration correction flag.
+      real(wp), intent(in) :: stobs  ( 6 )  !! State of the observer relative to the SSB.
+      real(wp), intent(out) :: starg  ( 6 )  !! State of target.
+      real(wp), intent(out) :: lt  !! One way light time between observer and target.
+      real(wp), intent(out) :: dlt  !! Derivative of light time with respect to time.
+      call spkltc_acc ( ctx, targ, et, ref, abcorr, stobs, starg, lt, dlt )
+      end subroutine spkltc
+
+      !> [[spkltc]] with the acceleration (PEPPER): the same state, light
+      !> time and DLT, to the last bit, and with AOBS (the observer's
+      !> acceleration relative to the SSB) and the other optional arguments
+      !> present, ACC, the time derivative of STARG's velocity, with DDLT,
+      !> the derivative of DLT, LTDOT and PDOT, the derivatives of LT and of
+      !> STARG's position as computed ([[ltc_acceleration]]). The target's
+      !> accelerations come from [[spkgeo_acc]]. The derivative of each
+      !> iteration's light time is carried beside it, so ACC is the
+      !> derivative of the velocity returned even for one iteration ('LT'),
+      !> whose light time is not the converged one that DLT's formula
+      !> assumes.
+      recursive module subroutine spkltc_acc ( ctx, targ, et, ref, abcorr, stobs, starg, lt, dlt, aobs, acc, ddlt, ltdot, pdot )
       use pepper_kinds, only: ip, wp
       use pepper_constants, only: clight
       use pepper_math, only: vdot, vnorm
@@ -14177,6 +14302,15 @@ contains
       real(wp), intent(out) :: starg  ( 6 )  !! State of target.
       real(wp), intent(out) :: lt  !! One way light time between observer and target.
       real(wp), intent(out) :: dlt  !! Derivative of light time with respect to time.
+      real(wp), intent(in), optional :: aobs ( 3 )  !! (PEPPER) the observer's acceleration relative to the SSB
+      real(wp), intent(out), optional :: acc ( 3 )  !! (PEPPER) the derivative of STARG's velocity
+      real(wp), intent(out), optional :: ddlt  !! (PEPPER) the derivative of DLT
+      real(wp), intent(out), optional :: ltdot  !! (PEPPER) the derivative of LT (as computed: DLT's model only when converged)
+      real(wp), intent(out), optional :: pdot ( 3 )  !! (PEPPER) the derivative of STARG's position (as computed)
+      real(wp) :: atrg ( 3 )  !! (PEPPER) the target's acceleration relative to the SSB
+      real(wp) :: ltd  !! (PEPPER) the derivative of the light time of the iteration
+      real(wp) :: taud  !! (PEPPER) the derivative of the target's epoch
+      logical :: wantacc  !! (PEPPER)
       logical :: xmit  !! (PEPPER) copy of the saved flag for this call
       logical :: uselt  !! (PEPPER) copy of the saved flag for this call
       logical :: usecn  !! (PEPPER) copy of the saved flag for this call
@@ -14270,7 +14404,12 @@ contains
 !     observer to get the relative state. Use this to compute the
 !     one-way light time.
 !
-      call spkgeo ( ctx, targ,   et,    ref, ssb,  ssbtrg, ssblt )
+      wantacc = present(acc)
+      if ( wantacc ) then
+         call spkgeo_acc ( ctx, targ, et, ref, ssb, ssbtrg, ssblt, atrg )
+      else
+         call spkgeo ( ctx, targ,   et,    ref, ssb,  ssbtrg, ssblt )
+      end if
 
       if ( ctx%failed() ) return
 
@@ -14286,6 +14425,12 @@ contains
 !        going to compute the light time derivative.
 !
          dlt = 0
+         if ( wantacc ) then
+            acc   = atrg - aobs
+            ddlt  = 0.0_wp
+            ltdot = 0.0_wp
+            pdot  = starg(4:6)
+         end if
 
          return
 
@@ -14300,6 +14445,13 @@ contains
 !           (1/c) * d(VNORM(STARG))/dt
 !
          dlt = vdot( starg, starg(4) ) / ( dist * clight )
+         if ( wantacc ) then
+            acc   = atrg - aobs
+            ltdot = dlt
+            ddlt  = (  vdot( starg(4), starg(4) ) + vdot( starg, acc )  ) / ( dist * clight ) &
+                    - vdot( starg, starg(4) )**2 / ( dist**3 * clight )
+            pdot  = starg(4:6)
+         end if
 
 !
 !        LT and DLT are both set, so we can return.
@@ -14333,6 +14485,11 @@ contains
 
       i     = 0
       lterr = 1.0_wp
+!
+!     PEPPER: the derivative of each iteration's light time, carried
+!     beside it (the geometric one's first).
+!
+      if ( wantacc ) ltd = vdot( starg, starg(4) ) / ( dist * clight )
 
       do while (  ( i < numitr ) .and. ( lterr > cnvlim )  )
 !
@@ -14341,7 +14498,12 @@ contains
 !
          epoch  =  et + ( ltsign * lt )
 
-         call spkgeo ( ctx, targ, epoch, ref, ssb, ssbtrg, ssblt )
+         if ( wantacc ) then
+            taud = 1.0_wp + ltsign*ltd
+            call spkgeo_acc ( ctx, targ, epoch, ref, ssb, ssbtrg, ssblt, atrg )
+         else
+            call spkgeo ( ctx, targ, epoch, ref, ssb, ssbtrg, ssblt )
+         end if
 
          if ( ctx%failed() ) return
 
@@ -14349,6 +14511,7 @@ contains
 
          prvlt = lt
          lt    = (vnorm( starg ) / clight)
+         if ( wantacc ) ltd = vdot( starg, taud*ssbtrg(4:6) - stobs(4:6) ) / ( vnorm( starg ) * clight )
 
 !        LTERR is the magnitude of the change between the current
 !        estimate of light time and the previous estimate, relative to
@@ -14470,10 +14633,15 @@ contains
 !     with the light-time corrected velocity.
 !
       starg(4:6) = (1.0_wp + ltsign*dlt)*ssbtrg(4:6) + (-1.0_wp)*stobs(4:6)
+      if ( wantacc ) then
+         call ltc_acceleration ( real(ltsign, wp), starg(1:3), ssbtrg(4:6), stobs(4:6), atrg, aobs, taud, dlt, &
+                                 acc, ddlt, pdot )
+         ltdot = ltd
+      end if
 
       return
       end associate
-      end subroutine spkltc
+      end subroutine spkltc_acc
 
       !> Extract a subset of the data in a type 10 SPK segment into a new
       !> type 10 segment.
@@ -25242,6 +25410,833 @@ contains
       return
       end associate
       end subroutine spkezr
+
+      !> The state and acceleration of a target body relative to an observing
+      !> body, by ID codes (PEPPER; plans/acceleration_plan.md): [[spkez]]
+      !> extended with the acceleration.
+      !>
+      !> STATE(1:6) is [[spkez]]'s state, to the last bit; STATE(7:9) is the
+      !> acceleration (km/s^2) from the same SPK records and the same frame
+      !> chain: each segment's acceleration (the derivative of its velocity,
+      !> or the second derivative of its position fit, as its type defines
+      !> it), transformed with the frames' second derivatives
+      !> ([[sxform2]]). It is only as accurate as the fit, and it jumps at
+      !> record and segment boundaries (fits are generally continuous in
+      !> position, sometimes in velocity, not in acceleration).
+      !>
+      !> Light time corrections ('LT', 'CN', 'XLT', 'XCN') are SPKEZ's, with
+      !> the derivative of each quantity carried beside it ([[spkltc_acc]]):
+      !> the target's acceleration at the light-time corrected epoch, the
+      !> second derivative of the light time, and, in non-inertial frames,
+      !> the frame's second derivative at its center's corrected epoch.
+      !>
+      !> No acceleration is ever obtained by differencing: segments of type
+      !> 10, programmatic bodies whose provider has no `acceleration`, type 1
+      !> CK segments, dynamic frames in the chain, programmatic frames whose
+      !> provider has no `transform2`, and stellar aberration corrections
+      !> ('+S': they need the observer's jerk) signal SPICE(NOACCELERATION).
+      recursive module subroutine spkacci ( ctx, targ, et, ref, abcorr, obs, state, lt )
+      use pepper_kinds, only: ip, wp
+      use pepper_math, only: mxvg
+      use pepper_inc_frmtyp, only: inertl
+      use pepper_inc_zzabcorr, only: nabcor, geoidx, stlidx, xmtidx
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: targ  !! Target body (ID code).
+      real(wp), intent(in) :: et  !! Observer epoch (TDB seconds past J2000).
+      character(*), intent(in) :: ref  !! Reference frame of the output state.
+      character(*), intent(in) :: abcorr  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      integer(ip), intent(in) :: obs  !! Observing body (ID code).
+      real(wp), intent(out) :: state ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
+      real(wp), intent(out) :: lt  !! One way light time between observer and target (s).
+      integer(ip), parameter :: fj2000 = 1
+      logical :: attblk ( nabcor )
+      logical :: found
+      real(wp) :: ssbobs(6), aobs(3), st(6), acc(3), pdot(3), temp(6), tacc(3), tpdot(3)
+      real(wp) :: x9(9, 9), xform(6, 6)
+      real(wp) :: ssblt, dlt, ddlt, ltdot, ltcent, dltctr, ddltc, ltdotc, s
+      integer(ip) :: reqfrm, center, type, typeid, i
+      state = 0.0_wp
+      lt    = 0.0_wp
+      if ( ctx%failed() ) return
+      call zzvalcor ( ctx, abcorr, attblk )
+      if ( ctx%failed() ) return
+      if ( attblk(stlidx) ) then
+         call no_stellar_acceleration ( ctx, abcorr )
+         return
+      end if
+      if ( attblk(geoidx) ) then
+         call spkgeo_acc ( ctx, targ, et, ref, obs, state(1:6), lt, state(7:9) )
+         return
+      end if
+!
+!     SPKEZ's light time corrections, statement for statement, with the
+!     accelerations beside the states.
+!
+      if ( attblk(xmtidx) ) then
+         s =  1.0_wp
+      else
+         s = -1.0_wp
+      end if
+      call namfrm ( ctx, ref, reqfrm )
+      if ( ctx%failed() ) return
+      if ( reqfrm == 0 ) then
+         call ctx%setmsg ( 'The requested output frame ''#'' is not ' &
+         //            'recognized by the reference frame subsystem. ' &
+         //            'Please check that the appropriate kernels have ' &
+         //            'been loaded and that you have correctly entered ' &
+         //            'the name of the output frame. ' )
+         call ctx%errch  ( '#', ref )
+         call ctx%sigerr ( 'SPICE(UNKNOWNFRAME)' )
+         return
+      end if
+      call frinfo ( ctx, reqfrm, center, type, typeid, found )
+      if ( ctx%failed() ) return
+      if ( .not. found ) then
+         call ctx%setmsg ( 'The requested output frame ''#'' is not ' &
+         //            'recognized by the reference frame subsystem. ' &
+         //            'Please check that the appropriate kernels have ' &
+         //            'been loaded and that you have correctly entered ' &
+         //            'the name of the output frame. ' )
+         call ctx%errch  ( '#', ref )
+         call ctx%sigerr ( 'SPICE(UNKNOWNFRAME2)' )
+         return
+      end if
+      if ( type == inertl ) then
+         call spkgeo_acc ( ctx, obs, et, ref, 0_ip, ssbobs, ssblt, aobs )
+         call spkltc_acc ( ctx, targ, et, ref, abcorr, ssbobs, state(1:6), lt, dlt, &
+                           aobs, state(7:9), ddlt, ltdot, pdot )
+         return
+      end if
+!
+!     A non-inertial frame: the state in J2000, transformed at the epoch
+!     of the frame's center corrected for light time (SPKEZ).
+!
+      call spkgeo_acc ( ctx, obs, et, 'J2000', 0_ip, ssbobs, ssblt, aobs )
+      call spkltc_acc ( ctx, targ, et, 'J2000', abcorr, ssbobs, st, lt, dlt, aobs, acc, ddlt, ltdot, pdot )
+      if ( ctx%failed() ) return
+      if ( center == obs ) then
+         ltcent = 0.0_wp
+         dltctr = 0.0_wp
+         ddltc  = 0.0_wp
+         ltdotc = 0.0_wp
+      else if ( center == targ ) then
+         ltcent = lt
+         dltctr = dlt
+         ddltc  = ddlt
+         ltdotc = ltdot
+      else
+         call spkltc_acc ( ctx, center, et, 'J2000', abcorr, ssbobs, temp, ltcent, dltctr, &
+                           aobs, tacc, ddltc, ltdotc, tpdot )
+      end if
+      if ( ctx%failed() ) return
+      call frmchg2 ( ctx, fj2000, reqfrm, et + s*ltcent, x9 )
+      if ( ctx%failed() ) return
+      xform = x9(1:6, 1:6)
+      do i = 1, 3
+         xform(4:6,i) = (1.0_wp + s*dltctr)*xform(4:6,i)
+      end do
+      call mxvg ( xform, st, 6, 6, state(1:6) )
+      call lt_frame_acceleration ( x9, s, dltctr, ddltc, 1.0_wp + s*ltdotc, st, acc, pdot, state(7:9) )
+      end subroutine spkacci
+
+      !> The acceleration of a light-time corrected state (PEPPER;
+      !> [[spkltc_acc]]): the time derivative of SPKLTC's velocity
+      !> `(1 + S DLT) VT - VO`, with DLT = A B / (1 - S C A), A = 1/(c |P|),
+      !> B = P.(VT - VO), C = P.VT, and P = r_t(tau) - r_o(t) (tau = t + S LT,
+      !> the epoch of the target's state, whose rate is TAUD). Each quantity's
+      !> derivative is carried beside it: dP/dt = TAUD VT - VO, d(VT)/dt =
+      !> TAUD AT.
+      pure module subroutine ltc_acceleration ( s, p, vt, vo, at, ao, taud, dlt, acc, ddlt, pdot )
+      use pepper_kinds, only: wp
+      use pepper_constants, only: clight
+      implicit none
+      real(wp), intent(in) :: s  !! +1 (transmission) or -1 (reception)
+      real(wp), intent(in) :: p(3)  !! the target's position relative to the observer
+      real(wp), intent(in) :: vt(3)  !! the target's velocity relative to the SSB, at tau
+      real(wp), intent(in) :: vo(3)  !! the observer's velocity relative to the SSB
+      real(wp), intent(in) :: at(3)  !! the target's acceleration relative to the SSB, at tau
+      real(wp), intent(in) :: ao(3)  !! the observer's acceleration relative to the SSB
+      real(wp), intent(in) :: taud  !! the rate of tau
+      real(wp), intent(in) :: dlt  !! SPKLTC's DLT
+      real(wp), intent(out) :: acc(3)  !! the derivative of the velocity
+      real(wp), intent(out) :: ddlt  !! the derivative of DLT
+      real(wp), intent(out) :: pdot(3)  !! the derivative of P
+      real(wp) :: vrel(3), dvrel(3), pp, aa, daa, bb, dbb, cc, dcc, nn, dnn, dd, ddd
+      pdot  = taud*vt - vo
+      vrel  = vt - vo
+      dvrel = taud*at - ao
+      pp  = dot_product ( p, p )
+      aa  = 1.0_wp / ( clight*sqrt(pp) )
+      daa = -aa * dot_product ( p, pdot ) / pp
+      bb  = dot_product ( p, vrel )
+      dbb = dot_product ( pdot, vrel ) + dot_product ( p, dvrel )
+      cc  = dot_product ( p, vt )
+      dcc = dot_product ( pdot, vt ) + taud*dot_product ( p, at )
+      nn  = aa*bb
+      dnn = daa*bb + aa*dbb
+      dd  = 1.0_wp - s*cc*aa
+      ddd = -s*( dcc*aa + cc*daa )
+      ddlt = ( dnn*dd - nn*ddd ) / dd**2
+      acc  = s*ddlt*vt + ( 1.0_wp + s*dlt )*taud*at - ao
+      end subroutine ltc_acceleration
+
+      !> The acceleration of a state in a non-inertial frame evaluated at the
+      !> light-time corrected epoch of its center, T = t + S LTCENT (PEPPER;
+      !> SPKEZ's branch for those frames): the derivative of
+      !> `R(T) P` and `(1 + S DLTCTR) dR/dt(T) P + R(T) V`, with X9 the 9x9 at
+      !> T, TAUD = dT/dt, DDLTC the derivative of DLTCTR, and P, V, A, PDOT
+      !> the J2000 state, its velocity's derivative and its position's.
+      pure module subroutine lt_frame_acceleration ( x9, s, dltctr, ddltc, taud, st, a, pdot, acc )
+      use pepper_kinds, only: wp
+      implicit none
+      real(wp), intent(in) :: x9(9, 9)  !! the 9x9 transformation from J2000 at T
+      real(wp), intent(in) :: s  !! +1 (transmission) or -1 (reception)
+      real(wp), intent(in) :: dltctr  !! the derivative of the center's light time (SPKLTC's)
+      real(wp), intent(in) :: ddltc  !! its derivative
+      real(wp), intent(in) :: taud  !! dT/dt
+      real(wp), intent(in) :: st(6)  !! the J2000 state
+      real(wp), intent(in) :: a(3)  !! the derivative of its velocity
+      real(wp), intent(in) :: pdot(3)  !! the derivative of its position
+      real(wp), intent(out) :: acc(3)  !! the acceleration in the frame
+      acc = taud*( 1.0_wp + s*dltctr )*matmul ( x9(7:9,1:3), st(1:3) ) &
+            + s*ddltc*matmul ( x9(4:6,1:3), st(1:3) ) &
+            + ( 1.0_wp + s*dltctr )*matmul ( x9(4:6,1:3), pdot ) &
+            + taud*matmul ( x9(4:6,1:3), st(4:6) ) &
+            + matmul ( x9(1:3,1:3), a )
+      end subroutine lt_frame_acceleration
+
+      !> Signal SPICE(NOACCELERATION) for a stellar aberration correction
+      !> (PEPPER): its second derivative needs the observer's jerk.
+      recursive module subroutine no_stellar_acceleration ( ctx, abcorr )
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      character(*), intent(in) :: abcorr  !! the aberration correction
+      call ctx%setmsg ( 'The aberration correction # is not available ' &
+      //            'for accelerations: the second derivative of the ' &
+      //            'stellar aberration correction needs the derivative ' &
+      //            'of the observer''s acceleration (its jerk), which ' &
+      //            'the ephemeris data does not give. NONE, LT, ' &
+      //            'CN, XLT and XCN are.' )
+      call ctx%errch  ( '#', abcorr )
+      call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+      end subroutine no_stellar_acceleration
+
+      !> The state and acceleration of a target body relative to an observer
+      !> moving with a constant velocity relative to a center of motion
+      !> (PEPPER): [[spkcvo]] extended with the acceleration, as [[spkacci]]
+      !> extends [[spkez]].
+      !>
+      !> STATE(1:6) is [[spkcvo]]'s, to the last bit; STATE(7:9) the
+      !> acceleration (km/s^2). The observer moves uniformly in OBSREF, so
+      !> its acceleration relative to its center, in another frame, is that
+      !> of OBSREF's rotation ([[sxform2]]: for a ground station fixed in a
+      !> body-fixed frame, the centripetal acceleration). The corrections
+      !> are SPKCVO's ('NONE', 'LT', 'CN', 'XLT', 'XCN'), with each quantity's
+      !> derivative carried beside it ([[spkltc_acc]]). Stellar aberration,
+      !> and data without accelerations, signal SPICE(NOACCELERATION).
+      recursive module subroutine spkcvoa ( ctx, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, &
+                                            obsref, state, lt )
+      use pepper_kinds, only: ip, wp
+      use pepper_constants, only: clight
+      use pepper_math, only: mxvg, vnorm
+      use pepper_strings, only: esrchc
+      use pepper_inc_frmtyp, only: inertl
+      use pepper_inc_zzabcorr, only: nabcor, geoidx, ltidx, stlidx, xmtidx
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      character(*), intent(in) :: target  !! Name of target ephemeris object.
+      real(wp), intent(in) :: et  !! Observation epoch.
+      character(*), intent(in) :: outref  !! Reference frame of output state.
+      character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+      character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      real(wp), intent(in) :: obssta ( 6 )  !! Observer state relative to center of motion.
+      real(wp), intent(in) :: obsepc  !! Epoch of observer state.
+      character(*), intent(in) :: obsctr  !! Center of motion of observer.
+      character(*), intent(in) :: obsref  !! Frame of observer state.
+      real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      character(8), parameter :: loci(3) = [ character(8) :: 'OBSERVER', 'TARGET', 'CENTER' ]
+      integer(ip), parameter :: fj2000 = 1
+      logical :: attblk ( nabcor )
+      logical :: found
+      integer(ip) :: ctrcde, trgcde, orfcde, evltyp
+      real(wp) :: s, j2(9), x9(9, 9), xform(6, 6), dlt, ddlt, ltdot, pdot(3)
+      integer(ip) :: i
+      state = 0.0_wp
+      lt    = 0.0_wp
+      if ( ctx%failed() ) return
+      call zzvalcor ( ctx, abcorr, attblk )
+      if ( ctx%failed() ) return
+      if ( attblk(stlidx) ) then
+         call no_stellar_acceleration ( ctx, abcorr )
+         return
+      end if
+      call bods2c ( ctx, obsctr, ctrcde, found )
+      if ( ctx%failed() ) return
+      if ( .not. found ) then
+         call ctx%setmsg ( 'The observer''s center of motion, ''#'', is not a ' &
+         //            'recognized name for an ephemeris object.' )
+         call ctx%errch  ( '#', obsctr )
+         call ctx%sigerr ( 'SPICE(IDCODENOTFOUND)' )
+         return
+      end if
+      call bods2c ( ctx, target, trgcde, found )
+      if ( ctx%failed() ) return
+      if ( .not. found ) then
+         call ctx%setmsg ( 'The target, ''#'', is not a recognized name for ' &
+         //            'an ephemeris object.' )
+         call ctx%errch  ( '#', target )
+         call ctx%sigerr ( 'SPICE(IDCODENOTFOUND)' )
+         return
+      end if
+      call namfrm ( ctx, outref, orfcde )
+      if ( ctx%failed() ) return
+      if ( orfcde == 0 ) then
+         call ctx%setmsg ( 'The output frame ''#'' is not recognized.' )
+         call ctx%errch  ( '#', outref )
+         call ctx%sigerr ( 'SPICE(UNKNOWNFRAME)' )
+         return
+      end if
+      evltyp = esrchc ( refloc, 3, loci )
+      if ( evltyp == 0 ) then
+         call ctx%setmsg ( 'The frame evaluation locus ''#'' is not one of ' &
+         //            'OBSERVER, TARGET, CENTER.' )
+         call ctx%errch  ( '#', refloc )
+         call ctx%sigerr ( 'SPICE(NOTSUPPORTED)' )
+         return
+      end if
+      if ( attblk(xmtidx) ) then
+         s =  1.0_wp
+      else
+         s = -1.0_wp
+      end if
+      if ( .not. attblk(ltidx) .or. evltyp == 3 ) then
+         call fzo ( outref, state, lt )
+      else if ( evltyp == 1 ) then
+         call fzo ( 'J2000', j2, lt )
+         if ( ctx%failed() ) return
+         if ( orfcde == fj2000 ) then
+            state = j2
+         else
+            call frmchg2 ( ctx, fj2000, orfcde, et, x9 )
+            if ( ctx%failed() ) return
+            xform = x9(1:6,1:6)
+            call mxvg ( xform, j2(1:6), 6, 6, state(1:6) )
+            state(7:9) = matmul ( x9(7:9,1:6), j2(1:6) ) + matmul ( x9(7:9,7:9), j2(7:9) )
+         end if
+      else
+         call fao ( 'J2000', j2, lt, dlt, ddlt, ltdot, pdot )
+         if ( ctx%failed() ) return
+         if ( orfcde == fj2000 ) then
+            state = j2
+         else
+            call frmchg2 ( ctx, fj2000, orfcde, et + s*lt, x9 )
+            if ( ctx%failed() ) return
+            xform = x9(1:6,1:6)
+            do i = 1, 3
+               xform(4:6,i) = ( 1.0_wp + s*dlt )*xform(4:6,i)
+            end do
+            call mxvg ( xform, j2(1:6), 6, 6, state(1:6) )
+            call lt_frame_acceleration ( x9, s, dlt, ddlt, 1.0_wp + s*ltdot, j2(1:6), j2(7:9), pdot, state(7:9) )
+         end if
+      end if
+      contains
+
+         !> The observer relative to its center in REF at T (ZZCVXSTA),
+         !> and its acceleration.
+         recursive subroutine observer ( ref, t, stoctr, aoctr )
+         character(*), intent(in) :: ref  !! the frame
+         real(wp), intent(in) :: t  !! the epoch
+         real(wp), intent(out) :: stoctr(6)  !! the state
+         real(wp), intent(out) :: aoctr(3)  !! the acceleration
+         real(wp) :: xstate(6), xo(9, 9), x6(6, 6)
+         xstate(1:3) = 1.0_wp*obssta(1:3) + (t - obsepc)*obssta(4:6)
+         xstate(4:6) = obssta(4:6)
+         call sxform2 ( ctx, obsref, ref, t, xo )
+         x6 = xo(1:6,1:6)
+         call mxvg ( x6, xstate, 6, 6, stoctr )
+         aoctr = matmul ( xo(7:9,1:6), xstate )
+         end subroutine observer
+
+         !> ZZSPKFAO without stellar aberration: the corrected state of the
+         !> target in the inertial frame REF, with the derivatives.
+         recursive subroutine fao ( ref, st, ltx, dltx, ddltx, ltdotx, pdotx )
+         character(*), intent(in) :: ref  !! the inertial frame
+         real(wp), intent(out) :: st(9)  !! the state and acceleration
+         real(wp), intent(out) :: ltx, dltx, ddltx, ltdotx, pdotx(3)  !! SPKLTC_ACC's
+         real(wp) :: stctro(6), actro(3), stctr(6), actr(3), ssbobs(6), aobs(3), l
+         call observer ( ref, et, stctro, actro )
+         call spkgeo_acc ( ctx, ctrcde, et, ref, 0_ip, stctr, l, actr )
+         if ( ctx%failed() ) return
+         ssbobs = stctro + stctr
+         aobs   = actro + actr
+         call spkltc_acc ( ctx, trgcde, et, ref, abcorr, ssbobs, st(1:6), ltx, dltx, aobs, st(7:9), &
+                           ddltx, ltdotx, pdotx )
+         end subroutine fao
+
+         !> ZZSPKFZO: the corrected state of the target in REF.
+         recursive subroutine fzo ( ref, st, ltx )
+         character(*), intent(in) :: ref  !! the frame
+         real(wp), intent(out) :: st(9)  !! the state and acceleration
+         real(wp), intent(out) :: ltx  !! the light time
+         real(wp) :: stoctr(6), aoctr(3), stemp(6), atemp(3), stj(9), stobs(6), aobsc(3), tmp6(6), tacc(3)
+         real(wp) :: tpdot(3), pdotj(3), l, dltj, ddltj, ltdotj, ltcent, dltctr, ddltc, ltdotc
+         integer(ip) :: reqfrm, center, type, typeid, k
+         logical :: fnd
+         if ( attblk(geoidx) ) then
+            call observer ( ref, et, stoctr, aoctr )
+            call spkgeo_acc ( ctx, trgcde, et, ref, ctrcde, stemp, l, atemp )
+            if ( ctx%failed() ) return
+            st(1:6) = stemp - stoctr
+            st(7:9) = atemp - aoctr
+            ltx = vnorm ( st(1:3) ) / clight
+            return
+         end if
+         call namfrm ( ctx, ref, reqfrm )
+         call frinfo ( ctx, reqfrm, center, type, typeid, fnd )
+         if ( ctx%failed() ) return
+         if ( type == inertl ) then
+            call fao ( ref, st, ltx, dltj, ddltj, ltdotj, pdotj )
+            return
+         end if
+         call fao ( 'J2000', stj, ltx, dltj, ddltj, ltdotj, pdotj )
+         if ( ctx%failed() ) return
+         if ( center == trgcde ) then
+            ltcent = ltx
+            dltctr = dltj
+            ddltc  = ddltj
+            ltdotc = ltdotj
+         else
+            call observer ( 'J2000', et, stoctr, aoctr )
+            call spkgeo_acc ( ctx, ctrcde, et, 'J2000', 0_ip, stemp, l, atemp )
+            if ( ctx%failed() ) return
+            stobs = stemp + stoctr
+            aobsc = atemp + aoctr
+            call spkltc_acc ( ctx, center, et, 'J2000', abcorr, stobs, tmp6, ltcent, dltctr, aobsc, tacc, &
+                              ddltc, ltdotc, tpdot )
+         end if
+         if ( ctx%failed() ) return
+         call frmchg2 ( ctx, fj2000, reqfrm, et + s*ltcent, x9 )
+         if ( ctx%failed() ) return
+         xform = x9(1:6,1:6)
+         do k = 1, 3
+            xform(4:6,k) = ( 1.0_wp + s*dltctr )*xform(4:6,k)
+         end do
+         call mxvg ( xform, stj(1:6), 6, 6, st(1:6) )
+         call lt_frame_acceleration ( x9, s, dltctr, ddltc, 1.0_wp + s*ltdotc, stj(1:6), stj(7:9), pdotj, st(7:9) )
+         end subroutine fzo
+
+      end subroutine spkcvoa
+
+      !> The state and acceleration of a target body relative to an observer
+      !> at a constant position relative to a center of motion (PEPPER):
+      !> [[spkcpo]] extended with the acceleration ([[spkcvoa]] with zero
+      !> velocity). A ground station's state and acceleration, for example.
+      recursive module subroutine spkcpoa ( ctx, target, et, outref, refloc, abcorr, obspos, obsctr, obsref, &
+                                            state, lt )
+      use pepper_kinds, only: wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      character(*), intent(in) :: target  !! Name of target ephemeris object.
+      real(wp), intent(in) :: et  !! Observation epoch.
+      character(*), intent(in) :: outref  !! Reference frame of output state.
+      character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+      character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      real(wp), intent(in) :: obspos ( 3 )  !! Observer position relative to center of motion.
+      character(*), intent(in) :: obsctr  !! Center of motion of observer.
+      character(*), intent(in) :: obsref  !! Frame of observer position.
+      real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      real(wp) :: obssta ( 6 )
+      state = 0.0_wp
+      lt    = 0.0_wp
+      if ( ctx%failed() ) return
+      obssta(1:3) = obspos
+      obssta(4:6) = 0.0_wp
+      call spkcvoa ( ctx, target, et, outref, refloc, abcorr, obssta, 0.0_wp, obsctr, obsref, state, lt )
+      end subroutine spkcpoa
+
+      !> The state and acceleration of a target moving with a constant
+      !> velocity relative to a center of motion, relative to an observing
+      !> body (PEPPER): [[spkcvt]] extended with the acceleration, as
+      !> [[spkcvoa]] extends [[spkcvo]].
+      !>
+      !> STATE(1:6) is [[spkcvt]]'s, to the last bit; STATE(7:9) the
+      !> acceleration (km/s^2). The target moves uniformly in TRGREF, so its
+      !> acceleration relative to its center is that of TRGREF's rotation
+      !> ([[sxform2]]), at each light-time corrected epoch (ZZSPKFLT's
+      !> iteration, with the derivatives carried beside it).
+      recursive module subroutine spkcvta ( ctx, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, &
+                                            obsrvr, state, lt )
+      use pepper_kinds, only: ip, wp
+      use pepper_constants, only: clight
+      use pepper_math, only: mxvg, vdot, vnorm
+      use pepper_strings, only: esrchc
+      use pepper_inc_frmtyp, only: inertl
+      use pepper_inc_zzabcorr, only: nabcor, geoidx, ltidx, cnvidx, stlidx, xmtidx
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: trgsta ( 6 )  !! Target state relative to center of motion.
+      real(wp), intent(in) :: trgepc  !! Epoch of target state.
+      character(*), intent(in) :: trgctr  !! Center of motion of target.
+      character(*), intent(in) :: trgref  !! Frame of target state.
+      real(wp), intent(in) :: et  !! Observation epoch.
+      character(*), intent(in) :: outref  !! Reference frame of output state.
+      character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+      character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      character(*), intent(in) :: obsrvr  !! Name of observing ephemeris object.
+      real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      character(8), parameter :: loci(3) = [ character(8) :: 'OBSERVER', 'TARGET', 'CENTER' ]
+      integer(ip), parameter :: fj2000 = 1
+      logical :: attblk ( nabcor )
+      logical :: found
+      integer(ip) :: ctrcde, obscde, orfcde, evltyp
+      real(wp) :: s, j2(9), x9(9, 9), xform(6, 6), dlt, ddlt, ltdot, pdot(3)
+      integer(ip) :: i
+      state = 0.0_wp
+      lt    = 0.0_wp
+      if ( ctx%failed() ) return
+      call zzvalcor ( ctx, abcorr, attblk )
+      if ( ctx%failed() ) return
+      if ( attblk(stlidx) ) then
+         call no_stellar_acceleration ( ctx, abcorr )
+         return
+      end if
+      call bods2c ( ctx, trgctr, ctrcde, found )
+      if ( ctx%failed() ) return
+      if ( .not. found ) then
+         call ctx%setmsg ( 'The target''s center of motion, ''#'', is not a ' &
+         //            'recognized name for an ephemeris object.' )
+         call ctx%errch  ( '#', trgctr )
+         call ctx%sigerr ( 'SPICE(IDCODENOTFOUND)' )
+         return
+      end if
+      call bods2c ( ctx, obsrvr, obscde, found )
+      if ( ctx%failed() ) return
+      if ( .not. found ) then
+         call ctx%setmsg ( 'The observer, ''#'', is not a recognized name ' &
+         //            'for an ephemeris object.' )
+         call ctx%errch  ( '#', obsrvr )
+         call ctx%sigerr ( 'SPICE(IDCODENOTFOUND)' )
+         return
+      end if
+      call namfrm ( ctx, outref, orfcde )
+      if ( ctx%failed() ) return
+      if ( orfcde == 0 ) then
+         call ctx%setmsg ( 'The output frame ''#'' is not recognized.' )
+         call ctx%errch  ( '#', outref )
+         call ctx%sigerr ( 'SPICE(UNKNOWNFRAME)' )
+         return
+      end if
+      evltyp = esrchc ( refloc, 3, loci )
+      if ( evltyp == 0 ) then
+         call ctx%setmsg ( 'The frame evaluation locus ''#'' is not one of ' &
+         //            'OBSERVER, TARGET, CENTER.' )
+         call ctx%errch  ( '#', refloc )
+         call ctx%sigerr ( 'SPICE(NOTSUPPORTED)' )
+         return
+      end if
+      if ( attblk(xmtidx) ) then
+         s =  1.0_wp
+      else
+         s = -1.0_wp
+      end if
+      if ( .not. attblk(ltidx) .or. evltyp == 3 ) then
+         call fzt ( outref, state, lt )
+      else if ( evltyp == 1 ) then
+         call fzt ( 'J2000', j2, lt )
+         if ( ctx%failed() ) return
+         if ( orfcde == fj2000 ) then
+            state = j2
+         else
+            call frmchg2 ( ctx, fj2000, orfcde, et, x9 )
+            if ( ctx%failed() ) return
+            xform = x9(1:6,1:6)
+            call mxvg ( xform, j2(1:6), 6, 6, state(1:6) )
+            state(7:9) = matmul ( x9(7:9,1:6), j2(1:6) ) + matmul ( x9(7:9,7:9), j2(7:9) )
+         end if
+      else
+         call fat ( 'J2000', j2, lt, dlt, ddlt, ltdot, pdot )
+         if ( ctx%failed() ) return
+         if ( orfcde == fj2000 ) then
+            state = j2
+         else
+            call frmchg2 ( ctx, fj2000, orfcde, et + s*lt, x9 )
+            if ( ctx%failed() ) return
+            xform = x9(1:6,1:6)
+            do i = 1, 3
+               xform(4:6,i) = ( 1.0_wp + s*dlt )*xform(4:6,i)
+            end do
+            call mxvg ( xform, j2(1:6), 6, 6, state(1:6) )
+            call lt_frame_acceleration ( x9, s, dlt, ddlt, 1.0_wp + s*ltdot, j2(1:6), j2(7:9), pdot, state(7:9) )
+         end if
+      end if
+      contains
+
+         !> The target relative to its center in REF at T (ZZCVXSTA), and
+         !> its acceleration.
+         recursive subroutine target ( ref, t, sttctr, atctr )
+         character(*), intent(in) :: ref  !! the frame
+         real(wp), intent(in) :: t  !! the epoch
+         real(wp), intent(out) :: sttctr(6)  !! the state
+         real(wp), intent(out) :: atctr(3)  !! the acceleration
+         real(wp) :: xstate(6), xt(9, 9), x6(6, 6)
+         xstate(1:3) = 1.0_wp*trgsta(1:3) + (t - trgepc)*trgsta(4:6)
+         xstate(4:6) = trgsta(4:6)
+         call sxform2 ( ctx, trgref, ref, t, xt )
+         x6 = xt(1:6,1:6)
+         call mxvg ( x6, xstate, 6, 6, sttctr )
+         atctr = matmul ( xt(7:9,1:6), xstate )
+         end subroutine target
+
+         !> The target relative to the SSB in REF at T, and its
+         !> acceleration (ZZSPKFLT's TRGSUB and SPKSSB).
+         recursive subroutine ssb_target ( ref, t, ssbtrg, atrg )
+         character(*), intent(in) :: ref  !! the frame
+         real(wp), intent(in) :: t  !! the epoch
+         real(wp), intent(out) :: ssbtrg(6)  !! the state
+         real(wp), intent(out) :: atrg(3)  !! the acceleration
+         real(wp) :: sttctr(6), atctr(3), ctrssb(6), actr(3), l
+         call target ( ref, t, sttctr, atctr )
+         call spkgeo_acc ( ctx, ctrcde, t, ref, 0_ip, ctrssb, l, actr )
+         ssbtrg = ctrssb + sttctr
+         atrg   = actr + atctr
+         end subroutine ssb_target
+
+         !> ZZSPKFLT (light time to the target), with the derivatives
+         !> ([[spkltc_acc]]'s).
+         recursive subroutine flt ( ref, stobs, aobs, starg, ltx, dltx, acc, ddltx, ltdotx, pdotx )
+         character(*), intent(in) :: ref  !! the inertial frame
+         real(wp), intent(in) :: stobs(6)  !! the observer's state relative to the SSB
+         real(wp), intent(in) :: aobs(3)  !! its acceleration
+         real(wp), intent(out) :: starg(6)  !! the corrected state
+         real(wp), intent(out) :: ltx, dltx  !! the light time and its derivative (ZZSPKFLT's)
+         real(wp), intent(out) :: acc(3), ddltx, ltdotx, pdotx(3)  !! the derivatives
+         real(wp) :: ssbtrg(6), atrg(3), dist, epoch, prvlt, lterr, a, b, c, ltd, taud
+         integer(ip) :: ltsign, numitr, k
+         call ssb_target ( ref, et, ssbtrg, atrg )
+         if ( ctx%failed() ) return
+         starg = ssbtrg - stobs
+         dist = vnorm(starg)
+         ltx  = dist / clight
+         if ( ltx == 0.0_wp ) then
+            dltx   = 0
+            acc    = atrg - aobs
+            ddltx  = 0.0_wp
+            ltdotx = 0.0_wp
+            pdotx  = starg(4:6)
+            return
+         end if
+         if ( .not. attblk(ltidx) ) then
+            dltx   = vdot( starg, starg(4) ) / ( dist * clight )
+            acc    = atrg - aobs
+            ltdotx = dltx
+            ddltx  = (  vdot( starg(4), starg(4) ) + vdot( starg, acc )  ) / ( dist * clight ) &
+                     - vdot( starg, starg(4) )**2 / ( dist**3 * clight )
+            pdotx  = starg(4:6)
+            return
+         end if
+         if ( attblk(xmtidx) ) then
+            ltsign =  1
+         else
+            ltsign = -1
+         end if
+         if ( attblk(cnvidx) ) then
+            numitr = maxitr
+         else
+            numitr = 1
+         end if
+         k     = 0
+         lterr = 1.0_wp
+         ltd   = vdot( starg, starg(4) ) / ( dist * clight )
+         do while (        ( k     < numitr ) &
+                     .and. ( lterr > cnvlim )  )
+            epoch = (et  +  ( ltsign * ltx ))
+            taud  = 1.0_wp + ltsign*ltd
+            call ssb_target ( ref, epoch, ssbtrg, atrg )
+            if ( ctx%failed() ) return
+            starg = ssbtrg - stobs
+            prvlt = ltx
+            ltx   = (vnorm ( starg ) / clight)
+            ltd   = vdot( starg, taud*ssbtrg(4:6) - stobs(4:6) ) / ( vnorm( starg ) * clight )
+            lterr = (abs ( ltx  - prvlt      )  / max ( 1.0_wp, abs(epoch) ))
+            k     = k + 1
+         end do
+         a   =  1.0_wp / ( clight*vnorm(starg) )
+         b   =  vdot ( starg, starg(4)  )
+         c   =  vdot ( starg, ssbtrg(4) )
+         if (  ltsign*c*a  >  1.0_wp-tol ) then
+            call ctx%setmsg ( 'Target range rate magnitude is ' &
+            //               'approximately the speed of light. The ' &
+            //               'light time derivative cannot be ' &
+            //               'computed.'                            )
+            call ctx%sigerr ( 'SPICE(DIVIDEBYZERO)'                  )
+            return
+         end if
+         dltx = (a*b)/( 1.0_wp - ltsign*c*a )
+         starg(4:6) = (1.0_wp + ltsign*dltx)*ssbtrg(4:6) + (-1.0_wp)*stobs(4:6)
+         call ltc_acceleration ( real(ltsign, wp), starg(1:3), ssbtrg(4:6), stobs(4:6), atrg, aobs, taud, dltx, &
+                                 acc, ddltx, pdotx )
+         ltdotx = ltd
+         end subroutine flt
+
+         !> ZZSPKFAT without stellar aberration: the corrected state in the
+         !> inertial frame REF, with the derivatives.
+         recursive subroutine fat ( ref, st, ltx, dltx, ddltx, ltdotx, pdotx )
+         character(*), intent(in) :: ref  !! the inertial frame
+         real(wp), intent(out) :: st(9)  !! the state and acceleration
+         real(wp), intent(out) :: ltx, dltx, ddltx, ltdotx, pdotx(3)  !! FLT's
+         real(wp) :: ssbobs(6), aobs(3), l
+         call spkgeo_acc ( ctx, obscde, et, ref, 0_ip, ssbobs, l, aobs )
+         if ( ctx%failed() ) return
+         call flt ( ref, ssbobs, aobs, st(1:6), ltx, dltx, st(7:9), ddltx, ltdotx, pdotx )
+         end subroutine fat
+
+         !> ZZSPKFZT: the corrected state of the target in REF.
+         recursive subroutine fzt ( ref, st, ltx )
+         character(*), intent(in) :: ref  !! the frame
+         real(wp), intent(out) :: st(9)  !! the state and acceleration
+         real(wp), intent(out) :: ltx  !! the light time
+         real(wp) :: sttctr(6), atctr(3), stemp(6), atemp(3), stj(9), stobs(6), aobsc(3), tmp6(6), tacc(3)
+         real(wp) :: tpdot(3), pdotj(3), l, dltj, ddltj, ltdotj, ltcent, dltctr, ddltc, ltdotc
+         integer(ip) :: reqfrm, center, type, typeid, k
+         logical :: fnd
+         if ( attblk(geoidx) ) then
+            call target ( ref, et, sttctr, atctr )
+            call spkgeo_acc ( ctx, ctrcde, et, ref, obscde, stemp, l, atemp )
+            if ( ctx%failed() ) return
+            st(1:6) = sttctr + stemp
+            st(7:9) = atctr + atemp
+            ltx = vnorm ( st(1:3) ) / clight
+            return
+         end if
+         call namfrm ( ctx, ref, reqfrm )
+         call frinfo ( ctx, reqfrm, center, type, typeid, fnd )
+         if ( ctx%failed() ) return
+         if ( type == inertl ) then
+            call fat ( ref, st, ltx, dltj, ddltj, ltdotj, pdotj )
+            return
+         end if
+         call fat ( 'J2000', stj, ltx, dltj, ddltj, ltdotj, pdotj )
+         if ( ctx%failed() ) return
+         if ( center == obscde ) then
+            ltcent = 0.0_wp
+            dltctr = 0.0_wp
+            ddltc  = 0.0_wp
+            ltdotc = 0.0_wp
+         else
+            call spkgeo_acc ( ctx, obscde, et, 'J2000', 0_ip, stobs, l, aobsc )
+            call spkltc_acc ( ctx, center, et, 'J2000', abcorr, stobs, tmp6, ltcent, dltctr, aobsc, tacc, &
+                              ddltc, ltdotc, tpdot )
+         end if
+         if ( ctx%failed() ) return
+         call frmchg2 ( ctx, fj2000, reqfrm, et + s*ltcent, x9 )
+         if ( ctx%failed() ) return
+         xform = x9(1:6,1:6)
+         do k = 1, 3
+            xform(4:6,k) = ( 1.0_wp + s*dltctr )*xform(4:6,k)
+         end do
+         call mxvg ( xform, stj(1:6), 6, 6, st(1:6) )
+         call lt_frame_acceleration ( x9, s, dltctr, ddltc, 1.0_wp + s*ltdotc, stj(1:6), stj(7:9), pdotj, st(7:9) )
+         end subroutine fzt
+
+      end subroutine spkcvta
+
+      !> The state and acceleration of a target at a constant position
+      !> relative to a center of motion, relative to an observing body
+      !> (PEPPER): [[spkcpt]] extended with the acceleration ([[spkcvta]]
+      !> with zero velocity). A landmark's state and acceleration seen from
+      !> a spacecraft, for example.
+      recursive module subroutine spkcpta ( ctx, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, &
+                                            state, lt )
+      use pepper_kinds, only: wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: trgpos ( 3 )  !! Target position relative to center of motion.
+      character(*), intent(in) :: trgctr  !! Center of motion of target.
+      character(*), intent(in) :: trgref  !! Frame of target position.
+      real(wp), intent(in) :: et  !! Observation epoch.
+      character(*), intent(in) :: outref  !! Reference frame of output state.
+      character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+      character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      character(*), intent(in) :: obsrvr  !! Name of observing ephemeris object.
+      real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      real(wp) :: trgsta ( 6 )
+      state = 0.0_wp
+      lt    = 0.0_wp
+      if ( ctx%failed() ) return
+      trgsta(1:3) = trgpos
+      trgsta(4:6) = 0.0_wp
+      call spkcvta ( ctx, trgsta, 0.0_wp, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, state, lt )
+      end subroutine spkcpta
+
+      !> The state and acceleration of a target body relative to an observing
+      !> body, by names (PEPPER; plans/acceleration_plan.md): [[spkezr]]
+      !> extended with the acceleration, as [[spkacci]] extends [[spkez]].
+      !>
+      !> ```fortran
+      !> call ctx%spkacc ( 'MOON', et, 'J2000', 'NONE', 'EARTH', state, lt )
+      !> ! state(1:3) km, state(4:6) km/s, state(7:9) km/s^2
+      !> ```
+      !>
+      !> STATE(1:6) is [[spkezr]]'s state, to the last bit. See [[spkacci]]
+      !> for the meaning of the acceleration and its errors.
+      recursive module subroutine spkacc ( ctx, targ, et, ref, abcorr, obs, state, lt )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      character(*), intent(in) :: targ  !! Target body name (or ID code).
+      real(wp), intent(in) :: et  !! Observer epoch (TDB seconds past J2000).
+      character(*), intent(in) :: ref  !! Reference frame of the output state.
+      character(*), intent(in) :: abcorr  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      character(*), intent(in) :: obs  !! Observing body name (or ID code).
+      real(wp), intent(out) :: state ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
+      real(wp), intent(out) :: lt  !! One way light time between observer and target (s).
+      integer(ip) :: targid
+      integer(ip) :: obsid
+      logical :: found
+      state = 0.0_wp
+      lt    = 0.0_wp
+      if ( ctx%failed() ) return
+      call bods2c ( ctx, targ, targid, found )
+      if ( ctx%failed() ) return
+      if ( .not. found ) then
+         call ctx%setmsg ( 'The target, ' &
+         //            '''#'', is not a recognized name for an ' &
+         //            'ephemeris object. The cause of this ' &
+         //            'problem may be that you need an updated ' &
+         //            'version of the SPICE Toolkit. ' &
+         //            'Alternatively you may call SPKACCI ' &
+         //            'directly if you know the SPICE ID codes ' &
+         //            'for both ''#'' and ''#'' '                )
+         call ctx%errch  ( '#', targ                                  )
+         call ctx%errch  ( '#', targ                                  )
+         call ctx%errch  ( '#', obs                                   )
+         call ctx%sigerr ( 'SPICE(IDCODENOTFOUND)'                    )
+         return
+      end if
+      call bods2c ( ctx, obs, obsid, found )
+      if ( ctx%failed() ) return
+      if ( .not. found ) then
+         call ctx%setmsg ( 'The observer, ' &
+         //            '''#'', is not a recognized name for an ' &
+         //            'ephemeris object. The cause of this ' &
+         //            'problem may be that you need an updated ' &
+         //            'version of the SPICE toolkit. ' &
+         //            'Alternatively you may call SPKACCI ' &
+         //            'directly if you know the SPICE ID codes ' &
+         //            'for both ''#'' and ''#'' '                )
+         call ctx%errch  ( '#', obs                                   )
+         call ctx%errch  ( '#', targ                                  )
+         call ctx%errch  ( '#', obs                                   )
+         call ctx%sigerr ( 'SPICE(IDCODENOTFOUND)'                    )
+         return
+      end if
+      call spkacci ( ctx, targid, et, ref, abcorr, obsid, state, lt )
+      end subroutine spkacc
 
       !> Return the state (position and velocity) of a target body
       !> relative to an observing body, optionally corrected for light

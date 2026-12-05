@@ -10,7 +10,9 @@ cdef extern from "pepper.h" nogil:
     ctypedef void (*pepper_repf_fn)(void *ctx, void *user) noexcept
     ctypedef int (*pepper_bail_fn)(void *ctx, void *user) noexcept
     ctypedef int (*pepper_state_fn)(void *ctx, void *user, int body, double et, double *state) noexcept
+    ctypedef int (*pepper_acc_fn)(void *ctx, void *user, int body, double et, double *state) noexcept
     ctypedef int (*pepper_xform_fn)(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept
+    ctypedef int (*pepper_xform2_fn)(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept
     ctypedef int (*pepper_load_fn)(void *ctx, void *user, void *builder, const char *file) noexcept
     ctypedef int (*pepper_detect_fn)(void *user, const char *file, const char *head, int nhead) noexcept
     ctypedef void (*pepper_unload_fn)(void *user, const char *file) noexcept
@@ -45,7 +47,9 @@ cdef extern from "pepper.h" nogil:
     int pepper_zzdynrot(void *ctx, int infram, int center, double et, double *rotate, int *basfrm)
     void pepper_ftncls(int unit)
     int pepper_spice_add_ephemeris(void *spice, int body, int center, const char *frame, double tbeg, double tend, pepper_state_fn fn, void *user)
+    int pepper_spice_add_ephemeris_acc(void *spice, int body, int center, const char *frame, double tbeg, double tend, pepper_state_fn fn, pepper_acc_fn acc_fn, void *user)
     int pepper_spice_add_frame(void *spice, const char *name, int code, int center, pepper_xform_fn fn, void *user)
+    int pepper_spice_add_frame_acc(void *spice, const char *name, int code, int center, pepper_xform_fn fn, pepper_xform2_fn xform2_fn, void *user)
     void *pepper_builder_new()
     void pepper_builder_free(void *builder)
     int pepper_builder_spk(void *ctx, void *builder, int type, int body, int center, const char *frame, int n, const double *epochs, const double *states, int degree, int bounds, double tbeg, double tend, const char *ident, int adapt)
@@ -55,7 +59,9 @@ cdef extern from "pepper.h" nogil:
     int pepper_builder_nsegments(void *builder)
     int pepper_spice_load_kernel(void *spice, const char *name, void *builder, int keep)
     int pepper_builder_add_ephemeris(void *ctx, void *builder, int body, int center, const char *frame, double tbeg, double tend, pepper_state_fn fn, void *user, const char *ident)
+    int pepper_builder_add_ephemeris_acc(void *ctx, void *builder, int body, int center, const char *frame, double tbeg, double tend, pepper_state_fn fn, pepper_acc_fn acc_fn, void *user, const char *ident)
     int pepper_builder_add_frame(void *ctx, void *builder, const char *name, int code, int center, pepper_xform_fn fn, void *user)
+    int pepper_builder_add_frame_acc(void *ctx, void *builder, const char *name, int code, int center, pepper_xform_fn fn, pepper_xform2_fn xform2_fn, void *user)
     int pepper_builder_frame_rotations(void *ctx, void *builder, const char *name, int code, int center, const char *base, int n, const double *epochs, const double *quats, const double *rots, int degree, const double *av, const char *method, int inverse, int bounds, double tbeg, double tend, const char *ident)
     int pepper_spice_add_loader(void *spice, const char *name, int n, int width, const char *exts, pepper_load_fn load, pepper_detect_fn detect, pepper_unload_fn unload, void *user, int replace)
     int pepper_spice_remove_loader(void *spice, const char *name)
@@ -64,6 +70,7 @@ cdef extern from "pepper.h" nogil:
     int pepper_prepare_state(void *ctx, const char *target, const char *observer, const char *frame, const char *abcorr, void **query)
     void pepper_state_query_free(void *query)
     int pepper_query_state(void *ctx, void *query, int n, const double *ets, double *states, double *lts)
+    int pepper_query_state_acc(void *ctx, void *query, int n, const double *ets, double *states, double *lts)
     int pepper_prepare_position(void *ctx, const char *target, const char *observer, const char *frame, const char *abcorr, void **query)
     void pepper_position_query_free(void *query)
     int pepper_query_position(void *ctx, void *query, int n, const double *ets, double *positions, double *lts)
@@ -354,6 +361,7 @@ cdef extern from "pepper.h" nogil:
     int pepper_etcal(void *ctx, double et, int calstr_size, char *calstr)
     int pepper_eul2m(void *ctx, double angle3, double angle2, double angle1, int axis3, int axis2, int axis1, double *r)
     int pepper_eul2xf(void *ctx, const double *eulang, int axisa, int axisb, int axisc, double *xform)
+    int pepper_eul2xf2(void *ctx, const double *eulang, int axisa, int axisb, int axisc, double *xform)
     int pepper_ev2lin(void *ctx, double et, const double *geophs, const double *elems, double *state)
     int pepper_evsgp4(void *ctx, double et, const double *geophs, const double *elems, double *state)
     int pepper_excess(void *ctx, int number, const char *struct_)
@@ -605,6 +613,8 @@ cdef extern from "pepper.h" nogil:
     int pepper_spk14e(void *ctx, int handle)
     int pepper_spk_coverage(void *ctx, const char *file, int body, const double **intervals, int *intervals_rows, int *intervals_cols)
     int pepper_spk_objects(void *ctx, const char *file, const int **ids, int *ids_n)
+    int pepper_spkacc(void *ctx, const char *targ, double et, const char *ref, const char *abcorr, const char *obs, double *state, double *lt)
+    int pepper_spkacci(void *ctx, int targ, double et, const char *ref, const char *abcorr, int obs, double *state, double *lt)
     int pepper_spkacs(void *ctx, int targ, double et, const char *ref, const char *abcorr, int obs, double *starg, double *lt, double *dlt)
     int pepper_spkapo(void *ctx, int targ, double et, const char *ref, const double *sobs, const char *abcorr, double *ptarg, double *lt)
     int pepper_spkapp(void *ctx, int targ, double et, const char *ref, const double *sobs, const char *abcorr, double *starg, double *lt)
@@ -612,9 +622,13 @@ cdef extern from "pepper.h" nogil:
     int pepper_spkcls(void *ctx, int handle)
     int pepper_spkcov(void *ctx, const char *spkfnm, int idcode, double *cover)
     int pepper_spkcpo(void *ctx, const char *target, double et, const char *outref, const char *refloc, const char *abcorr, const double *obspos, const char *obsctr, const char *obsref, double *state, double *lt)
+    int pepper_spkcpoa(void *ctx, const char *target, double et, const char *outref, const char *refloc, const char *abcorr, const double *obspos, const char *obsctr, const char *obsref, double *state, double *lt)
     int pepper_spkcpt(void *ctx, const double *trgpos, const char *trgctr, const char *trgref, double et, const char *outref, const char *refloc, const char *abcorr, const char *obsrvr, double *state, double *lt)
+    int pepper_spkcpta(void *ctx, const double *trgpos, const char *trgctr, const char *trgref, double et, const char *outref, const char *refloc, const char *abcorr, const char *obsrvr, double *state, double *lt)
     int pepper_spkcvo(void *ctx, const char *target, double et, const char *outref, const char *refloc, const char *abcorr, const double *obssta, double obsepc, const char *obsctr, const char *obsref, double *state, double *lt)
+    int pepper_spkcvoa(void *ctx, const char *target, double et, const char *outref, const char *refloc, const char *abcorr, const double *obssta, double obsepc, const char *obsctr, const char *obsref, double *state, double *lt)
     int pepper_spkcvt(void *ctx, const double *trgsta, double trgepc, const char *trgctr, const char *trgref, double et, const char *outref, const char *refloc, const char *abcorr, const char *obsrvr, double *state, double *lt)
+    int pepper_spkcvta(void *ctx, const double *trgsta, double trgepc, const char *trgctr, const char *trgref, double et, const char *outref, const char *refloc, const char *abcorr, const char *obsrvr, double *state, double *lt)
     int pepper_spke01(void *ctx, double et, const double *record, double *state)
     int pepper_spke02(void *ctx, double et, const double *record, double *xyzdot)
     int pepper_spke03(void *ctx, double et, const double *record, double *state)
@@ -708,6 +722,7 @@ cdef extern from "pepper.h" nogil:
     int pepper_swapai(void *ctx, int n, int locn, int m, int locm, int *array)
     int pepper_swpool(void *ctx, const char *agent, int nnames, int names_n, int names_width, const char *names)
     int pepper_sxform(void *ctx, const char *from_, const char *to, double et, double *xform)
+    int pepper_sxform2(void *ctx, const char *from_, const char *to, double et, double *xform)
     int pepper_szpool(void *ctx, const char *name, int *n, int *found)
     int pepper_tangpt(void *ctx, const char *method, const char *target, double et, const char *fixref, const char *abcorr, const char *corloc, const char *obsrvr, const char *dref, const double *dvec, double *tanpt, double *alt, double *range, double *srfpt, double *trgepc, double *srfvec)
     int pepper_tchckd(void *ctx, int type_size, char *type)
@@ -804,6 +819,7 @@ cdef extern from "pepper.h" nogil:
     int pepper_bsrchi(int value, int ndim, const int *array, int *fresult)
     int pepper_chbder(const double *cp, int degp, const double *x2s, double x, int nderiv, double *partdp, double *dpdxs)
     int pepper_chbint(const double *cp, int degp, const double *x2s, double x, double *p, double *dpdx)
+    int pepper_chbint2(const double *cp, int degp, const double *x2s, double x, double *p, double *dpdx, double *d2pdx2)
     int pepper_chbval(const double *cp, int degp, const double *x2s, double x, double *p)
     int pepper_cmprss(const char *delim, int n, const char *input, int output_size, char *output)
     int pepper_cmprss_inplace(const char *delim, int n, int string_size, char *string)
