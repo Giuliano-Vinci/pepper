@@ -8,8 +8,10 @@ it: every SPK evaluator stops at the state.
 Status: phases 1–3 implemented (2026-12-03): geometric accelerations
 (`spkacc`, `spkacci`), `sxform2` and `eul2xf2`, prepared queries, the C
 interface and PepperyPy; programmatic frames' `transform2` and rotation
-tables (from phase 5, 2026-12-03). Phase 4 (light time, stellar aberration)
-and the rest of phase 5 are not started: see [Future work](#future-work). See [Implementation notes](#implementation-notes) for where
+tables (2026-12-03); light time (phase 4 without stellar aberration), CK
+frames, SPK types 15 and 17, and constant-position and constant-velocity
+observers and targets (2026-12-04). What remains: see
+[Future work](#future-work). See [Implementation notes](#implementation-notes) for where
 the code departs from the design below.
 
 ## Goal
@@ -441,6 +443,38 @@ What was built in phases 1–3, where it differs from the design above:
   [dw/dt x]). Tested against an analytic rotation (about 1e-11 relative)
   for subtypes 0, 1 and 3. CK files' frames still signal NOACCELERATION:
   CKE05_ACC is the type 5 part of phase 5's CK item.
+- **SPK types 15 and 17** (`spke15_acc`, `eqncpv_acc`): the derivative of
+  the record's velocity. Type 15's velocity is the two-body velocity
+  rotated by the precession angles without their rates, so its derivative
+  is the rotated two-body acceleration plus, for each rotation, its rate
+  times the axis crossed with the rotated velocity; EQNCPV's velocity is
+  differentiated quantity by quantity (H, K, P, Q turning uniformly, the
+  eccentric longitude from KEPLEQ's equation). Both match central
+  differences to about 1e-11.
+- **CK frames** (`ckfxfm_acc`, `ckpfs_acc`): the angular acceleration per
+  tick of each type's interpolation (type 2: zero; type 3: the slope of the
+  linearly interpolated angular velocity; type 4: the derivative of its
+  Chebyshev series; types 5 and 6: `cke05_acc`), times d(ticks)/d(ET)
+  (`scec01_acc`: the partition's rate, times d(TDT)/d(TDB) from UNITIM's
+  formula for clocks in TDT). Type 1 and an isolated type 3 instance:
+  SPICE(NOACCELERATION). Switch frames with a CK base use it. Tested for
+  types 2 to 6 against an analytic rotation. Writing the type 4 test found
+  a SPICELIB bug in CKW04A (several packets in one call: the later packets'
+  midpoints and radii overwritten; `spicelib_bugs.md`), fixed.
+- **Light time** (`spkltc_acc`, `ltc_acceleration`,
+  `lt_frame_acceleration`): SPKLTC and SPKEZ statement for statement, the
+  derivative of each iteration's light time carried beside it, so the
+  acceleration is the derivative of the velocity returned, also for one
+  iteration ('LT'), whose light time is not the converged one DLT's
+  formula assumes. Non-inertial frames: the frame's 9x9 at the center's
+  corrected epoch. The query fast path has the same (`fast_ltc`,
+  `fast_noninertial`). Tested in three frames (SPKEZ's three branches for
+  the frame's light time), against central differences.
+- **Constant-position and constant-velocity observers and targets:**
+  `spkcpoa`, `spkcvoa`, `spkcpta`, `spkcvta` (public, C, PepperyPy): SPKCVO
+  and SPKCVT (ZZSPKFZO, ZZSPKFAO, ZZSPKFZT, ZZSPKFAT, ZZSPKFLT) with the
+  derivatives; the constant point's acceleration from `sxform2` of its
+  frame. States SPICELIB's to the last bit.
 - **Not tested:** PCK type 3's second derivative (SPICELIB has no type 3
   writer). Its code follows PCKE03: d(MAV)/dt × R + MAV × dR/dt.
 
@@ -450,50 +484,21 @@ phase 4; (5) `sxform2` is public (with `eul2xf2`).
 
 ## Future work
 
-What remains after phases 1–3 and the programmatic frames and rotation
-tables (2026-12-03), in the suggested order.
+Done on 2026-12-04 (items 1 to 4 of the earlier list): light time, CK
+frames, constant-position and constant-velocity observers and targets, SPK
+types 15 and 17 ([Implementation notes](#implementation-notes)). What
+remains, in the suggested order:
 
-1. **Light time** (`LT`, `CN`, `XLT`, `XCN`; phase 4). Everything it needs
-   exists. l̈t comes from differentiating c·lt = |r_t(τ) − r_o(t)| a second
-   time, using SPKLTC's l̇t; then a = a_t(τ)(1 ± l̇t)² ± v_t(τ)·l̈t − a_o.
-   SPKEZ's branch for non-inertial frames evaluates the frame at
-   `et ∓ ltcent`: d²/dt² R(t ∓ ltcent(t)) = R̈(1 ∓ l̇t)² ∓ Ṙ·l̈t, with l̈t of
-   the frame's center. Extend SPKLTC, that SPKEZ branch, and the query fast
-   path (`fast_ltc`, `fast_noninertial`, the light-time part of
-   `fast_acs`). Tests: bitwise states, and central differences of SPKEZR's
-   velocity, which is analytic for these corrections.
-2. **CK frames.** A CK branch in FRMGET2 (and in ZZSWFXFM's switch frames
-   with a CK base), with each type's angular acceleration:
-
-   | CK type | Angular acceleration |
-   |---|---|
-   | 1 (discrete pointing) | none: stays SPICE(NOACCELERATION) |
-   | 2 (constant rate per interval) | zero: R̈ = R[ω×]² |
-   | 3 (linear interpolation) | the slope of the interpolated angular velocity |
-   | 4 (Chebyshev) | the derivative of the angular-velocity series |
-   | 5 | `cke05_acc` (done, for rotation tables) |
-   | 6 | as type 5 (the same interpolation, CKE06) |
-
-   Spacecraft attitude is mostly CK, so this is the most useful item after
-   light time.
-3. **Constant-position and constant-velocity targets and observers**
-   (SPKCPO, SPKCPT, SPKCVO, SPKCVT): `_acc` variants. A ground station is
-   usually a constant position in a rotating body-fixed frame, so it has a
-   real (centripetal) acceleration in an inertial frame: `sxform2` gives it.
-4. **SPK types 15 and 17.** Analytic: type 15 is the two-body acceleration
-   rotated by the two precessions, plus the product-rule terms of the
-   precession rates; type 17 is EQNCPV's second derivative. Type 10 (SGP4)
-   stays an error: SGP4 has no usable analytic second derivative.
-5. **Dynamic frames.** Of-date frames (one more derivative of ZZEPRC76,
+1. **Dynamic frames.** Of-date frames (one more derivative of ZZEPRC76,
    ZZENUT80, ZZMOBLIQ) and Euler frames (POLYDS to order 2), then EUL2XF2.
    Two-vector frames: feasible when both defining vectors are positions
    (their second derivatives are accelerations, which exist); a velocity
    defining vector needs the jerk (see the explanation below the list),
    and stays an error unless an opt-in numerical fallback is added.
-6. **Utilities.** The inverse of `eul2xf2` (a 9x9 to Euler angles, rates
+2. **Utilities.** The inverse of `eul2xf2` (a 9x9 to Euler angles, rates
    and their derivatives), and RAV2XF2/XF2RAV2 (rotation, angular velocity
    and angular acceleration to and from a 9x9), for users of `sxform2`.
-7. **Stellar aberration** (`+S`). The correction depends on the observer's
+3. **Stellar aberration** (`+S`). The correction depends on the observer's
    velocity, so its second derivative depends on the derivative of the
    observer's acceleration: the jerk. Nothing gives a jerk analytically (an
    SPK fit's third derivative is poor; providers and frames have no third
@@ -503,10 +508,18 @@ tables (2026-12-03), in the suggested order.
    orbit. Choices: keep rejecting `+S` (current), the opt-in numerical
    jerk (a difference of the analytic accelerations), or third derivatives
    throughout (another round of phases 1–3; poorer results).
-8. **Tests and measurement.** PCK type 3's second derivative and CK type 5
+4. **Analytic derivatives for velocity-based two-vector frames' 6x6**
+   (an option): ZZDYNFRM differences velocities 2⁻²⁷·t₀ apart (about 6 s
+   now) for the derivative of a velocity defining vector; `spkacci`'s
+   acceleration gives it analytically, faster and without straddling
+   records. It changes those frames' SXFORM from SPICELIB's, so off by
+   default, falling back to the difference where no acceleration exists.
+5. **Tests and measurement.** PCK type 3's second derivative and CK type 5
    subtype 2 are untested (no writer makes them). `py-bench` doesn't time
    `spkacc` or accelerated prepared queries; add them.
-9. **Legacy `SPKACC`** in `src/legacy`: declined for now (open question 2).
+6. **Legacy `SPKACC`** in `src/legacy`: declined for now (open question 2).
+7. **SPK type 10** (SGP4) stays an error: SGP4 has no usable analytic
+   second derivative.
 
 **Why a velocity axis needs the jerk.** A two-vector frame's axes are unit
 vectors built from the defining vectors: for a velocity primary axis,

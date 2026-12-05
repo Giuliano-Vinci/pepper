@@ -7148,7 +7148,7 @@ def spkacc_s(targ, et, ref, abcorr, obs):
     :param targ: Target body name (or ID code).
     :param et: Observer epoch (TDB seconds past J2000).
     :param ref: Reference frame of the output state.
-    :param abcorr: Aberration correction flag ('NONE').
+    :param abcorr: Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
     :param obs: Observing body name (or ID code).
     :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target.; One way light time between observer and target (s)."""
     return _context().spkacc(targ, et, ref, abcorr, obs)
@@ -7159,7 +7159,7 @@ def spkacc(targ, et, ref, abcorr, obs):
     :param targ: Target body name (or ID code).
     :param et: Observer epoch (TDB seconds past J2000).
     :param ref: Reference frame of the output state.
-    :param abcorr: Aberration correction flag ('NONE').
+    :param abcorr: Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
     :param obs: Observing body name (or ID code).
     :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target.; One way light time between observer and target (s).
 
@@ -7180,7 +7180,7 @@ def spkacci_s(targ, et, ref, abcorr, obs):
     :param targ: Target body (ID code).
     :param et: Observer epoch (TDB seconds past J2000).
     :param ref: Reference frame of the output state.
-    :param abcorr: Aberration correction flag ('NONE').
+    :param abcorr: Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
     :param obs: Observing body (ID code).
     :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target.; One way light time between observer and target (s)."""
     return _context().spkacci(targ, et, ref, abcorr, obs)
@@ -7191,7 +7191,7 @@ def spkacci(targ, et, ref, abcorr, obs):
     :param targ: Target body (ID code).
     :param et: Observer epoch (TDB seconds past J2000).
     :param ref: Reference frame of the output state.
-    :param abcorr: Aberration correction flag ('NONE').
+    :param abcorr: Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
     :param obs: Observing body (ID code).
     :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target.; One way light time between observer and target (s).
 
@@ -7407,6 +7407,44 @@ def spkcpo(target, et, outref, refloc, abcorr, obspos, obsctr, obsref):
         return spkcpo_v(target, et, outref, refloc, abcorr, obspos, obsctr, obsref)
     return _context().spkcpo(target, _sc(et), outref, refloc, abcorr, obspos, obsctr, obsref)
 
+def spkcpoa_v(target, et, outref, refloc, abcorr, obspos, obsctr, obsref):
+    """`spkcpoa` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+
+The other arguments are those of `spkcpoa`. The results are arrays whose first dimension is the number of elements."""
+    return _context().spkcpoa_v(target, et, outref, refloc, abcorr, obspos, obsctr, obsref)
+
+def spkcpoa_s(target, et, outref, refloc, abcorr, obspos, obsctr, obsref):
+    """The state and acceleration of a target body relative to an observer at a constant position relative to a center of motion (PEPPER): `spkcpo` extended with the acceleration (`spkcvoa` with zero velocity). A ground station's state and acceleration, for example.
+    
+    :param target: Name of target ephemeris object.
+    :param et: Observation epoch.
+    :param outref: Reference frame of output state.
+    :param refloc: Output reference frame evaluation locus.
+    :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+    :param obspos: Observer position relative to center of motion.
+    :param obsctr: Center of motion of observer.
+    :param obsref: Frame of observer position.
+    :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer."""
+    return _context().spkcpoa(target, et, outref, refloc, abcorr, obspos, obsctr, obsref)
+
+def spkcpoa(target, et, outref, refloc, abcorr, obspos, obsctr, obsref):
+    """The state and acceleration of a target body relative to an observer at a constant position relative to a center of motion (PEPPER): `spkcpo` extended with the acceleration (`spkcvoa` with zero velocity). A ground station's state and acceleration, for example.
+    
+    :param target: Name of target ephemeris object.
+    :param et: Observation epoch.
+    :param outref: Reference frame of output state.
+    :param refloc: Output reference frame evaluation locus.
+    :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+    :param obspos: Observer position relative to center of motion.
+    :param obsctr: Center of motion of observer.
+    :param obsref: Frame of observer position.
+    :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer.
+
+    With arrays for `et`: `spkcpoa_v`. `spkcpoa_s` is always the scalar form."""
+    if _isvec(et, 0):
+        return spkcpoa_v(target, et, outref, refloc, abcorr, obspos, obsctr, obsref)
+    return _context().spkcpoa(target, _sc(et), outref, refloc, abcorr, obspos, obsctr, obsref)
+
 def spkcpt_v(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
     """`spkcpt` at each element of `et` (arrays), in a C loop with the GIL released (SpiceyPy's cyice `spkcpt_v`).
 
@@ -7448,6 +7486,44 @@ def spkcpt(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
     if _isvec(et, 0):
         return spkcpt_v(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
     return _context().spkcpt(trgpos, trgctr, trgref, _sc(et), outref, refloc, abcorr, obsrvr)
+
+def spkcpta_v(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+    """`spkcpta` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+
+The other arguments are those of `spkcpta`. The results are arrays whose first dimension is the number of elements."""
+    return _context().spkcpta_v(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+
+def spkcpta_s(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+    """The state and acceleration of a target at a constant position relative to a center of motion, relative to an observing body (PEPPER): `spkcpt` extended with the acceleration (`spkcvta` with zero velocity). A landmark's state and acceleration seen from a spacecraft, for example.
+    
+    :param trgpos: Target position relative to center of motion.
+    :param trgctr: Center of motion of target.
+    :param trgref: Frame of target position.
+    :param et: Observation epoch.
+    :param outref: Reference frame of output state.
+    :param refloc: Output reference frame evaluation locus.
+    :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+    :param obsrvr: Name of observing ephemeris object.
+    :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer."""
+    return _context().spkcpta(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+
+def spkcpta(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+    """The state and acceleration of a target at a constant position relative to a center of motion, relative to an observing body (PEPPER): `spkcpt` extended with the acceleration (`spkcvta` with zero velocity). A landmark's state and acceleration seen from a spacecraft, for example.
+    
+    :param trgpos: Target position relative to center of motion.
+    :param trgctr: Center of motion of target.
+    :param trgref: Frame of target position.
+    :param et: Observation epoch.
+    :param outref: Reference frame of output state.
+    :param refloc: Output reference frame evaluation locus.
+    :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+    :param obsrvr: Name of observing ephemeris object.
+    :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer.
+
+    With arrays for `et`: `spkcpta_v`. `spkcpta_s` is always the scalar form."""
+    if _isvec(et, 0):
+        return spkcpta_v(trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+    return _context().spkcpta(trgpos, trgctr, trgref, _sc(et), outref, refloc, abcorr, obsrvr)
 
 def spkcvo_v(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref):
     """`spkcvo` at each element of `et` (arrays), in a C loop with the GIL released (SpiceyPy's cyice `spkcvo_v`).
@@ -7493,6 +7569,46 @@ def spkcvo(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref):
         return spkcvo_v(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
     return _context().spkcvo(target, _sc(et), outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
 
+def spkcvoa_v(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref):
+    """`spkcvoa` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+
+The other arguments are those of `spkcvoa`. The results are arrays whose first dimension is the number of elements."""
+    return _context().spkcvoa_v(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
+
+def spkcvoa_s(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref):
+    """The state and acceleration of a target body relative to an observer moving with a constant velocity relative to a center of motion (PEPPER): `spkcvo` extended with the acceleration, as `spkacci` extends `spkez`.
+    
+    :param target: Name of target ephemeris object.
+    :param et: Observation epoch.
+    :param outref: Reference frame of output state.
+    :param refloc: Output reference frame evaluation locus.
+    :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+    :param obssta: Observer state relative to center of motion.
+    :param obsepc: Epoch of observer state.
+    :param obsctr: Center of motion of observer.
+    :param obsref: Frame of observer state.
+    :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer."""
+    return _context().spkcvoa(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
+
+def spkcvoa(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref):
+    """The state and acceleration of a target body relative to an observer moving with a constant velocity relative to a center of motion (PEPPER): `spkcvo` extended with the acceleration, as `spkacci` extends `spkez`.
+    
+    :param target: Name of target ephemeris object.
+    :param et: Observation epoch.
+    :param outref: Reference frame of output state.
+    :param refloc: Output reference frame evaluation locus.
+    :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+    :param obssta: Observer state relative to center of motion.
+    :param obsepc: Epoch of observer state.
+    :param obsctr: Center of motion of observer.
+    :param obsref: Frame of observer state.
+    :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer.
+
+    With arrays for `et`: `spkcvoa_v`. `spkcvoa_s` is always the scalar form."""
+    if _isvec(et, 0):
+        return spkcvoa_v(target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
+    return _context().spkcvoa(target, _sc(et), outref, refloc, abcorr, obssta, obsepc, obsctr, obsref)
+
 def spkcvt_v(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
     """`spkcvt` at each element of `et` (arrays), in a C loop with the GIL released (SpiceyPy's cyice `spkcvt_v`).
 
@@ -7536,6 +7652,46 @@ def spkcvt(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
     if _isvec(et, 0):
         return spkcvt_v(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
     return _context().spkcvt(trgsta, trgepc, trgctr, trgref, _sc(et), outref, refloc, abcorr, obsrvr)
+
+def spkcvta_v(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+    """`spkcvta` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+
+The other arguments are those of `spkcvta`. The results are arrays whose first dimension is the number of elements."""
+    return _context().spkcvta_v(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+
+def spkcvta_s(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+    """The state and acceleration of a target moving with a constant velocity relative to a center of motion, relative to an observing body (PEPPER): `spkcvt` extended with the acceleration, as `spkcvoa` extends `spkcvo`.
+    
+    :param trgsta: Target state relative to center of motion.
+    :param trgepc: Epoch of target state.
+    :param trgctr: Center of motion of target.
+    :param trgref: Frame of target state.
+    :param et: Observation epoch.
+    :param outref: Reference frame of output state.
+    :param refloc: Output reference frame evaluation locus.
+    :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+    :param obsrvr: Name of observing ephemeris object.
+    :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer."""
+    return _context().spkcvta(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+
+def spkcvta(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+    """The state and acceleration of a target moving with a constant velocity relative to a center of motion, relative to an observing body (PEPPER): `spkcvt` extended with the acceleration, as `spkcvoa` extends `spkcvo`.
+    
+    :param trgsta: Target state relative to center of motion.
+    :param trgepc: Epoch of target state.
+    :param trgctr: Center of motion of target.
+    :param trgref: Frame of target state.
+    :param et: Observation epoch.
+    :param outref: Reference frame of output state.
+    :param refloc: Output reference frame evaluation locus.
+    :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+    :param obsrvr: Name of observing ephemeris object.
+    :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer.
+
+    With arrays for `et`: `spkcvta_v`. `spkcvta_s` is always the scalar form."""
+    if _isvec(et, 0):
+        return spkcvta_v(trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr)
+    return _context().spkcvta(trgsta, trgepc, trgctr, trgref, _sc(et), outref, refloc, abcorr, obsrvr)
 
 def spke01(et, record):
     """Evaluate a single SPK data record from a segment of type 1 (Difference Lines).

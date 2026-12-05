@@ -9238,7 +9238,7 @@ contains
       character(kind=c_char), intent(in) :: targ(*)  !! Target body name (or ID code).
       real(c_double), value :: et  !! Observer epoch (TDB seconds past J2000).
       character(kind=c_char), intent(in) :: ref(*)  !! Reference frame of the output state.
-      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction flag ('NONE').
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
       character(kind=c_char), intent(in) :: obs(*)  !! Observing body name (or ID code).
       real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
       real(c_double), intent(out) :: lt  !! One way light time between observer and target (s).
@@ -9263,7 +9263,7 @@ contains
       integer(c_int), value :: targ  !! Target body (ID code).
       real(c_double), value :: et  !! Observer epoch (TDB seconds past J2000).
       character(kind=c_char), intent(in) :: ref(*)  !! Reference frame of the output state.
-      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction flag ('NONE').
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
       integer(c_int), value :: obs  !! Observing body (ID code).
       real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
       real(c_double), intent(out) :: lt  !! One way light time between observer and target (s).
@@ -9418,6 +9418,38 @@ contains
       c_pepper_spkcpo = status_of(c_)
    end function c_pepper_spkcpo
 
+   !> C interface of `spkcpoa`: The state and acceleration of a target body relative to an observer at a constant position relative to a center of motion (PEPPER): [[spkcpo]] extended with the acceleration ([[spkcvoa]] with zero velocity).
+   integer(c_int) function c_pepper_spkcpoa ( ctx, target, et, outref, refloc, abcorr, obspos, obsctr, obsref, state, &
+         lt ) bind(c, name='pepper_spkcpoa')
+      type(c_ptr), value :: ctx  !! the context
+      character(kind=c_char), intent(in) :: target(*)  !! Name of target ephemeris object.
+      real(c_double), value :: et  !! Observation epoch.
+      character(kind=c_char), intent(in) :: outref(*)  !! Reference frame of output state.
+      character(kind=c_char), intent(in) :: refloc(*)  !! Output reference frame evaluation locus.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      real(c_double), intent(in) :: obspos(3)  !! Observer position relative to center of motion.
+      character(kind=c_char), intent(in) :: obsctr(*)  !! Center of motion of observer.
+      character(kind=c_char), intent(in) :: obsref(*)  !! Frame of observer position.
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(c_double), intent(out) :: lt  !! One way light time between target and observer.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_target
+      character(:), allocatable :: f_outref
+      character(:), allocatable :: f_refloc
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obsctr
+      character(:), allocatable :: f_obsref
+      c_ => context_of(ctx)
+      call c_to_f(target, f_target)
+      call c_to_f(outref, f_outref)
+      call c_to_f(refloc, f_refloc)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obsctr, f_obsctr)
+      call c_to_f(obsref, f_obsref)
+      call c_%spkcpoa(f_target, et, f_outref, f_refloc, f_abcorr, obspos, f_obsctr, f_obsref, state, lt)
+      c_pepper_spkcpoa = status_of(c_)
+   end function c_pepper_spkcpoa
+
    !> C interface of `spkcpt`: Return the state, relative to a specified observer, of a target having constant position in a specified reference frame.
    integer(c_int) function c_pepper_spkcpt ( ctx, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, state, &
          lt ) bind(c, name='pepper_spkcpt')
@@ -9449,6 +9481,38 @@ contains
       call c_%spkcpt(trgpos, f_trgctr, f_trgref, et, f_outref, f_refloc, f_abcorr, f_obsrvr, state, lt)
       c_pepper_spkcpt = status_of(c_)
    end function c_pepper_spkcpt
+
+   !> C interface of `spkcpta`: The state and acceleration of a target at a constant position relative to a center of motion, relative to an observing body (PEPPER): [[spkcpt]] extended with the acceleration ([[spkcvta]] with zero velocity).
+   integer(c_int) function c_pepper_spkcpta ( ctx, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, state, &
+         lt ) bind(c, name='pepper_spkcpta')
+      type(c_ptr), value :: ctx  !! the context
+      real(c_double), intent(in) :: trgpos(3)  !! Target position relative to center of motion.
+      character(kind=c_char), intent(in) :: trgctr(*)  !! Center of motion of target.
+      character(kind=c_char), intent(in) :: trgref(*)  !! Frame of target position.
+      real(c_double), value :: et  !! Observation epoch.
+      character(kind=c_char), intent(in) :: outref(*)  !! Reference frame of output state.
+      character(kind=c_char), intent(in) :: refloc(*)  !! Output reference frame evaluation locus.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      character(kind=c_char), intent(in) :: obsrvr(*)  !! Name of observing ephemeris object.
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(c_double), intent(out) :: lt  !! One way light time between target and observer.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_trgctr
+      character(:), allocatable :: f_trgref
+      character(:), allocatable :: f_outref
+      character(:), allocatable :: f_refloc
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obsrvr
+      c_ => context_of(ctx)
+      call c_to_f(trgctr, f_trgctr)
+      call c_to_f(trgref, f_trgref)
+      call c_to_f(outref, f_outref)
+      call c_to_f(refloc, f_refloc)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obsrvr, f_obsrvr)
+      call c_%spkcpta(trgpos, f_trgctr, f_trgref, et, f_outref, f_refloc, f_abcorr, f_obsrvr, state, lt)
+      c_pepper_spkcpta = status_of(c_)
+   end function c_pepper_spkcpta
 
    !> C interface of `spkcvo`: Return the state of a specified target relative to an "observer," where the observer has constant velocity in a specified reference frame.
    integer(c_int) function c_pepper_spkcvo ( ctx, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref, &
@@ -9483,6 +9547,39 @@ contains
       c_pepper_spkcvo = status_of(c_)
    end function c_pepper_spkcvo
 
+   !> C interface of `spkcvoa`: The state and acceleration of a target body relative to an observer moving with a constant velocity relative to a center of motion (PEPPER): [[spkcvo]] extended with the acceleration, as [[spkacci]] extends [[spkez]].
+   integer(c_int) function c_pepper_spkcvoa ( ctx, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, &
+         obsref, state, lt ) bind(c, name='pepper_spkcvoa')
+      type(c_ptr), value :: ctx  !! the context
+      character(kind=c_char), intent(in) :: target(*)  !! Name of target ephemeris object.
+      real(c_double), value :: et  !! Observation epoch.
+      character(kind=c_char), intent(in) :: outref(*)  !! Reference frame of output state.
+      character(kind=c_char), intent(in) :: refloc(*)  !! Output reference frame evaluation locus.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      real(c_double), intent(in) :: obssta(6)  !! Observer state relative to center of motion.
+      real(c_double), value :: obsepc  !! Epoch of observer state.
+      character(kind=c_char), intent(in) :: obsctr(*)  !! Center of motion of observer.
+      character(kind=c_char), intent(in) :: obsref(*)  !! Frame of observer state.
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(c_double), intent(out) :: lt  !! One way light time between target and observer.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_target
+      character(:), allocatable :: f_outref
+      character(:), allocatable :: f_refloc
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obsctr
+      character(:), allocatable :: f_obsref
+      c_ => context_of(ctx)
+      call c_to_f(target, f_target)
+      call c_to_f(outref, f_outref)
+      call c_to_f(refloc, f_refloc)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obsctr, f_obsctr)
+      call c_to_f(obsref, f_obsref)
+      call c_%spkcvoa(f_target, et, f_outref, f_refloc, f_abcorr, obssta, obsepc, f_obsctr, f_obsref, state, lt)
+      c_pepper_spkcvoa = status_of(c_)
+   end function c_pepper_spkcvoa
+
    !> C interface of `spkcvt`: Return the state, relative to a specified observer, of a target having constant velocity in a specified reference frame.
    integer(c_int) function c_pepper_spkcvt ( ctx, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, &
          state, lt ) bind(c, name='pepper_spkcvt')
@@ -9515,6 +9612,39 @@ contains
       call c_%spkcvt(trgsta, trgepc, f_trgctr, f_trgref, et, f_outref, f_refloc, f_abcorr, f_obsrvr, state, lt)
       c_pepper_spkcvt = status_of(c_)
    end function c_pepper_spkcvt
+
+   !> C interface of `spkcvta`: The state and acceleration of a target moving with a constant velocity relative to a center of motion, relative to an observing body (PEPPER): [[spkcvt]] extended with the acceleration, as [[spkcvoa]] extends [[spkcvo]].
+   integer(c_int) function c_pepper_spkcvta ( ctx, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, &
+         obsrvr, state, lt ) bind(c, name='pepper_spkcvta')
+      type(c_ptr), value :: ctx  !! the context
+      real(c_double), intent(in) :: trgsta(6)  !! Target state relative to center of motion.
+      real(c_double), value :: trgepc  !! Epoch of target state.
+      character(kind=c_char), intent(in) :: trgctr(*)  !! Center of motion of target.
+      character(kind=c_char), intent(in) :: trgref(*)  !! Frame of target state.
+      real(c_double), value :: et  !! Observation epoch.
+      character(kind=c_char), intent(in) :: outref(*)  !! Reference frame of output state.
+      character(kind=c_char), intent(in) :: refloc(*)  !! Output reference frame evaluation locus.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      character(kind=c_char), intent(in) :: obsrvr(*)  !! Name of observing ephemeris object.
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(c_double), intent(out) :: lt  !! One way light time between target and observer.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_trgctr
+      character(:), allocatable :: f_trgref
+      character(:), allocatable :: f_outref
+      character(:), allocatable :: f_refloc
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obsrvr
+      c_ => context_of(ctx)
+      call c_to_f(trgctr, f_trgctr)
+      call c_to_f(trgref, f_trgref)
+      call c_to_f(outref, f_outref)
+      call c_to_f(refloc, f_refloc)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obsrvr, f_obsrvr)
+      call c_%spkcvta(trgsta, trgepc, f_trgctr, f_trgref, et, f_outref, f_refloc, f_abcorr, f_obsrvr, state, lt)
+      c_pepper_spkcvta = status_of(c_)
+   end function c_pepper_spkcvta
 
    !> C interface of `spke01`: Evaluate a single SPK data record from a segment of type 1 (Difference Lines).
    integer(c_int) function c_pepper_spke01 ( ctx, et, record, state ) bind(c, name='pepper_spke01')

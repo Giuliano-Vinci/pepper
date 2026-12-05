@@ -3374,6 +3374,21 @@ contains
       !>-    SPICELIB Version 1.0.0, 08-JAN-1997 (WLT) (RAJ)
       module subroutine eqncpv ( ctx, et, epoch, eqel, rapol, decpol, state )
       use pepper_kinds, only: wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Epoch in seconds past J2000 to find state
+      real(wp), intent(in) :: epoch  !! Epoch of elements in seconds past J2000
+      real(wp), intent(in) :: eqel ( 9 )  !! Array of equinoctial elements
+      real(wp), intent(in) :: rapol  !! Right Ascension of the pole of the reference plane
+      real(wp), intent(in) :: decpol  !! Declination of the pole of the reference plane
+      real(wp), intent(out) :: state ( 6 )  !! State of the object described by EQEL.
+      call eqncpv_acc ( ctx, et, epoch, eqel, rapol, decpol, state )
+      end subroutine eqncpv
+
+      !> [[eqncpv]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the time derivative of its velocity.
+      module subroutine eqncpv_acc ( ctx, et, epoch, eqel, rapol, decpol, state, acc )
+      use pepper_kinds, only: wp
       use pepper_constants, only: twopi
       use pepper_math, only: mxv
       implicit none
@@ -3384,6 +3399,7 @@ contains
       real(wp), intent(in) :: rapol  !! Right Ascension of the pole of the reference plane
       real(wp), intent(in) :: decpol  !! Declination of the pole of the reference plane
       real(wp), intent(out) :: state ( 6 )  !! State of the object described by EQEL.
+      real(wp), intent(out), optional :: acc ( 3 )  !! (PEPPER) the acceleration: the derivative of STATE's velocity
 
       real(wp) :: a
       real(wp) :: b
@@ -3678,9 +3694,44 @@ contains
 !
       call mxv ( trans, xhold(1), state(1) )
       call mxv ( trans, xhold(4), state(4) )
+      if ( present(acc) ) call acceleration ( )
 
       return
-      end subroutine eqncpv
+      contains
+
+         !> (PEPPER) ACC: the time derivative of the velocity above, each
+         !> quantity's derivative carried beside it. H, K turn at DLPDT and
+         !> P, Q at NODEDT (B and DI are constant); the eccentric longitude
+         !> F from KEPLEQ's ML = F + H cos F - K sin F:
+         !> dF/dt = (MLDT - dH/dt cos F + dK/dt sin F) / (1 - H sin F - K cos F).
+         subroutine acceleration ( )
+         real(wp) :: dh, dk, dp, dq, df, dsf, dcf, dx1t, dy1t, drb, dr, dra
+         real(wp) :: ddx1, ddy1, ddx, ddy
+         real(wp) :: dvf(3), dvg(3), dxp(3), dv(3)
+         dh  =  dlpdt*k
+         dk  = -dlpdt*h
+         dp  =  nodedt*q
+         dq  = -nodedt*p
+         dvf = di*[ -2.0_wp*(p*dp) + 2.0_wp*(q*dq), 2.0_wp*(dp*q + p*dq), -2.0_wp*dp ]
+         dvg = di*[ 2.0_wp*(dp*q + p*dq), 2.0_wp*(p*dp) - 2.0_wp*(q*dq), 2.0_wp*dq ]
+         df  = ( mldt - dh*cf + dk*sf ) / ( 1.0_wp - h*sf - k*cf )
+         dsf =  cf*df
+         dcf = -sf*df
+         dx1t = a*( -2.0_wp*b*h*dh*cf + (1.0_wp-(b*h**2))*dcf + b*(dh*k + h*dk)*sf + h*k*b*dsf - dk )
+         dy1t = a*( -2.0_wp*b*k*dk*sf + (1.0_wp-(b*k**2))*dsf + b*(dh*k + h*dk)*cf + h*k*b*dcf - dh )
+         drb  = dh*sf + h*dsf + dk*cf + k*dcf
+         dr   = -a*drb
+         dra  = -ra*dr/r
+         ddx1 = dra*( -sf + h*b*rb ) + ra*( -dsf + b*(dh*rb + h*drb) )
+         ddy1 = dra*(  cf - k*b*rb ) + ra*(  dcf - b*(dk*rb + k*drb) )
+         ddx  = nfac*ddx1 - prate*dy1t
+         ddy  = nfac*ddy1 + prate*dx1t
+         dxp  = dx1t*vf + x1*dvf + dy1t*vg + y1*dvg
+         dv   = [ -nodedt*dxp(2), nodedt*dxp(1), 0.0_wp ] + ddx*vf + dx*dvf + ddy*vg + dy*dvg
+         call mxv ( trans, dv, acc )
+         end subroutine acceleration
+
+      end subroutine eqncpv_acc
 
       !> Scale a point so that it lies on the surface of a specified
       !> triaxial ellipsoid that is centered at the origin and aligned

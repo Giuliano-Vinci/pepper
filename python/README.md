@@ -169,13 +169,18 @@ with the frame's second derivative. A programmatic body's provider gives
 accelerations with an `acceleration(ctx, body, et)` method returning 9
 values; a programmatic frame's, with a `transform2(ctx, frame, et)` method
 (or `add_frame`'s `transform2` argument) returning `(xform9, relative)`, the
-9x9 `[[R, 0, 0], [dR, R, 0], [d2R, 2 dR, R]]`. Where the data can't give one
-(SPK types 10, 15 and 17, CK and dynamic frames, programmatic frames without
-`transform2`, aberration corrections other than `'NONE'`), they raise
-`SpiceNOACCELERATION`; they never difference velocities.
+9x9 `[[R, 0, 0], [dR, R, 0], [d2R, 2 dR, R]]`. The light time corrections
+(`'LT'`, `'CN'`, `'XLT'`, `'XCN'`) are supported, and `spkcpoa`, `spkcvoa`,
+`spkcpta`, `spkcvta` extend SPKCPO, SPKCVO, SPKCPT, SPKCVT (a ground
+station, a landmark). Where the data can't give one (SPK type 10, type 1 CK
+segments, dynamic frames, programmatic frames without `transform2`, stellar
+aberration corrections), they raise `SpiceNOACCELERATION`; they never
+difference velocities.
 
 ```python
 state, lt = ctx.spkacc('MOON', et, 'J2000', 'NONE', 'EARTH')   # state[6:] in km/s^2
+state, lt = ctx.spkacc('MARS BARYCENTER', et, 'IAU_EARTH', 'CN', 'EARTH')
+state, lt = ctx.spkcpoa('MOON', et, 'J2000', 'OBSERVER', 'LT', station, 'EARTH', 'ITRF93')
 q = ctx.prepare_state('MOON', 'EARTH', 'J2000', 'NONE')
 states, lts = q.acceleration(ets)                              # (n, 9), (n,)
 xform = ctx.sxform2('J2000', 'IAU_EARTH', et)                  # (9, 9)

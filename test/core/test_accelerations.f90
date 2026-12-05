@@ -15,7 +15,11 @@
 !>   SPKEZR's velocity.
 !> - Programmatic frames: a provider with `transform2` (SXFORM2, SPKACC,
 !>   queries), TK frames below a provider without one, the errors; rotation
-!>   tables (CK type 5 subtypes 0, 1 and 3) against an analytic rotation.
+!>   tables (CK type 5 subtypes 0, 1 and 3) and CK frames (types 2 to 6)
+!>   against an analytic rotation.
+!> - Light time (LT, CN, XLT, XCN) in inertial and rotating frames, against
+!>   central differences of SPKEZR's corrected velocity; constant-position
+!>   and constant-velocity observers and targets (SPKCPOA, ...).
 !> - Errors: SPICE(NOACCELERATION) for an aberration correction, a type 17
 !>   segment, a dynamic and a programmatic frame, and a provider without
 !>   an acceleration; a provider with one.
@@ -56,6 +60,9 @@ program test_accelerations
    call test_providers()
    call test_programmatic_frames()
    call test_rotation_tables()
+   call test_ck_frames()
+   call test_light_time()
+   call test_constant_states()
    call test_errors()
 
    call spice%kclear()
@@ -281,9 +288,15 @@ contains
       call ctx%spkw05(h, 2005_ip, center, 'J2000', t0, ep5(3), 'type 5', gm, 3_ip, states5, ep5)
       states5(4:6, 2) = states5(4:6, 2)*1.01_wp
       call ctx%spkw05(h, 2105_ip, center, 'J2000', t0, ep5(3), 'type 5b', gm, 3_ip, states5, ep5)
-      ! type 17: no acceleration
+      ! type 17: equinoctial elements with (exaggerated) precession rates
       eqel = [7000.0_wp, 0.01_wp, 0.02_wp, 0.3_wp, 0.01_wp, 0.02_wp, 1.0e-6_wp, 1.0e-3_wp, 1.0e-6_wp]
       call ctx%spkw17(h, 2017_ip, center, 'J2000', t0, t1, 'type 17', t0, eqel, 0.0_wp, 1.5_wp)
+      ! type 15: a precessing conic (an exaggerated J2: 1e-2), the node and
+      ! the periapsis both precessing (J2FLG 0)
+      call ctx%spkw15(h, 2015_ip, center, 'J2000', t0, t1, 'type 15', t0, &
+                      [0.0_wp, -sin(0.5_wp), cos(0.5_wp)], [1.0_wp, 0.0_wp, 0.0_wp], 7500.0_wp, 0.1_wp, &
+                      0.0_wp, [0.0_wp, 0.0_wp, 1.0_wp], gm, 1.0e-2_wp, 6378.0_wp)
+      call write_barycentric(h)
       call ctx%spkcls(h)
       call check(no_error('write the SPK'), 'write the SPK')
    end subroutine write_spk
@@ -460,8 +473,9 @@ contains
    !> Type 5: one conic gives the two-body acceleration; two conics
    !> blended, a central difference of the velocity.
    subroutine test_conics()
+      integer(ip), parameter :: analytic(2) = [2015_ip, 2017_ip]
       real(wp) :: st(9), lt, r, d1, d2
-      integer :: k
+      integer :: k, i
       d1 = 0.0_wp
       d2 = 0.0_wp
       do k = 1, 5
@@ -474,6 +488,21 @@ contains
       call check(no_error('type 5') .and. d1 < 1.0e-12_wp, 'type 5: the two-body acceleration')
       if (d2 > 1.0e-7_wp) print '(a, es10.2)', 'type 5 (two conics): error ', d2
       call check(d2 < 1.0e-7_wp, 'type 5, two conics: a central difference')
+      ! types 15 and 17: the derivative of the velocity (a central
+      ! difference), not the two-body acceleration (the precession's terms)
+      do k = 1, 2
+         d1 = 0.0_wp
+         d2 = 0.0_wp
+         do i = 1, 5
+            call ctx%spkacci(analytic(k), 500.0_wp + 7300.0_wp*i, 'J2000', 'NONE', center, st, lt)
+            r = norm2(st(1:3))
+            d1 = max(d1, reldiff(st(7:9), richardson(analytic(k), 500.0_wp + 7300.0_wp*i)))
+            d2 = max(d2, reldiff(st(7:9), -gm*st(1:3)/r**3))
+         end do
+         if (d1 > 1.0e-9_wp) print '(a, i0, a, es10.2)', 'type ', analytic(k) - 2000, ': error ', d1
+         call check(no_error('analytic types') .and. d1 < 1.0e-9_wp .and. d2 > 1.0e-6_wp, &
+                    'analytic types: a central difference of the velocity')
+      end do
    end subroutine test_conics
 
    !> EUL2XF2: its 6x6 is EUL2XF's; its second derivative block is a
@@ -650,7 +679,7 @@ contains
          end do
       end do
       call check(no_error('query accelerations') .and. same, 'prepared queries: SPKACC''s accelerations')
-      call ctx%prepare_state(q, '2013', 'EARTH', 'IAU_EARTH', 'LT')
+      call ctx%prepare_state(q, '2013', 'EARTH', 'IAU_EARTH', 'LT+S')
       call ctx%query_state(q, ets(1), s6, lt, a)
       call check(short_error() == 'SPICE(NOACCELERATION)', 'prepared queries: a correction')
    end subroutine test_queries
@@ -701,12 +730,10 @@ contains
    subroutine test_errors()
       type(frame_procedure) :: f
       real(wp) :: st(9), lt, x9(9, 9)
-      call ctx%spkacc('2013', 1.0e5_wp, 'J2000', 'LT', 'EARTH', st, lt)
-      call check(short_error() == 'SPICE(NOACCELERATION)', 'spkacc: LT')
+      call ctx%spkacc('2013', 1.0e5_wp, 'J2000', 'LT+S', 'EARTH', st, lt)
+      call check(short_error() == 'SPICE(NOACCELERATION)', 'spkacc: LT+S')
       call ctx%spkacc('2013', 1.0e5_wp, 'J2000', 'BAD', 'EARTH', st, lt)
       call check(short_error() /= ' ', 'spkacc: an invalid correction')
-      call ctx%spkacci(2017_ip, 1.0e5_wp, 'J2000', 'NONE', center, st, lt)
-      call check(short_error() == 'SPICE(NOACCELERATION)', 'spkacci: a type 17 segment')
       call ctx%spkacc('2013', 1.0e5_wp, 'MY_MOD', 'NONE', 'EARTH', st, lt)
       call check(short_error() == 'SPICE(NOACCELERATION)', 'spkacc: a dynamic frame')
       call ctx%sxform2('J2000', 'MY_MOD', 1.0e5_wp, x9)
@@ -809,7 +836,7 @@ contains
    subroutine test_rotation_tables()
       integer, parameter :: n = 41
       real(wp), parameter :: et = 203.7_wp, h = 0.5_wp
-      character(*), parameter :: names(3) = [character(16) :: 'TABLE_LAGRANGE', 'TABLE_LAGRANGE_AV', 'TABLE_HERMITE']
+      character(*), parameter :: names(3) = [character(17) :: 'TABLE_LAGRANGE', 'TABLE_LAGRANGE_AV', 'TABLE_HERMITE']
       type(kernel_builder) :: kb
       real(wp) :: epochs(n), rots(3, 3, n), av(3, n), x9(9, 9), x6(6, 6), xp(6, 6), xm(6, 6), xp2(6, 6), xm2(6, 6)
       real(wp) :: d2(3, 3), c, s, th, w
@@ -875,6 +902,362 @@ contains
          table_angle = 4.0e-6_wp
       end select
    end function table_angle
+
+   !> CK frames of types 2 to 6 (a CK file, a type 1 SCLK kept in TDT with
+   !> 1000/1.001 ticks a second): a rotation about a fixed axis with a
+   !> constant angular acceleration (type 2: a constant rate). SXFORM2's 6x6
+   !> is SXFORM's to the last bit, and its d2R/dt2 is the analytic one, as
+   !> closely as each type interpolates (type 3: constant-rate rotation
+   !> between the instants, 1e-4; Chebyshev and Lagrange: 1e-8; type 2: 1e-11).
+   subroutine test_ck_frames()
+      character(*), parameter :: ck = 'test_accelerations.bc'
+      character(*), parameter :: names(5) = [character(8) :: 'CK_T2', 'CK_T3', 'CK_T4', 'CK_T5', 'CK_T6']
+      integer(ip), parameter :: codes(5) = [-77002_ip, -77003_ip, -77004_ip, -77005_ip, -77006_ip]
+      real(wp), parameter :: tols(5) = [1.0e-11_wp, 1.0e-4_wp, 1.0e-8_wp, 1.0e-8_wp, 1.0e-8_wp]
+      real(wp), parameter :: rate = 1.001_wp/1000  !! nominal seconds per tick
+      integer, parameter :: n = 41, nc = 12
+      real(wp) :: ets(n), ticks(n), q(4, n), av(3, n), q2(4, n), av2(3, n), pk(7, n)
+      real(wp) :: x9(9, 9), x6(6, 6), d2(3, 3), et, a, b, tk(nc), y(7, nc), cf(nc, 7)
+      real(wp), allocatable :: pkt4(:)
+      integer(ip) :: h, sizes(n), np4
+      integer :: k, j, m, i
+      call delete(ck)
+      call spice%pdpool('DELTET/DELTA_T_A', 1_ip, [32.184_wp])
+      call spice%pdpool('DELTET/K', 1_ip, [1.657e-3_wp])
+      call spice%pdpool('DELTET/EB', 1_ip, [1.671e-2_wp])
+      call spice%pdpool('DELTET/M', 2_ip, [6.239996_wp, 1.99096871e-7_wp])
+      call spice%pipool('SCLK_DATA_TYPE_77', 1_ip, [1_ip])
+      call spice%pipool('SCLK01_TIME_SYSTEM_77', 1_ip, [2_ip])
+      call spice%pipool('SCLK01_N_FIELDS_77', 1_ip, [2_ip])
+      call spice%pdpool('SCLK01_MODULI_77', 2_ip, [1.0e9_wp, 1000.0_wp])
+      call spice%pdpool('SCLK01_OFFSETS_77', 2_ip, [0.0_wp, 0.0_wp])
+      call spice%pipool('SCLK01_OUTPUT_DELIM_77', 1_ip, [1_ip])
+      call spice%pdpool('SCLK_PARTITION_START_77', 1_ip, [0.0_wp])
+      call spice%pdpool('SCLK_PARTITION_END_77', 1_ip, [1.0e15_wp])
+      call spice%pdpool('SCLK01_COEFFICIENTS_77', 3_ip, [0.0_wp, -1000.0_wp, 1.001_wp])
+      do k = 1, size(names)
+         call define_frame(trim(names(k)), codes(k), 3_ip, codes(k), -77_ip)
+      end do
+      call define_frame('CK_T1', -77001_ip, 3_ip, -77001_ip, -77_ip)
+      do k = 1, n
+         ets(k) = 10.0_wp*(k - 1)
+         call ctx%sce2c(-77_ip, ets(k), ticks(k))
+         call ck_pointing(ets(k), 2, q(:, k), av(:, k))
+         call ck_pointing(ets(k), 1, q2(:, k), av2(:, k))
+         pk(:, k) = [q(:, k), av(:, k)]
+      end do
+      call check(no_error('CK clock'), 'CK frames: the clock')
+      call ctx%ckopn(ck, 'accelerations', 0_ip, h)
+      ! type 2: constant rate (the second motion) in each interval
+      call ctx%ckw02(h, ticks(1), ticks(n), codes(1), 'J2000', 'type 2', int(n - 1, ip), ticks(1:n-1), &
+                     ticks(2:n), q2, av2, [(rate, k = 1, n - 1)])
+      call ctx%ckw01(h, ticks(1), ticks(n), -77001_ip, 'J2000', .true., 'type 1', int(n, ip), ticks, q, av)
+      call ctx%ckw03(h, ticks(1), ticks(n), codes(2), 'J2000', .true., 'type 3', int(n, ip), ticks, q, av, &
+                     1_ip, ticks(1:1))
+      ! type 4: Chebyshev series (degree NC - 1) of the quaternion and the
+      ! angular velocity over each 40 s, in ticks
+      allocate (pkt4(10*(9 + 7*nc)))
+      np4 = 0
+      m = 0
+      do k = 1, n - 4, 4
+         a = ticks(k)
+         b = ticks(k + 4)
+         do j = 1, nc
+            tk(j) = cos(acos(-1.0_wp)*(j - 0.5_wp)/nc)
+            call ctx%sct2e(-77_ip, (a + b)/2 + tk(j)*(b - a)/2, et)
+            call ck_pointing(et, 2, y(1:4, j), y(5:7, j))
+         end do
+         do i = 0, nc - 1
+            cf(i + 1, :) = 0.0_wp
+            do j = 1, nc
+               cf(i + 1, :) = cf(i + 1, :) + y(:, j)*cos(i*acos(tk(j)))
+            end do
+            cf(i + 1, :) = cf(i + 1, :)*2/nc
+         end do
+         cf(1, :) = cf(1, :)/2
+         np4 = np4 + 1
+         sizes(np4) = 2 + 7 + 7*nc
+         pkt4(m + 1:m + sizes(np4)) = [(a + b)/2, (b - a)/2, (real(nc, wp), j = 1, 7), reshape(cf, [7*nc])]
+         m = m + sizes(np4)
+      end do
+      call ctx%ckw04b(h, ticks(1), codes(3), 'J2000', .true., 'type 4')
+      call ctx%ckw04a(h, np4, sizes, pkt4, [(ticks(4*(k - 1) + 1), k = 1, np4)])
+      call ctx%ckw04e(h, ticks(4*np4 + 1))
+      call ctx%ckw05(h, 3_ip, 7_ip, ticks(1), ticks(n), codes(4), 'J2000', .true., 'type 5', int(n, ip), ticks, &
+                     reshape(pk, [7*n]), rate, 1_ip, ticks(1:1))
+      call ctx%ckw06(h, codes(5), 'J2000', .true., ticks(1), ticks(n), 'type 6', 1_ip, [int(n, ip)], [3_ip], &
+                     [7_ip], reshape(pk, [7*n]), [rate], ticks, [ticks(1), ticks(n)], .false.)
+      call ctx%ckcls(h)
+      call check(no_error('write the CK'), 'CK frames: write the CK')
+      call spice%furnsh(ck)
+      et = 203.7_wp
+      do k = 1, size(names)
+         call ctx%sxform2(trim(names(k)), 'J2000', et, x9)
+         call ctx%sxform(trim(names(k)), 'J2000', et, x6)
+         call check(no_error('sxform2 ' // trim(names(k))) .and. all(x9(1:6, 1:6) == x6), &
+                    trim(names(k)) // ': sxform2''s 6x6 is SXFORM''s')
+         d2 = ck_d2(et, merge(1, 2, k == 1))
+         if (reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9])) > tols(k)) &
+            print '(2a, es10.2)', trim(names(k)), ': ', reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9]))
+         call check(reldiff(reshape(x9(7:9, 1:3), [9]), reshape(d2, [9])) < tols(k), &
+                    trim(names(k)) // ': d2R/dt2')
+      end do
+      ! type 1 (discrete pointing): a rotation and angular velocity at the
+      ! instants, no angular acceleration
+      call ctx%sxform('CK_T1', 'J2000', ets(21), x6)
+      call check(no_error('sxform CK_T1'), 'CK type 1: SXFORM at an instant')
+      call ctx%sxform2('CK_T1', 'J2000', ets(21), x9)
+      call check(short_error() == 'SPICE(NOACCELERATION)', 'CK type 1: no acceleration')
+      call spice%unload(ck)
+      call delete(ck)
+   end subroutine test_ck_frames
+
+   !> The CK test's motion (K = 1: a constant rate; 2: and a constant
+   !> angular acceleration) about a fixed axis: the angle and its first and
+   !> second derivatives at ET.
+   pure function ck_angle(et, k) result(th)
+      real(wp), intent(in) :: et  !! the epoch
+      integer, intent(in) :: k  !! the motion
+      real(wp) :: th(0:2)  !! the angle and its derivatives
+      th = [0.2_wp + 1.0e-3_wp*et, 1.0e-3_wp, 0.0_wp]
+      if (k == 2) th = th + [2.0e-6_wp*et**2, 4.0e-6_wp*et, 4.0e-6_wp]
+   end function ck_angle
+
+   !> The axis of the CK test's motion, and its cross-product matrix.
+   pure function ck_axis() result(kx)
+      real(wp) :: kx(3, 3)  !! [a x]
+      real(wp) :: ax(3)
+      ax = [1.0_wp, 2.0_wp, 3.0_wp]/sqrt(14.0_wp)
+      kx = reshape([0.0_wp, ax(3), -ax(2), -ax(3), 0.0_wp, ax(1), ax(2), -ax(1), 0.0_wp], [3, 3])
+   end function ck_axis
+
+   !> The rotation from the CK test's frame to J2000 (Rodrigues).
+   pure function ck_rotation(et, k) result(r)
+      real(wp), intent(in) :: et  !! the epoch
+      integer, intent(in) :: k  !! the motion
+      real(wp) :: r(3, 3)  !! the rotation
+      real(wp) :: th(0:2), kx(3, 3)
+      integer :: i
+      th = ck_angle(et, k)
+      kx = ck_axis()
+      r = sin(th(0))*kx + (1 - cos(th(0)))*matmul(kx, kx)
+      do i = 1, 3
+         r(i, i) = r(i, i) + 1
+      end do
+   end function ck_rotation
+
+   !> The CK test's d2R/dt2 (frame to J2000): (th'' K + th'^2 K^2) R.
+   pure function ck_d2(et, k) result(d2)
+      real(wp), intent(in) :: et  !! the epoch
+      integer, intent(in) :: k  !! the motion
+      real(wp) :: d2(3, 3)  !! the second derivative
+      real(wp) :: th(0:2), kx(3, 3)
+      th = ck_angle(et, k)
+      kx = ck_axis()
+      d2 = matmul(th(2)*kx + th(1)**2*matmul(kx, kx), ck_rotation(et, k))
+   end function ck_d2
+
+   !> The CK test's pointing at ET: the quaternion of the C-matrix (J2000
+   !> to the frame) and the angular velocity (rad/s, in J2000).
+   subroutine ck_pointing(et, k, q, av)
+      real(wp), intent(in) :: et  !! the epoch
+      integer, intent(in) :: k  !! the motion
+      real(wp), intent(out) :: q(4)  !! the quaternion
+      real(wp), intent(out) :: av(3)  !! the angular velocity
+      real(wp) :: th(0:2), c(3, 3)
+      c = transpose(ck_rotation(et, k))
+      call ctx%m2q(c, q)
+      th = ck_angle(et, k)
+      av = th(1)*[1.0_wp, 2.0_wp, 3.0_wp]/sqrt(14.0_wp)
+   end subroutine ck_pointing
+
+   !> The bodies of the light time tests (type 13, 41 states each): the
+   !> Earth around the barycenter (a circle of 1.5e8 km, period about a
+   !> year) and body 3301 around it (1e9 km, so a light time near 3300 s).
+   subroutine write_barycentric(h)
+      integer(ip), intent(in) :: h  !! the SPK being written
+      integer, parameter :: n = 41
+      real(wp) :: ep(n), se(6, n), sf(6, n)
+      integer :: k
+      do k = 1, n
+         ep(k) = t0 + (t1 - t0)*(k - 1)/(n - 1)
+         se(:, k) = circle(1.5e8_wp, 2.0e-7_wp, 0.3_wp, ep(k))
+         sf(:, k) = circle(1.0e9_wp, 3.0e-8_wp, -0.2_wp, ep(k))
+      end do
+      call ctx%spkw13(h, 399_ip, 0_ip, 'J2000', t0, t1, 'Earth', 7_ip, int(n, ip), se, ep)
+      call ctx%spkw13(h, 3301_ip, 0_ip, 'J2000', t0, t1, 'far body', 7_ip, int(n, ip), sf, ep)
+   end subroutine write_barycentric
+
+   !> A circular orbit inclined by INC about X: the state at T.
+   pure function circle(r, w, inc, t) result(st)
+      real(wp), intent(in) :: r  !! the radius
+      real(wp), intent(in) :: w  !! the rate
+      real(wp), intent(in) :: inc  !! the inclination
+      real(wp), intent(in) :: t  !! the epoch
+      real(wp) :: st(6)  !! the state
+      st = [r*cos(w*t), r*sin(w*t)*cos(inc), r*sin(w*t)*sin(inc), &
+            -r*w*sin(w*t), r*w*cos(w*t)*cos(inc), r*w*cos(w*t)*sin(inc)]
+   end function circle
+
+   !> Light time corrections (LT, CN, XLT, XCN): SPKACC's state is
+   !> SPKEZR's to the last bit, and its acceleration a central difference of
+   !> SPKEZR's velocity (Richardson), for a near target (body 2013) and a
+   !> far one (3301), in J2000, a PCK frame centered on the observer, and a
+   !> rotating frame centered on body 3301 (SPKEZ's three branches for the
+   !> frame's light time); prepared queries give SPKACC's results. Stellar
+   !> aberration: SPICE(NOACCELERATION).
+   subroutine test_light_time()
+      character(*), parameter :: corrs(4) = [character(4) :: 'LT', 'CN', 'XLT', 'XCN']
+      character(*), parameter :: frames(3) = [character(9) :: 'J2000', 'IAU_EARTH', 'PROG_FAR']
+      character(*), parameter :: targs(2) = [character(4) :: '2013', '3301']
+      real(wp), parameter :: et = 2.1e5_wp
+      type(frame_procedure) :: f
+      type(state_query) :: q
+      real(wp) :: st(9), s6(6), a(3), lt, lt2, worst, h
+      integer :: i, j, k
+      logical :: same
+      f%f => prog_rot
+      f%transform2_f => prog_rot9
+      call spice%add_frame('PROG_FAR', 3000031_ip, 3301_ip, f)
+      worst = 0.0_wp
+      same = .true.
+      do i = 1, size(corrs)
+         do j = 1, size(frames)
+            do k = 1, size(targs)
+               call ctx%spkacc(trim(targs(k)), et, trim(frames(j)), trim(corrs(i)), 'EARTH', st, lt)
+               call ctx%spkezr(trim(targs(k)), et, trim(frames(j)), trim(corrs(i)), 'EARTH', s6, lt2)
+               if (.not. no_error('spkacc ' // trim(corrs(i)) // ' ' // trim(frames(j)))) then
+                  same = .false.
+                  cycle
+               end if
+               same = same .and. all(st(1:6) == s6) .and. lt == lt2
+               ! the step: wide in J2000 (the barycentric positions' rounding,
+               ! about 1e-12 km/s, over small accelerations), narrower in the
+               ! rotating frames (their truncation error)
+               h = merge(200.0_wp, 50.0_wp, frames(j) == 'J2000')
+               a = (4*ldiff(trim(targs(k)), et, trim(frames(j)), trim(corrs(i)), h/2) &
+                    - ldiff(trim(targs(k)), et, trim(frames(j)), trim(corrs(i)), h))/3
+               if (reldiff(st(7:9), a) > 1.0e-7_wp) print '(6a, es10.2)', 'light time: ', trim(targs(k)), ' ', &
+                  trim(frames(j)), ' ', trim(corrs(i)), reldiff(st(7:9), a)
+               worst = max(worst, reldiff(st(7:9), a))
+               ! the prepared query
+               call ctx%prepare_state(q, trim(targs(k)), 'EARTH', trim(frames(j)), trim(corrs(i)))
+               call ctx%query_state(q, et, s6, lt2, a)
+               same = same .and. all(s6 == st(1:6)) .and. all(a == st(7:9)) .and. lt2 == lt
+            end do
+         end do
+      end do
+      call check(same, 'light time: SPKEZR''s states, the queries SPKACC''s results')
+      call check(worst < 1.0e-7_wp, 'light time: the acceleration (a central difference)')
+      call ctx%spkacc('3301', et, 'J2000', 'LT+S', 'EARTH', st, lt)
+      call check(short_error() == 'SPICE(NOACCELERATION)', 'light time: stellar aberration')
+      call ctx%prepare_state(q, '3301', 'EARTH', 'J2000', 'CN+S')
+      call ctx%query_state(q, et, s6, lt2, a)
+      call check(short_error() == 'SPICE(NOACCELERATION)', 'light time: stellar aberration (query)')
+   end subroutine test_light_time
+
+   !> A central difference of SPKEZR's corrected velocity (observer: the
+   !> Earth).
+   function ldiff(targ, et, frame, corr, hh) result(d)
+      character(*), intent(in) :: targ  !! the target
+      real(wp), intent(in) :: et  !! the epoch
+      character(*), intent(in) :: frame  !! the frame
+      character(*), intent(in) :: corr  !! the aberration correction
+      real(wp), intent(in) :: hh  !! the half step
+      real(wp) :: d(3)  !! the difference
+      real(wp) :: sp(6), sm(6), l
+      call ctx%spkezr(targ, et + hh, frame, corr, 'EARTH', sp, l)
+      call ctx%spkezr(targ, et - hh, frame, corr, 'EARTH', sm, l)
+      d = (sp(4:6) - sm(4:6))/(2*hh)
+   end function ldiff
+
+   !> Constant-position and constant-velocity observers and targets
+   !> (SPKCPOA, SPKCVOA, SPKCPTA, SPKCVTA): a station fixed in IAU_EARTH
+   !> (and one moving uniformly in it) observing bodies 2013 and 3301, and
+   !> a landmark fixed in IAU_EARTH (and one moving) seen from them. The
+   !> states are SPKCPO's, SPKCVO's, SPKCPT's and SPKCVT's to the last bit;
+   !> the accelerations central differences of their velocities, for the
+   !> corrections NONE, LT, CN and XCN, the three evaluation loci, and the
+   !> output frames J2000 and IAU_EARTH.
+   subroutine test_constant_states()
+      character(*), parameter :: corrs(4) = [character(4) :: 'NONE', 'LT', 'CN', 'XCN']
+      character(*), parameter :: loci(3) = [character(8) :: 'OBSERVER', 'TARGET', 'CENTER']
+      character(*), parameter :: frames(2) = [character(9) :: 'J2000', 'IAU_EARTH']
+      character(*), parameter :: bodies(2) = [character(4) :: '2013', '3301']
+      real(wp), parameter :: et = 2.1e5_wp
+      real(wp), parameter :: pos(3) = [4000.0_wp, 3000.0_wp, 3500.0_wp], vel(3) = [0.1_wp, -0.2_wp, 0.05_wp]
+      real(wp) :: st(9), s6(6), a(3), sp(6), sm(6), sp2(6), sm2(6), lt, lt2, h, worst
+      integer :: i, j, k, b, m
+      logical :: same
+      same = .true.
+      worst = 0.0_wp
+      do m = 1, 4
+         do i = 1, size(corrs)
+            do j = 1, size(loci)
+               do k = 1, size(frames)
+                  do b = 1, size(bodies)
+                     h = merge(200.0_wp, 50.0_wp, frames(k) == 'J2000')
+                     call evaluate(m, trim(corrs(i)), trim(loci(j)), trim(frames(k)), trim(bodies(b)), et, &
+                                   st, s6, lt, lt2)
+                     if (.not. no_error('constant states')) then
+                        same = .false.
+                        cycle
+                     end if
+                     same = same .and. all(st(1:6) == s6) .and. lt == lt2
+                     call evaluate(m, trim(corrs(i)), trim(loci(j)), trim(frames(k)), trim(bodies(b)), et + h, sp=sp)
+                     call evaluate(m, trim(corrs(i)), trim(loci(j)), trim(frames(k)), trim(bodies(b)), et - h, sp=sm)
+                     call evaluate(m, trim(corrs(i)), trim(loci(j)), trim(frames(k)), trim(bodies(b)), et + h/2, sp=sp2)
+                     call evaluate(m, trim(corrs(i)), trim(loci(j)), trim(frames(k)), trim(bodies(b)), et - h/2, sp=sm2)
+                     a = (4*(sp2(4:6) - sm2(4:6))/h - (sp(4:6) - sm(4:6))/(2*h))/3
+                     if (reldiff(st(7:9), a) > 1.0e-7_wp) print '(a, i0, 8a, es10.2)', 'constant states ', m, ' ', &
+                        trim(corrs(i)), ' ', trim(loci(j)), ' ', trim(frames(k)), ' ', trim(bodies(b)), reldiff(st(7:9), a)
+                     worst = max(worst, reldiff(st(7:9), a))
+                  end do
+               end do
+            end do
+         end do
+      end do
+      call check(same, 'constant states: SPKCPO''s, SPKCVO''s, SPKCPT''s and SPKCVT''s states')
+      call check(worst < 1.0e-7_wp, 'constant states: the accelerations (central differences)')
+      call ctx%spkcpoa('3301', et, 'J2000', 'OBSERVER', 'LT+S', pos, 'EARTH', 'IAU_EARTH', st, lt)
+      call check(short_error() == 'SPICE(NOACCELERATION)', 'constant states: stellar aberration')
+   end subroutine test_constant_states
+
+      !> One routine of [[test_constant_states]] (M: 1 SPKCPOA, 2 SPKCVOA,
+      !> 3 SPKCPTA, 4 SPKCVTA) at T: the state and acceleration (ST, LT),
+      !> the original's state (S6, LT6), or only the original's state (SP).
+      subroutine evaluate(m, c, r, f, o, t, st, s6, lt, lt6, sp)
+         real(wp), parameter :: pos(3) = [4000.0_wp, 3000.0_wp, 3500.0_wp], vel(3) = [0.1_wp, -0.2_wp, 0.05_wp]
+         integer, intent(in) :: m  !! the routine
+         character(*), intent(in) :: c  !! the aberration correction
+         character(*), intent(in) :: r  !! the evaluation locus
+         character(*), intent(in) :: f  !! the output frame
+         character(*), intent(in) :: o  !! the body
+         real(wp), intent(in) :: t  !! the epoch
+         real(wp), intent(out), optional :: st(9)  !! the state and acceleration
+         real(wp), intent(out), optional :: s6(6)  !! the original's state
+         real(wp), intent(out), optional :: lt  !! the light time
+         real(wp), intent(out), optional :: lt6  !! the original's
+         real(wp), intent(out), optional :: sp(6)  !! the original's state, alone
+         real(wp) :: x(6), l
+         select case (m)
+         case (1)
+            if (present(st)) call ctx%spkcpoa(o, t, f, r, c, pos, 'EARTH', 'IAU_EARTH', st, lt)
+            call ctx%spkcpo(o, t, f, r, c, pos, 'EARTH', 'IAU_EARTH', x, l)
+         case (2)
+            if (present(st)) call ctx%spkcvoa(o, t, f, r, c, [pos, vel], 1.0e5_wp, 'EARTH', 'IAU_EARTH', st, lt)
+            call ctx%spkcvo(o, t, f, r, c, [pos, vel], 1.0e5_wp, 'EARTH', 'IAU_EARTH', x, l)
+         case (3)
+            if (present(st)) call ctx%spkcpta(pos, 'EARTH', 'IAU_EARTH', t, f, r, c, o, st, lt)
+            call ctx%spkcpt(pos, 'EARTH', 'IAU_EARTH', t, f, r, c, o, x, l)
+         case default
+            if (present(st)) call ctx%spkcvta([pos, vel], 1.0e5_wp, 'EARTH', 'IAU_EARTH', t, f, r, c, o, st, lt)
+            call ctx%spkcvt([pos, vel], 1.0e5_wp, 'EARTH', 'IAU_EARTH', t, f, r, c, o, x, l)
+         end select
+         if (present(s6)) s6 = x
+         if (present(lt6)) lt6 = l
+         if (present(sp)) sp = x
+      end subroutine evaluate
 
    !> The 9x9 identity.
    pure function identity9() result(x)

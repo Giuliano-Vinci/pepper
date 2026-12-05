@@ -1344,12 +1344,20 @@ int pepper_spkcls(void *ctx, int handle);
 int pepper_spkcov(void *ctx, const char *spkfnm, int idcode, double *cover);
 /* spkcpo: Return the state of a specified target relative to an "observer," where the observer has constant position in a specified reference frame. */
 int pepper_spkcpo(void *ctx, const char *target, double et, const char *outref, const char *refloc, const char *abcorr, const double *obspos, const char *obsctr, const char *obsref, double *state, double *lt);
+/* spkcpoa: The state and acceleration of a target body relative to an observer at a constant position relative to a center of motion (PEPPER): [[spkcpo]] extended with the acceleration ([[spkcvoa]] with zero velocity). */
+int pepper_spkcpoa(void *ctx, const char *target, double et, const char *outref, const char *refloc, const char *abcorr, const double *obspos, const char *obsctr, const char *obsref, double *state, double *lt);
 /* spkcpt: Return the state, relative to a specified observer, of a target having constant position in a specified reference frame. */
 int pepper_spkcpt(void *ctx, const double *trgpos, const char *trgctr, const char *trgref, double et, const char *outref, const char *refloc, const char *abcorr, const char *obsrvr, double *state, double *lt);
+/* spkcpta: The state and acceleration of a target at a constant position relative to a center of motion, relative to an observing body (PEPPER): [[spkcpt]] extended with the acceleration ([[spkcvta]] with zero velocity). */
+int pepper_spkcpta(void *ctx, const double *trgpos, const char *trgctr, const char *trgref, double et, const char *outref, const char *refloc, const char *abcorr, const char *obsrvr, double *state, double *lt);
 /* spkcvo: Return the state of a specified target relative to an "observer," where the observer has constant velocity in a specified reference frame. */
 int pepper_spkcvo(void *ctx, const char *target, double et, const char *outref, const char *refloc, const char *abcorr, const double *obssta, double obsepc, const char *obsctr, const char *obsref, double *state, double *lt);
+/* spkcvoa: The state and acceleration of a target body relative to an observer moving with a constant velocity relative to a center of motion (PEPPER): [[spkcvo]] extended with the acceleration, as [[spkacci]] extends [[spkez]]. */
+int pepper_spkcvoa(void *ctx, const char *target, double et, const char *outref, const char *refloc, const char *abcorr, const double *obssta, double obsepc, const char *obsctr, const char *obsref, double *state, double *lt);
 /* spkcvt: Return the state, relative to a specified observer, of a target having constant velocity in a specified reference frame. */
 int pepper_spkcvt(void *ctx, const double *trgsta, double trgepc, const char *trgctr, const char *trgref, double et, const char *outref, const char *refloc, const char *abcorr, const char *obsrvr, double *state, double *lt);
+/* spkcvta: The state and acceleration of a target moving with a constant velocity relative to a center of motion, relative to an observing body (PEPPER): [[spkcvt]] extended with the acceleration, as [[spkcvoa]] extends [[spkcvo]]. */
+int pepper_spkcvta(void *ctx, const double *trgsta, double trgepc, const char *trgctr, const char *trgref, double et, const char *outref, const char *refloc, const char *abcorr, const char *obsrvr, double *state, double *lt);
 /* spke01: Evaluate a single SPK data record from a segment of type 1 (Difference Lines). */
 int pepper_spke01(void *ctx, double et, const double *record, double *state);
 /* spke02: Evaluate a single data record from an PCK or SPK segment of type 2 (Chebyshev Polynomials, 3 components). */

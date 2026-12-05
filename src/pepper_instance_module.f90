@@ -1223,6 +1223,10 @@ module pepper_instance_module
       procedure, non_overridable :: spkezr
       procedure, non_overridable :: spkacc
       procedure, non_overridable :: spkacci
+      procedure, non_overridable :: spkcvoa
+      procedure, non_overridable :: spkcpoa
+      procedure, non_overridable :: spkcvta
+      procedure, non_overridable :: spkcpta
       procedure, non_overridable :: prepare_state
       procedure, non_overridable :: query_state_one
       procedure, non_overridable :: query_state_batch
@@ -3258,6 +3262,18 @@ module pepper_instance_module
          real(wp), intent(in) :: decpol  !! Declination of the pole of the reference plane
          real(wp), intent(out) :: state ( 6 )  !! State of the object described by EQEL.
       end subroutine eqncpv
+
+      module subroutine eqncpv_acc ( ctx, et, epoch, eqel, rapol, decpol, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Epoch in seconds past J2000 to find state
+         real(wp), intent(in) :: epoch  !! Epoch of elements in seconds past J2000
+         real(wp), intent(in) :: eqel ( 9 )  !! Array of equinoctial elements
+         real(wp), intent(in) :: rapol  !! Right Ascension of the pole of the reference plane
+         real(wp), intent(in) :: decpol  !! Declination of the pole of the reference plane
+         real(wp), intent(out) :: state ( 6 )  !! State of the object described by EQEL.
+         real(wp), intent(out), optional :: acc ( 3 )  !! (PEPPER) the acceleration: the derivative of STATE's velocity
+      end subroutine eqncpv_acc
 
       module subroutine edpnt ( ctx, p, a, b, c, ep )
          implicit none
@@ -7270,6 +7286,15 @@ module pepper_instance_module
          real(wp), intent(in) :: et  !! Ephemeris time, seconds past J2000.
       end subroutine scec01
 
+      module subroutine scec01_acc ( ctx, sc, et, sclkdp, dsclk )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: sc  !! NAIF spacecraft ID code.
+         real(wp), intent(out) :: sclkdp  !! Type 1 SCLK, encoded as continuous ticks since clock start.
+         real(wp), intent(in) :: et  !! Ephemeris time, seconds past J2000.
+         real(wp), intent(out), optional :: dsclk  !! (PEPPER) d(SCLKDP)/d(ET): ticks per TDB second
+      end subroutine scec01_acc
+
       module subroutine scty01 ( ctx, sc, clktyp )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7828,6 +7853,15 @@ module pepper_instance_module
          real(wp), intent(in) :: recin  ( * )  !! Data record.
          real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
       end subroutine spke17
+
+      module subroutine spke17_acc ( ctx, et, recin, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Target epoch.
+         real(wp), intent(in) :: recin  ( * )  !! Data record.
+         real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke17_acc
 
       module subroutine spke18 ( ctx, et, record, state )
          implicit none
@@ -8467,6 +8501,15 @@ module pepper_instance_module
          real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
       end subroutine spke15
 
+      module subroutine spke15_acc ( ctx, et, recin, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Target epoch.
+         real(wp), intent(in) :: recin  ( * )  !! Data record.
+         real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke15_acc
+
       module subroutine spkr10 ( ctx, handle, descr, et, record )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -8498,6 +8541,22 @@ module pepper_instance_module
          real(wp), intent(out) :: clkout  !! Output spacecraft clock time.
          logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
       end subroutine ckpfs
+
+      module subroutine ckpfs_acc ( ctx, handle, descr, sclkdp, tol, needav, cmat, av, clkout, found, davtk, hasdav )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: handle  !! CK file handle.
+         real(wp), intent(in) :: descr  ( *    )  !! Segment descriptor.
+         real(wp), intent(in) :: sclkdp  !! Spacecraft clock time.
+         real(wp), intent(in) :: tol  !! Time tolerance.
+         logical, intent(in) :: needav  !! .TRUE. when angular velocity data is requested.
+         real(wp), intent(out) :: cmat   ( 3, 3 )  !! C-matrix.
+         real(wp), intent(out) :: av     ( 3    )  !! Angular velocity vector.
+         real(wp), intent(out) :: clkout  !! Output spacecraft clock time.
+         logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
+         real(wp), intent(out) :: davtk  ( 3    )  !! the derivative of AV per tick (rad/s/tick)
+         logical, intent(out) :: hasdav  !! DAVTK is available
+      end subroutine ckpfs_acc
 
       module subroutine pckmat ( ctx, body, et, ref, tsipm, found )
          implicit none
@@ -8909,6 +8968,16 @@ module pepper_instance_module
          integer(ip), intent(out) :: ref  !! Frame ID of the base reference.
          logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
       end subroutine ckfxfm
+
+      module subroutine ckfxfm_acc ( ctx, inst, et, xform, ref, found )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: inst  !! Frame class ID (CK ID) of a CK frame.
+         real(wp), intent(in) :: et  !! Epoch measured in seconds past J2000 TDB.
+         real(wp), intent(out) :: xform  ( 9, 9 )  !! The 9x9 transformation from the CK frame to frame REF.
+         integer(ip), intent(out) :: ref  !! Frame ID of the base reference.
+         logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
+      end subroutine ckfxfm_acc
 
       recursive module subroutine spkpvn ( ctx, handle, descr, et, ref, state, center )
          implicit none
@@ -9779,6 +9848,124 @@ module pepper_instance_module
          real(wp), intent(out) :: dlt  !! Derivative of light time with respect to time.
       end subroutine spkltc
 
+      recursive module subroutine spkltc_acc ( ctx, targ, et, ref, abcorr, stobs, starg, lt, dlt, aobs, acc, ddlt, ltdot, pdot )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: targ  !! Target body.
+         real(wp), intent(in) :: et  !! Observer epoch.
+         character(*), intent(in) :: ref  !! Inertial reference frame of output state.
+         character(*), intent(in) :: abcorr  !! Aberration correction flag.
+         real(wp), intent(in) :: stobs  ( 6 )  !! State of the observer relative to the SSB.
+         real(wp), intent(out) :: starg  ( 6 )  !! State of target.
+         real(wp), intent(out) :: lt  !! One way light time between observer and target.
+         real(wp), intent(out) :: dlt  !! Derivative of light time with respect to time.
+         real(wp), intent(in), optional :: aobs ( 3 )  !! (PEPPER) the observer's acceleration relative to the SSB
+         real(wp), intent(out), optional :: acc ( 3 )  !! (PEPPER) the derivative of STARG's velocity
+         real(wp), intent(out), optional :: ddlt  !! (PEPPER) the derivative of DLT
+         real(wp), intent(out), optional :: ltdot  !! (PEPPER) the derivative of LT (as computed)
+         real(wp), intent(out), optional :: pdot ( 3 )  !! (PEPPER) the derivative of STARG's position (as computed)
+      end subroutine spkltc_acc
+
+      pure module subroutine ltc_acceleration ( s, p, vt, vo, at, ao, taud, dlt, acc, ddlt, pdot )
+         implicit none
+         real(wp), intent(in) :: s  !! +1 (transmission) or -1 (reception)
+         real(wp), intent(in) :: p(3)  !! the target's position relative to the observer
+         real(wp), intent(in) :: vt(3)  !! the target's velocity relative to the SSB, at tau
+         real(wp), intent(in) :: vo(3)  !! the observer's velocity relative to the SSB
+         real(wp), intent(in) :: at(3)  !! the target's acceleration relative to the SSB, at tau
+         real(wp), intent(in) :: ao(3)  !! the observer's acceleration relative to the SSB
+         real(wp), intent(in) :: taud  !! the rate of tau
+         real(wp), intent(in) :: dlt  !! SPKLTC's DLT
+         real(wp), intent(out) :: acc(3)  !! the derivative of the velocity
+         real(wp), intent(out) :: ddlt  !! the derivative of DLT
+         real(wp), intent(out) :: pdot(3)  !! the derivative of P
+      end subroutine ltc_acceleration
+
+      pure module subroutine lt_frame_acceleration ( x9, s, dltctr, ddltc, taud, st, a, pdot, acc )
+         implicit none
+         real(wp), intent(in) :: x9(9, 9)  !! the 9x9 transformation from J2000 at T
+         real(wp), intent(in) :: s  !! +1 (transmission) or -1 (reception)
+         real(wp), intent(in) :: dltctr  !! the derivative of the center's light time (SPKLTC's)
+         real(wp), intent(in) :: ddltc  !! its derivative
+         real(wp), intent(in) :: taud  !! dT/dt
+         real(wp), intent(in) :: st(6)  !! the J2000 state
+         real(wp), intent(in) :: a(3)  !! the derivative of its velocity
+         real(wp), intent(in) :: pdot(3)  !! the derivative of its position
+         real(wp), intent(out) :: acc(3)  !! the acceleration in the frame
+      end subroutine lt_frame_acceleration
+
+      recursive module subroutine no_stellar_acceleration ( ctx, abcorr )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: abcorr  !! the aberration correction
+      end subroutine no_stellar_acceleration
+
+      recursive module subroutine spkcvoa ( ctx, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, &
+                                            obsref, state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: target  !! Name of target ephemeris object.
+         real(wp), intent(in) :: et  !! Observation epoch.
+         character(*), intent(in) :: outref  !! Reference frame of output state.
+         character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+         character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         real(wp), intent(in) :: obssta ( 6 )  !! Observer state relative to center of motion.
+         real(wp), intent(in) :: obsepc  !! Epoch of observer state.
+         character(*), intent(in) :: obsctr  !! Center of motion of observer.
+         character(*), intent(in) :: obsref  !! Frame of observer state.
+         real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+         real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      end subroutine spkcvoa
+
+      recursive module subroutine spkcpoa ( ctx, target, et, outref, refloc, abcorr, obspos, obsctr, obsref, &
+                                            state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: target  !! Name of target ephemeris object.
+         real(wp), intent(in) :: et  !! Observation epoch.
+         character(*), intent(in) :: outref  !! Reference frame of output state.
+         character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+         character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         real(wp), intent(in) :: obspos ( 3 )  !! Observer position relative to center of motion.
+         character(*), intent(in) :: obsctr  !! Center of motion of observer.
+         character(*), intent(in) :: obsref  !! Frame of observer position.
+         real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+         real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      end subroutine spkcpoa
+
+      recursive module subroutine spkcvta ( ctx, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, &
+                                            obsrvr, state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: trgsta ( 6 )  !! Target state relative to center of motion.
+         real(wp), intent(in) :: trgepc  !! Epoch of target state.
+         character(*), intent(in) :: trgctr  !! Center of motion of target.
+         character(*), intent(in) :: trgref  !! Frame of target state.
+         real(wp), intent(in) :: et  !! Observation epoch.
+         character(*), intent(in) :: outref  !! Reference frame of output state.
+         character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+         character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         character(*), intent(in) :: obsrvr  !! Name of observing ephemeris object.
+         real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+         real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      end subroutine spkcvta
+
+      recursive module subroutine spkcpta ( ctx, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, &
+                                            state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: trgpos ( 3 )  !! Target position relative to center of motion.
+         character(*), intent(in) :: trgctr  !! Center of motion of target.
+         character(*), intent(in) :: trgref  !! Frame of target position.
+         real(wp), intent(in) :: et  !! Observation epoch.
+         character(*), intent(in) :: outref  !! Reference frame of output state.
+         character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+         character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         character(*), intent(in) :: obsrvr  !! Name of observing ephemeris object.
+         real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+         real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      end subroutine spkcpta
+
       module subroutine spks10 ( ctx, srchan, srcdsc, dsthan, dstdsc, dstsid )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -10013,7 +10200,7 @@ module pepper_instance_module
          integer(ip), intent(in) :: targ  !! Target body (ID code).
          real(wp), intent(in) :: et  !! Observer epoch (TDB seconds past J2000).
          character(*), intent(in) :: ref  !! Reference frame of the output state.
-         character(*), intent(in) :: abcorr  !! Aberration correction flag ('NONE').
+         character(*), intent(in) :: abcorr  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
          integer(ip), intent(in) :: obs  !! Observing body (ID code).
          real(wp), intent(out) :: state ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
          real(wp), intent(out) :: lt  !! One way light time between observer and target (s).
@@ -10025,7 +10212,7 @@ module pepper_instance_module
          character(*), intent(in) :: targ  !! Target body name (or ID code).
          real(wp), intent(in) :: et  !! Observer epoch (TDB seconds past J2000).
          character(*), intent(in) :: ref  !! Reference frame of the output state.
-         character(*), intent(in) :: abcorr  !! Aberration correction flag ('NONE').
+         character(*), intent(in) :: abcorr  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
          character(*), intent(in) :: obs  !! Observing body name (or ID code).
          real(wp), intent(out) :: state ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
          real(wp), intent(out) :: lt  !! One way light time between observer and target (s).

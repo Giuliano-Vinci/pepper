@@ -10796,6 +10796,19 @@ contains
       real(wp), intent(in) :: et  !! Target epoch.
       real(wp), intent(in) :: recin  ( * )  !! Data record.
       real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+      call spke17_acc ( ctx, et, recin, state )
+      end subroutine spke17
+
+      !> [[spke17]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present [[eqncpv_acc]]'s acceleration.
+      module subroutine spke17_acc ( ctx, et, recin, state, acc )
+      use pepper_kinds, only: wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Target epoch.
+      real(wp), intent(in) :: recin  ( * )  !! Data record.
+      real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
 
       real(wp) :: a
       real(wp) :: rapole
@@ -10855,13 +10868,13 @@ contains
 !     That's all for here, just plug the elements into the routine
 !     knows how to evaluate the equinoctial elements.
 !
-      call eqncpv ( ctx, et, epoch, recin(2), rapole, decpol, state )
+      call eqncpv_acc ( ctx, et, epoch, recin(2), rapole, decpol, state, acc )
 
 !
 !     That's all folks.  return.
 !
       return
-      end subroutine spke17
+      end subroutine spke17_acc
 
       !> Evaluate a single data record from a type 18 SPK segment.
       !>
@@ -25814,14 +25827,36 @@ contains
       !>
       !>-    SPICELIB Version 1.0.0, 15-NOV-1994 (WLT) (SS)
       module subroutine spke15 ( ctx, et, recin, state )
-      use pepper_kinds, only: ip, wp
-      use pepper_constants, only: dpr, pi, twopi
-      use pepper_math, only: vcrss, vdot, vhatip, vrotv, vsep
+      use pepper_kinds, only: wp
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
       real(wp), intent(in) :: et  !! Target epoch.
       real(wp), intent(in) :: recin  ( * )  !! Data record.
       real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+      call spke15_acc ( ctx, et, recin, state )
+      end subroutine spke15
+
+      !> [[spke15]] with the acceleration (PEPPER): the same state, to the
+      !> last bit, and with ACC present the derivative of the record's
+      !> velocity: SPKE15's velocity is the two-body velocity rotated by the
+      !> precession angles (their rates are not in it), so its derivative is
+      !> the two-body acceleration rotated the same way plus, for each
+      !> rotation, its rate times the axis crossed with the rotated velocity.
+      module subroutine spke15_acc ( ctx, et, recin, state, acc )
+      use pepper_kinds, only: ip, wp
+      use pepper_constants, only: dpr, pi, twopi
+      use pepper_math, only: vcrss, vdot, vhatip, vnorm, vrotv, vsep
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: et  !! Target epoch.
+      real(wp), intent(in) :: recin  ( * )  !! Data record.
+      real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      real(wp) :: atmp ( 3 )  !! (PEPPER)
+      real(wp) :: cr   ( 3 )  !! (PEPPER)
+      real(wp) :: dzdt  !! (PEPPER) the rate of Z
+      real(wp) :: dnoddt  !! (PEPPER) the rate of the node's rotation
+      real(wp) :: dperdt  !! (PEPPER) the rate of the periapsis' rotation
 
       real(wp) :: angle
       real(wp) :: cosinc
@@ -26047,6 +26082,10 @@ contains
 !
       dt = et - epoch
       call prop2b ( ctx, gm, state0, dt, state )
+!
+!     PEPPER: the two-body acceleration; the precession's terms below.
+!
+      if ( present(acc) ) acc = ( -gm / vnorm(state(1:3))**3 ) * state(1:3)
 
 !
 !     If called for, handle precession needed due to the J2 term.  Note
@@ -26094,6 +26133,15 @@ contains
          z      = ta * 1.5_wp * oj2 *(rpl/p)**2
          dnode  = -z * cosinc
          dperi  =  z * ( 2.5_wp*cosinc**2 - 0.5_wp )
+!
+!        PEPPER: the rates of the rotations, from the rate of the true
+!        anomaly, sqrt(GM P)/r^2 (r of the two-body state).
+!
+         if ( present(acc) ) then
+            dzdt   = dsqrt( gm*p ) / vdot( state, state ) * 1.5_wp * oj2 *(rpl/p)**2
+            dnoddt = -dzdt * cosinc
+            dperdt =  dzdt * ( 2.5_wp*cosinc**2 - 0.5_wp )
+         end if
 
 !
 !        Precess the periapsis by rotating the state vector about the
@@ -26104,6 +26152,14 @@ contains
             call vrotv ( state(1), tp, dperi, tmpsta(1) )
             call vrotv ( state(4), tp, dperi, tmpsta(4) )
             state = tmpsta
+!
+!           PEPPER: d/dt (R v) = R a + (dperi/dt) TP x (R v).
+!
+            if ( present(acc) ) then
+               call vrotv ( acc, tp, dperi, atmp )
+               call vcrss ( tp, state(4), cr )
+               acc = atmp + dperdt*cr
+            end if
 
          end if
 
@@ -26116,6 +26172,11 @@ contains
             call vrotv ( state,    pv, dnode, tmpsta(1) )
             call vrotv ( state(4), pv, dnode, tmpsta(4) )
             state = tmpsta
+            if ( present(acc) ) then
+               call vrotv ( acc, pv, dnode, atmp )
+               call vcrss ( pv, state(4), cr )
+               acc = atmp + dnoddt*cr
+            end if
 
          end if
 
@@ -26131,7 +26192,7 @@ contains
 !     That's all folks.  return.
 !
       return
-      end subroutine spke15
+      end subroutine spke15_acc
 
       !> Read a single SPK data record from a segment of type 10
       !> (NORAD two line element sets).
@@ -26941,6 +27002,106 @@ contains
 
       return
       end subroutine ckpfs
+
+      !> [[ckpfs]] with the angular acceleration (PEPPER): CMAT, AV, CLKOUT
+      !> and FOUND are CKPFS's (the same readers and evaluators), and DAVTK
+      !> is the derivative of the angular velocity per tick of SCLK, the
+      !> interpolation's: zero for type 2 (a constant rate in each
+      !> interval); the slope of the linearly interpolated angular velocity
+      !> for type 3; the derivative of the angular velocity's Chebyshev series
+      !> for type 4; [[cke05_acc]]'s for types 5 and 6. HASDAV is false where
+      !> the data has none: type 1 (discrete pointing), and a type 3
+      !> pointing instance alone in its interval.
+      module subroutine ckpfs_acc ( ctx, handle, descr, sclkdp, tol, needav, cmat, av, clkout, found, davtk, hasdav )
+      use pepper_kinds, only: ip, wp
+      use pepper_math, only: chbint
+      use pepper_inc_ckparam
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: handle  !! CK file handle.
+      real(wp), intent(in) :: descr  ( *    )  !! Segment descriptor.
+      real(wp), intent(in) :: sclkdp  !! Spacecraft clock time.
+      real(wp), intent(in) :: tol  !! Time tolerance.
+      logical, intent(in) :: needav  !! .TRUE. when angular velocity data is requested.
+      real(wp), intent(out) :: cmat   ( 3, 3 )  !! C-matrix.
+      real(wp), intent(out) :: av     ( 3    )  !! Angular velocity vector.
+      real(wp), intent(out) :: clkout  !! Output spacecraft clock time.
+      logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
+      real(wp), intent(out) :: davtk  ( 3    )  !! the derivative of AV per tick (rad/s/tick)
+      logical, intent(out) :: hasdav  !! DAVTK is available
+      integer(ip) :: icd    ( nic    )
+      integer(ip) :: ideg   ( qavsiz )
+      integer(ip) :: type
+      integer(ip) :: i
+      integer(ip) :: basadd
+      real(wp) :: dcd    ( ndc    )
+      real(wp) :: record ( ckmrsz )
+      real(wp) :: dav    ( 3      )
+      real(wp) :: p
+      found  = .false.
+      davtk  = 0.0_wp
+      hasdav = .false.
+      if ( ctx%failed() ) return
+      call dafus ( ctx, descr, ndc, nic, dcd, icd )
+      type = icd( 3 )
+      if ( type == 1 ) then
+         call ckr01 ( ctx, handle, descr, sclkdp, tol, needav, record, found )
+         if ( found ) call cke01 ( ctx, needav, record, cmat, av, clkout )
+      else if ( type == 2 ) then
+         call ckr02 ( ctx, handle, descr, sclkdp, tol, record, found )
+         if ( found ) then
+            call cke02 ( ctx, needav, record, cmat, av, clkout )
+            hasdav = needav
+         end if
+      else if ( type == 3 ) then
+         call ckr03 ( ctx, handle, descr, sclkdp, tol, needav, record, found )
+         if ( found ) then
+            call cke03 ( ctx, needav, record, cmat, av, clkout )
+            if ( needav .and. record(9) /= record(1) ) then
+               davtk  = ( record(14:16) - record(6:8) ) / ( record(9) - record(1) )
+               hasdav = .true.
+            end if
+         end if
+      else if ( type == 4 ) then
+         call ckr04 ( ctx, handle, descr, sclkdp, tol, needav, record, found )
+         if ( found ) then
+            call cke04 ( ctx, needav, record, cmat, av, clkout )
+            if ( needav ) then
+               do i = 1, qavsiz
+                  ideg( i ) = int( record( 3 + i ) )
+               end do
+               basadd = ck4sft + 1
+               do i = 1, qsiz
+                  basadd = basadd + ideg( i )
+               end do
+               do i = qsiz + 1, qavsiz
+                  call chbint ( record( basadd ), ideg( i ) - 1, record( 2 ), record( 1 ), p, davtk( i - qsiz ) )
+                  basadd = basadd + ideg( i )
+               end do
+               hasdav = .true.
+            end if
+         end if
+      else if ( type == 5 .or. type == 6 ) then
+         if ( type == 5 ) then
+            call ckr05 ( ctx, handle, descr, sclkdp, tol, needav, record, found )
+         else
+            call ckr06 ( ctx, handle, descr, sclkdp, tol, needav, record, found )
+         end if
+         if ( found ) then
+!
+!           CKE06 is CKE05 on the record CKR06 makes; DAV is per second
+!           of the record's nominal rate (RECORD(4), seconds per tick).
+!
+            call cke05_acc ( ctx, needav, record, cmat, av, clkout, dav )
+            davtk  = dav*record(4)
+            hasdav = needav
+         end if
+      end if
+      if ( ctx%failed() ) then
+         found  = .false.
+         hasdav = .false.
+      end if
+      end subroutine ckpfs_acc
 
       !> Return the name of an inertial reference frame and the 6 x 6
       !> state transformation matrix from that frame to the body fixed

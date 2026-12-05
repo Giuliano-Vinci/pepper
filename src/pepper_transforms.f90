@@ -2366,11 +2366,13 @@ contains
          call zzswfxfm ( ctx, infrm, et, 9, xform, outfrm, found )
       else if ( type == prgmtc ) then
          call provided_transform2 ( ctx, infrm, et, xform, outfrm, found )
+      else if ( type == ck ) then
+         call ckfxfm_acc ( ctx, typeid, et, xform, outfrm, found )
       else
          call frmnam ( ctx, infrm, name )
          call ctx%setmsg ( 'The frame # (ID code #) is of class #, whose ' &
          //            'orientation has no second derivative in PEPPER ' &
-         //            '(only inertial, PCK, TK, switch and programmatic ' &
+         //            '(only inertial, PCK, TK, CK, switch and programmatic ' &
          //            'frames whose provider has transform2 have one): ' &
          //            'no acceleration can be given in or through it.' )
          call ctx%errch  ( '#', name )

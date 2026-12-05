@@ -145,7 +145,8 @@ contains
    !> result, to the last bit. Bound as the generic `query_state`.
    !>
    !> With ACC, also the acceleration: [[spkacc]]'s, to the last bit, on the
-   !> fast path (aberration correction 'NONE' only; [[spkacc]]'s errors).
+   !> fast path (corrections without stellar aberration; [[spkacc]]'s
+   !> errors).
    recursive module subroutine query_state_one ( ctx, q, et, state, lt, acc )
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
@@ -155,6 +156,7 @@ contains
       real(wp), intent(out) :: lt  !! the one-way light time between them
       real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2)
       real(wp) :: dlt
+      real(wp) :: ssbobs(6), aobs(3), pdot(3), ssblt, ddlt, ltdot
       if ( ctx%failed() ) return
       if ( .not. q%prepared ) then
          call ctx%setmsg ( 'The state query has not been prepared ' &
@@ -163,15 +165,24 @@ contains
          return
       end if
       if ( present(acc) ) then
-         if ( .not. q%geometric ) then
+         if ( q%usestl .or. q%fallback ) then
             call ctx%setmsg ( 'The aberration correction # is not available ' &
-            //            'for accelerations: only ''NONE'' is.' )
+            //            'for accelerations (stellar aberration needs the ' &
+            //            'observer''s jerk): NONE, LT, CN, XLT and XCN are.' )
             call ctx%errch  ( '#', q%abcorr )
             call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
             return
          end if
          if ( q%nsegs > max_cached_segments ) q%nsegs = 0
-         call fast_geo ( ctx, q, q%target, et, q%frame, q%frame_name, q%observer, state, lt, acc )
+         if ( q%geometric ) then
+            call fast_geo ( ctx, q, q%target, et, q%frame, q%frame_name, q%observer, state, lt, acc )
+         else if ( q%inertial ) then
+            call fast_geo ( ctx, q, q%observer, et, q%frame, q%frame_name, ssb, ssbobs, ssblt, aobs )
+            call fast_ltc ( ctx, q, q%target, et, q%frame, q%frame_name, ssbobs, state, lt, dlt, &
+                            aobs, acc, ddlt, ltdot, pdot )
+         else
+            call fast_noninertial ( ctx, q, et, state, lt, acc )
+         end if
          return
       end if
       if ( q%nsegs > max_cached_segments ) q%nsegs = 0
@@ -968,7 +979,7 @@ contains
 
    !> The light-time corrected state of TARG relative to an observer whose
    !> state relative to the solar system barycenter is STOBS: SPKLTC.
-   recursive subroutine fast_ltc ( ctx, q, targ, et, refid, refname, stobs, starg, lt, dlt )
+   recursive subroutine fast_ltc ( ctx, q, targ, et, refid, refname, stobs, starg, lt, dlt, aobs, acc, ddlt, ltdot, pdot )
       use pepper_constants, only: clight
       use pepper_math, only: vdot, vnorm
       class(pepper_context), intent(inout) :: ctx  !! the context
@@ -981,6 +992,15 @@ contains
       real(wp), intent(out) :: starg(6)  !! the state of the target relative to the observer
       real(wp), intent(out) :: lt  !! the one-way light time
       real(wp), intent(out) :: dlt  !! its derivative
+      real(wp), intent(in), optional :: aobs(3)  !! the observer's acceleration relative to the barycenter
+      real(wp), intent(out), optional :: acc(3)  !! the derivative of STARG's velocity ([[spkltc_acc]])
+      real(wp), intent(out), optional :: ddlt  !! the derivative of DLT
+      real(wp), intent(out), optional :: ltdot  !! the derivative of LT (as computed)
+      real(wp), intent(out), optional :: pdot(3)  !! the derivative of STARG's position (as computed)
+      real(wp) :: atrg(3)
+      real(wp) :: ltd
+      real(wp) :: taud
+      logical :: wantacc
       real(wp), parameter :: tol = 1.0e-10_wp
       real(wp), parameter :: cnvlim = 1.0e-17_wp
       integer(ip), parameter :: maxitr = 5
@@ -997,17 +1017,35 @@ contains
       integer(ip) :: ltsign
       integer(ip) :: numitr
       if ( ctx%failed() ) return
-      call fast_geo ( ctx, q, targ, et, refid, refname, ssb, ssbtrg, ssblt )
+      wantacc = present(acc)
+      if ( wantacc ) then
+         call fast_geo ( ctx, q, targ, et, refid, refname, ssb, ssbtrg, ssblt, atrg )
+      else
+         call fast_geo ( ctx, q, targ, et, refid, refname, ssb, ssbtrg, ssblt )
+      end if
       if ( ctx%failed() ) return
       starg = ssbtrg - stobs
       dist = vnorm(starg)
       lt   = dist / clight
       if ( lt == 0.0_wp ) then
          dlt = 0
+         if ( wantacc ) then
+            acc   = atrg - aobs
+            ddlt  = 0.0_wp
+            ltdot = 0.0_wp
+            pdot  = starg(4:6)
+         end if
          return
       end if
       if ( .not. q%uselt ) then
          dlt = vdot( starg, starg(4) ) / ( dist * clight )
+         if ( wantacc ) then
+            acc   = atrg - aobs
+            ltdot = dlt
+            ddlt  = (  vdot( starg(4), starg(4) ) + vdot( starg, acc )  ) / ( dist * clight ) &
+                    - vdot( starg, starg(4) )**2 / ( dist**3 * clight )
+            pdot  = starg(4:6)
+         end if
          return
       end if
       if ( q%xmit ) then
@@ -1022,13 +1060,20 @@ contains
       end if
       i     = 0
       lterr = 1.0_wp
+      if ( wantacc ) ltd = vdot( starg, starg(4) ) / ( dist * clight )
       do while (  ( i < numitr ) .and. ( lterr > cnvlim )  )
          epoch  =  et + ( ltsign * lt )
-         call fast_geo ( ctx, q, targ, epoch, refid, refname, ssb, ssbtrg, ssblt )
+         if ( wantacc ) then
+            taud = 1.0_wp + ltsign*ltd
+            call fast_geo ( ctx, q, targ, epoch, refid, refname, ssb, ssbtrg, ssblt, atrg )
+         else
+            call fast_geo ( ctx, q, targ, epoch, refid, refname, ssb, ssbtrg, ssblt )
+         end if
          if ( ctx%failed() ) return
          starg = ssbtrg - stobs
          prvlt = lt
          lt    = (vnorm( starg ) / clight)
+         if ( wantacc ) ltd = vdot( starg, taud*ssbtrg(4:6) - stobs(4:6) ) / ( vnorm( starg ) * clight )
          lterr = (abs( lt  - prvlt      )  / max( 1.0_wp, abs(epoch) ))
          i     = i + 1
       end do
@@ -1045,6 +1090,11 @@ contains
       end if
       dlt = (a*b)/( 1.0_wp - ltsign*c*a )
       starg(4:6) = (1.0_wp + ltsign*dlt)*ssbtrg(4:6) + (-1.0_wp)*stobs(4:6)
+      if ( wantacc ) then
+         call ltc_acceleration ( real(ltsign, wp), starg(1:3), ssbtrg(4:6), stobs(4:6), atrg, aobs, taud, dlt, &
+                                 acc, ddlt, pdot )
+         ltdot = ltd
+      end if
    end subroutine fast_ltc
 
    !> The apparent state of TARG relative to an observer whose state and
@@ -1114,13 +1164,15 @@ contains
    !> The apparent state in a non-inertial frame: SPKEZ's branch for those
    !> frames (the state in J2000, rotated at the epoch of the frame's
    !> center corrected for light time).
-   recursive subroutine fast_noninertial ( ctx, q, et, starg, lt )
+   recursive subroutine fast_noninertial ( ctx, q, et, starg, lt, acc )
       use pepper_math, only: mxvg
       class(pepper_context), intent(inout) :: ctx  !! the context
       type(state_query), intent(inout) :: q  !! the query
       real(wp), intent(in) :: et  !! the epoch
       real(wp), intent(out) :: starg(6)  !! the apparent state of the target
       real(wp), intent(out) :: lt  !! the one-way light time
+      real(wp), intent(out), optional :: acc(3)  !! the acceleration (corrections without stellar aberration)
+      real(wp) :: x9(9, 9), aobs(3), sacc(3), pdot(3), tacc(3), tpdot(3), ddlt, ltdot, ddltc, ltdotc
       integer(ip), parameter :: fj2000 = 1
       real(wp) :: state(6)
       real(wp) :: temp(6)
@@ -1132,6 +1184,46 @@ contains
       real(wp) :: ltobs
       integer(ip) :: ltsign
       integer(ip) :: i
+      if ( present(acc) ) then
+!
+!        With the acceleration (no stellar aberration: [[fast_acs]] is
+!        then the observer's state and [[fast_ltc]]).
+!
+         call fast_geo ( ctx, q, q%observer, et, fj2000, 'J2000', ssb, stobs, ltobs, aobs )
+         call fast_ltc ( ctx, q, q%target, et, fj2000, 'J2000', stobs, state, lt, dlt, &
+                         aobs, sacc, ddlt, ltdot, pdot )
+         if ( ctx%failed() ) return
+         if ( q%frame_center == q%observer ) then
+            ltcent = 0.0_wp
+            dltctr = 0.0_wp
+            ddltc  = 0.0_wp
+            ltdotc = 0.0_wp
+         else if ( q%frame_center == q%target ) then
+            ltcent = lt
+            dltctr = dlt
+            ddltc  = ddlt
+            ltdotc = ltdot
+         else
+            call fast_ltc ( ctx, q, q%frame_center, et, fj2000, 'J2000', stobs, &
+                            temp, ltcent, dltctr, aobs, tacc, ddltc, ltdotc, tpdot )
+         end if
+         if ( ctx%failed() ) return
+         if ( q%xmit ) then
+            ltsign =  1
+         else
+            ltsign = -1
+         end if
+         call frmchg2 ( ctx, fj2000, q%frame, et + ltsign*ltcent, x9 )
+         if ( ctx%failed() ) return
+         xform = x9(1:6, 1:6)
+         do i = 1, 3
+            xform(4:6,i) = (1.0_wp + ltsign*dltctr)*xform(4:6,i)
+         end do
+         call mxvg ( xform, state, 6, 6, starg )
+         call lt_frame_acceleration ( x9, real(ltsign, wp), dltctr, ddltc, 1.0_wp + ltsign*ltdotc, state, sacc, &
+                                      pdot, acc )
+         return
+      end if
       call fast_acs ( ctx, q, q%target, et, fj2000, 'J2000', q%observer, state, lt, dlt )
       if ( ctx%failed() ) return
       if ( q%frame_center == q%observer ) then

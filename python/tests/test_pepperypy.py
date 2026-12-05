@@ -220,8 +220,25 @@ def test_spkacc(spice):
     assert np.array_equal(q.acceleration(ets[2])[0], states[2])
     x9 = ctx.sxform2('J2000', 'ECLIPJ2000', ET)
     assert x9.shape == (9, 9) and np.array_equal(x9[:6, :6], ctx.sxform('J2000', 'ECLIPJ2000', ET))
+    # light time: SPKEZR's state, a central difference, the prepared query
+    st, lt = ctx.spkacc('MARS BARYCENTER', ET, 'IAU_EARTH', 'CN', 'EARTH')
+    s6, lt6 = ctx.spkezr('MARS BARYCENTER', ET, 'IAU_EARTH', 'CN', 'EARTH')
+    assert np.array_equal(st[:6], s6) and lt == lt6
+    cd = (ctx.spkezr('MARS BARYCENTER', ET + h, 'IAU_EARTH', 'CN', 'EARTH')[0][3:]
+          - ctx.spkezr('MARS BARYCENTER', ET - h, 'IAU_EARTH', 'CN', 'EARTH')[0][3:]) / (2 * h)
+    assert np.allclose(st[6:], cd, rtol=1e-6, atol=0)
+    q3 = ctx.prepare_state('MARS BARYCENTER', 'EARTH', 'IAU_EARTH', 'CN')
+    assert np.array_equal(q3.acceleration(ET)[0], st)
+    # a station fixed on the Earth (SPKCPO with the acceleration)
+    pos = np.array([4000.0, 3000.0, 3500.0])
+    st, lt = ctx.spkcpoa('MOON', ET, 'J2000', 'OBSERVER', 'LT', pos, 'EARTH', 'IAU_EARTH')
+    s6, lt6 = ctx.spkcpo('MOON', ET, 'J2000', 'OBSERVER', 'LT', pos, 'EARTH', 'IAU_EARTH')
+    assert np.array_equal(st[:6], s6) and lt == lt6
+    cd = (ctx.spkcpo('MOON', ET + h, 'J2000', 'OBSERVER', 'LT', pos, 'EARTH', 'IAU_EARTH')[0][3:]
+          - ctx.spkcpo('MOON', ET - h, 'J2000', 'OBSERVER', 'LT', pos, 'EARTH', 'IAU_EARTH')[0][3:]) / (2 * h)
+    assert np.allclose(st[6:], cd, rtol=1e-6, atol=0)
     with pytest.raises(pepperypy.exceptions.SpiceNOACCELERATION):
-        ctx.spkacc('MOON', ET, 'J2000', 'LT', 'EARTH')
+        ctx.spkacc('MOON', ET, 'J2000', 'LT+S', 'EARTH')
     with pytest.raises(pepperypy.exceptions.SpiceNOACCELERATION):
         q2 = ctx.prepare_state('MOON', 'EARTH', 'J2000', 'LT+S')
         q2.acceleration(ET)

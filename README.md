@@ -402,20 +402,32 @@ call ctx%spkacc('MOON', et, 'J2000', 'NONE', 'EARTH', state, lt)
     the velocity fit.
   - Types 1 and 21: the integrator's own acceleration.
   - Type 5: the conics' two-body acceleration.
+  - Types 15 and 17: the derivative of the model's velocity (the precession
+    and secular rates included).
 - **Only as good as the fit.** Each derivative loses accuracy, and the
   acceleration jumps at record and segment boundaries: fits are made
   continuous in position, sometimes in velocity, not in acceleration.
 - **Frames:** `sxform2(from, to, et, xform)` extends SXFORM's 6x6 with the
   frame's second derivative. The 9x9 matrix maps (r, v, a) to (r, v, a); its
-  leading 6x6 is SXFORM's. Inertial, PCK (binary and text), TK and switch
+  leading 6x6 is SXFORM's. Inertial, PCK (binary and text), TK, CK (types 2
+  to 6: the derivative of the interpolated angular velocity) and switch
   frames have one, and programmatic frames whose provider has `transform2`.
-- **Errors, never approximations:** `SPICE(NOACCELERATION)` for SPK types
-  10, 15 and 17, CK and dynamic frames, programmatic frames without
-  `transform2` (unless the result doesn't need their link), aberration corrections
-  other than `'NONE'`, and programmatic bodies whose provider has no
-  `acceleration` method.
+- **Light time:** the corrections `'LT'`, `'CN'`, `'XLT'` and `'XCN'`, as
+  SPKEZR applies them, with the light time's second derivative and the
+  target's acceleration at the corrected epoch (in non-inertial frames, the
+  frame's second derivative at its center's corrected epoch).
+- **Constant-position and constant-velocity observers and targets:**
+  `spkcpoa`, `spkcvoa`, `spkcpta`, `spkcvta` (SPKCPO, SPKCVO, SPKCPT, SPKCVT
+  with `state(9)`): a ground station's view of a body, for example, with the
+  station's centripetal acceleration from its frame's rotation.
+- **Errors, never approximations:** `SPICE(NOACCELERATION)` for SPK type 10
+  (SGP4), type 1 CK segments (discrete pointing), dynamic frames,
+  programmatic frames without `transform2` (unless the result doesn't need
+  their link), stellar aberration corrections (`'+S'`: their second
+  derivative needs the observer's jerk), and programmatic bodies whose
+  provider has no `acceleration` method.
 - **Prepared queries:** `ctx%query_state(q, et, state, lt, acc)`, or
-  `accs(3, n)` for a batch (correction `'NONE'`), on the queries' fast path
+  `accs(3, n)` for a batch (corrections without stellar aberration), on the queries' fast path
   (cached Chebyshev records, only the links the result needs): `spkacc`'s
   results, to the last bit, in about a third of its time for a planetary
   ephemeris in J2000.

@@ -696,8 +696,9 @@ Required Reading describes every definition style.
 
 For accelerations, fixed (TK) frames, body-fixed PCK frames (text and binary)
 and switch frames have the needed second derivative; dynamic frames (such as
-the two-vector frame above) and CK frames don't yet, and `spkacc` or
-`sxform2` through them signal SPICE(NOACCELERATION).
+the two-vector frame above) don't yet, and `spkacc` or `sxform2` through them
+signal SPICE(NOACCELERATION). CK frames have it from their interpolation
+(types 2 to 6; not type 1, discrete pointing).
 
 ### Frames computed by code (2)
 
@@ -822,11 +823,14 @@ program's.
 acceleration with its state, `state(1:6)` identical to `spkezr`'s; `sxform2`
 gives a frame's 9x9 transformation. They take the acceleration from the
 data, never from differences of states, and signal SPICE(NOACCELERATION)
-where the data has none. Aberration correction `'NONE'` only, for now.
+where the data has none. Corrections `'NONE'`, `'LT'`, `'CN'`, `'XLT'` and
+`'XCN'` (not stellar aberration, whose second derivative needs the observer's
+jerk). `spkcpoa`, `spkcvoa`, `spkcpta` and `spkcvta` do the same for
+constant-position and constant-velocity observers and targets.
 
 | Source | Bodies | Frames |
 |---|---|---|
-| SPICE kernels | the derivative of each SPK segment's fit (all types but 10, 15 and 17) | inertial, TK, PCK (text and binary), switch frames; not CK or dynamic frames |
+| SPICE kernels | the derivative of each SPK segment's fit (all types but 10) | inertial, TK, PCK (text and binary), CK (types 2 to 6), switch frames; not dynamic frames |
 | Providers | the provider's `acceleration` (`acc_f`) | the provider's `transform2` (`transform2_f`) |
 | Programmatic kernels | the interpolation's (types 9 and 13) | rotation tables: the interpolation's |
 | Kernel loaders | as the segments or models the loader adds | as the frames the loader adds |
@@ -1060,7 +1064,7 @@ the complete rules of how a loader is chosen.
 | SPICE(NOFILEFORKERNEL) | an operation that needs a file (such as reading its comments through a unit) on a kernel built in memory |
 | SPICE(NOEPHEMERISDATA) | a provider returned `found = .false.` |
 | SPICE(RECURSIONTOODEEP) | providers nested more than 50 deep |
-| SPICE(NOACCELERATION) | an acceleration from a source without one: a provider without `acceleration`, a frame provider without `transform2`, a CK or dynamic frame, SPK types 10, 15 and 17, a correction other than `'NONE'` |
+| SPICE(NOACCELERATION) | an acceleration from a source without one: a provider without `acceleration`, a frame provider without `transform2`, a type 1 CK segment, a dynamic frame, SPK type 10, a stellar aberration correction |
 | SPICE(INCONSISTENTFRAME) | a frame provider's `transform2` leads to another frame than its `transform` |
 
 A loader's own errors are its library's (e.g. SPICE(BADCSVFILE) above).

@@ -6799,6 +6799,104 @@ contains
       return
       end subroutine ckfxfm
 
+      !> The 9x9 transformation of a CK frame (PEPPER): [[ckfxfm]] with the
+      !> second derivative. The rotation and angular velocity are CKFXFM's
+      !> (the same segment search and evaluation); the angular acceleration
+      !> is the interpolation's per tick ([[ckpfs_acc]]) times the clock's
+      !> rate ([[scec01_acc]]). With RAV2XF's dR/dt = -R [w x], the second
+      !> derivative is R ([w x]^2 - [dw/dt x]). A segment without an angular
+      !> acceleration (type 1, an isolated type 3 instance) signals
+      !> SPICE(NOACCELERATION).
+      module subroutine ckfxfm_acc ( ctx, inst, et, xform, ref, found )
+      use pepper_kinds, only: ip, wp
+      use pepper_math, only: rav2xf
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: inst  !! Frame class ID (CK ID) of a CK frame.
+      real(wp), intent(in) :: et  !! Epoch measured in seconds past J2000 TDB.
+      real(wp), intent(out) :: xform  ( 9, 9 )  !! The 9x9 transformation from the CK frame to frame REF.
+      integer(ip), intent(out) :: ref  !! Frame ID of the base reference.
+      logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
+      integer(ip) :: handle
+      integer(ip) :: icd      ( nic  )
+      integer(ip) :: sclkid
+      real(wp) :: av       ( 3    )
+      real(wp) :: clkout
+      real(wp) :: descr    ( nc   )
+      real(wp) :: dcd      ( ndc  )
+      real(wp) :: rot      ( 3, 3 )
+      real(wp) :: ref2in   ( 6, 6 )
+      real(wp) :: x9       ( 9, 9 )
+      real(wp) :: davtk    ( 3    )
+      real(wp) :: dsclk
+      real(wp) :: w        ( 3, 3 )
+      real(wp) :: dw       ( 3, 3 )
+      logical :: hasdav
+      real(wp) :: time
+      real(wp) :: tol
+      character(idlen) :: segid
+      logical :: needav
+      logical :: sfnd
+      logical :: pfnd
+      logical :: have
+      found = .false.
+      ref   =  0
+      if ( ctx%failed() ) return
+      needav = .true.
+      tol    =  0.0_wp
+      call ckmeta ( ctx, inst,  'SCLK', sclkid )
+      call ckhave ( ctx, have )
+      if ( .not. have ) then
+         return
+      else if ( .not. zzsclk ( ctx, inst, sclkid ) ) then
+         return
+      end if
+      sfnd = .false.
+      if ( sctype ( ctx, sclkid ) /= 1 ) return
+      call scec01_acc ( ctx, sclkid, et, time, dsclk )
+      call ckbss  ( ctx, inst,   time,   tol,   needav )
+      call cksns  ( ctx, handle, descr,  segid, sfnd   )
+      do while ( sfnd .and. ( .not. ctx%failed() ) )
+         call ckpfs_acc ( ctx, handle, descr, time, tol, needav, &
+                          rot, av, clkout, pfnd, davtk, hasdav )
+         if ( pfnd ) then
+            call dafus  ( ctx, descr, ndc, nic, dcd, icd )
+            ref   =  icd( 2 )
+            if ( .not. hasdav ) then
+               ref = 0
+               call ctx%setmsg ( 'The CK segment of type # that gives the ' &
+               //            'orientation of CK frame # (instrument #) at ' &
+               //            'ET # has no angular acceleration (type 1: ' &
+               //            'discrete pointing; type 3: an isolated ' &
+               //            'pointing instance): no acceleration can be ' &
+               //            'given in or through the frame.' )
+               call ctx%errint ( '#', icd(3) )
+               call ctx%errint ( '#', inst )
+               call ctx%errint ( '#', inst )
+               call ctx%errdp  ( '#', et )
+               call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
+               return
+            end if
+            found = .true.
+            call rav2xf ( rot, av, ref2in )
+            w  = cross_matrix ( av )
+            dw = cross_matrix ( davtk*dsclk )
+            call xform9_build ( rot, ref2in(4:6,1:3), matmul ( rot, matmul ( w, w ) - dw ), x9 )
+            call xform9_invert ( x9, xform )
+            return
+         end if
+         call cksns ( ctx, handle, descr, segid, sfnd )
+      end do
+      return
+      contains
+         !> The cross-product matrix [v x] (its product with u is v x u).
+         pure function cross_matrix ( v ) result ( m )
+         real(wp), intent(in) :: v(3)  !! the vector
+         real(wp) :: m(3, 3)  !! [v x]
+         m = reshape ( [ 0.0_wp, v(3), -v(2), -v(3), 0.0_wp, v(1), v(2), -v(1), 0.0_wp ], [3, 3] )
+         end function cross_matrix
+      end subroutine ckfxfm_acc
+
       !> Return, for a specified SPK segment and time, the state (position
       !> and velocity) of the segment's target body relative to its center
       !> of motion.
@@ -7137,19 +7235,11 @@ contains
 
       else if ( type == 15 ) then
          call spkr15 ( ctx, handle, descr, et, record         )
-         if ( present(acc) ) then
-            call no_acceleration ( 15_ip )
-            return
-         end if
-         call spke15 ( ctx,                et, record, state  )
+         call spke15_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 17 ) then
          call spkr17 ( ctx, handle, descr, et, record         )
-         if ( present(acc) ) then
-            call no_acceleration ( 17_ip )
-            return
-         end if
-         call spke17 ( ctx,                et, record, state  )
+         call spke17_acc ( ctx,            et, record, state, acc )
 
       else if ( type == 18 ) then
          call spkr18 ( ctx, handle, descr, et, record         )
@@ -7714,19 +7804,10 @@ contains
 !
                if ( ndim == d9 ) then
 !
-!                 PEPPER: CK frames have no second derivative (yet).
+!                 PEPPER: the CK frame's 9x9.
 !
-                  call ctx%setmsg ( 'The switch frame # selects a CK ' &
-                  //            'base frame (class ID #) at ET #, whose ' &
-                  //            'orientation has no second derivative in ' &
-                  //            'PEPPER: no acceleration can be given ' &
-                  //            'through it.' )
-                  call ctx%errint ( '#', infrm )
-                  call ctx%errint ( '#', clsids(basidx) )
-                  call ctx%errdp  ( '#', et )
-                  call ctx%sigerr ( 'SPICE(NOACCELERATION)' )
-                  found = .false.
-                  return
+                  call ckfxfm_acc ( ctx, clsids(basidx), et, &
+                                    xform, outfrm, found )
                else if ( ndim == d6 ) then
 
                   call ckfxfm ( ctx, clsids(basidx), et, &
