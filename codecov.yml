@@ -1,0 +1,38 @@
+# Codecov's settings (the upload: the coverage job of .github/workflows/ci.yml).
+# The report covers src/ only (tools/coverage.py extracts it from lcov's
+# tracefile). The statuses are informational: they report the coverage and
+# its change on a pull request without failing it.
+coverage:
+  precision: 1
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+
+# Only src/ counts. The upload has nothing else (tools/coverage.py keeps
+# src/ only); this is a second guard: every other directory of the
+# repository is ignored.
+ignore:
+  - "bench/**"
+  - "build/**"
+  - "capi/**"
+  - "doc/**"
+  - "example/**"
+  - "fdoc/**"
+  - "fformat/**"
+  - "guides/**"
+  - "include/**"
+  - "plans/**"
+  - "python/**"
+  - "test/**"
+  - "tools/**"
+  - "tspice/**"
+  - "upstream/**"
+  - "web/**"
+
+comment:
+  layout: "condensed_header, condensed_files, condensed_footer"
+  require_changes: true
