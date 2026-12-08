@@ -12,10 +12,11 @@ coverage:
       default:
         informational: true
 
-# Only src/ counts. The upload has nothing else (tools/coverage.py keeps
-# src/ only); this is a second guard: every other directory of the
-# repository is ignored.
+# Only src/ counts, without the C interface (src/capi: its tests are
+# capi/test_capi.c and PepperyPy's, not run with coverage). The upload has
+# nothing else (tools/coverage.py); this is a second guard.
 ignore:
+  - "src/capi/**"
   - "bench/**"
   - "build/**"
   - "capi/**"

@@ -102,8 +102,11 @@ def main():
     for i in infos:
         cmd += ['--add-tracefile', str(i)]
     run(cmd)
-    # PEPPER's sources only (not the tests, not the toolchain's)
-    run(['lcov', '--extract', str(total), f'{ROOT}/src/*', '--output-file', str(OUT / 'coverage.info'),
+    # PEPPER's sources only (not the tests, not the toolchain's), without the
+    # C interface (src/capi: its tests are capi/test_capi.c and PepperyPy's)
+    run(['lcov', '--extract', str(total), f'{ROOT}/src/*', '--output-file', str(OUT / 'src.info'),
+         '--ignore-errors', IGNORE, '--quiet'])
+    run(['lcov', '--remove', str(OUT / 'src.info'), f'{ROOT}/src/capi/*', '--output-file', str(OUT / 'coverage.info'),
          '--ignore-errors', IGNORE, '--quiet'])
     run(['genhtml', str(OUT / 'coverage.info'), '--output-directory', str(OUT / 'html'), '--title',
          'PEPPER' + (' (unit tests and tspice)' if args.tspice else ' (unit tests)'),
