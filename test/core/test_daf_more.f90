@@ -224,6 +224,7 @@ contains
    !> pieces; two files at once), daf_comments, DAFDC; their errors.
    subroutine test_comments()
       integer(ip) :: h, h2, n, n2, k
+      character(1840) :: long
       character(1000) :: lines(70), lines2(70), buf(2)
       type(string), allocatable :: cl(:)
       logical :: done, same
@@ -253,6 +254,9 @@ contains
       call ctx%dafec(h, 0_ip, n, buf, done)
       call check_error('SPICE(INVALIDARGUMENT)', 'dafec: BUFSIZ = 0')
       call ctx%dafac(h, 1_ip, ['x'])
+      ! the message names the whole file (DAFSIH had a one-character name)
+      call ctx%getmsg('LONG', long)
+      call check(index(long, daf1//'''') > 0, 'dafac, dafsih: the whole file name: '//trim(long))
       call check_error('SPICE(DAFINVALIDACCESS)', 'dafac: a file open for reading')
       call ctx%dafdc(h)
       call check_error('SPICE(DAFINVALIDACCESS)', 'dafdc: a file open for reading')

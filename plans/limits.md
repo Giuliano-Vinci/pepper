@@ -108,6 +108,15 @@ is a limit. They must grow together, or the smallest becomes the limit.
   - ZZDSKSBF body table (10);
   - EK scratch area;
   - ZZSWFXFM frame table.
+- **DAS record buffers are per context** (design note, not changed). DASRWR's
+  buffers (with write-back of updated records) belong to the context that
+  reads or writes. DASWBR, DASCLS, DASACR and DASRCR flush and drop only the
+  calling context's buffered records of the file: another context that has
+  the same DAS open for reading may hold records it read before an update
+  or before DASACR/DASRCR moved records (and does not see updated records
+  still buffered in the writing context). Writing a DAS while other contexts
+  read it is therefore unsupported; a shared, instance-level buffer (with
+  its own lock) would be needed for that.
 - **FRAMEX kernel-frame cache** (5209): a cache that **fails instead of
   evicting**. The 5210th distinct kernel frame looked up between pool changes
   gives `HASHISFULL` (SPICELIB bug). Fix: reset when full, or grow.

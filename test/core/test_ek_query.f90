@@ -577,12 +577,11 @@ contains
       call expect_ids('SELECT ID FROM EMP WHERE ID > 500 ORDER BY ID', [integer(ip) ::])
       call expect_ids('SELECT ID FROM EMP WHERE ID <= 120 ORDER BY ID', all_ids)
       call expect_ids('SELECT ID FROM EMP WHERE ID >= 10 ORDER BY ID', all_ids)
-      ! an integer column compared with a real number
-      ! (an indexed integer column compared with a non-integral number: the
-      ! number is rounded, a SPICELIB bug: ID < 40.2 misses 40; only the
-      ! integral numbers are checked)
-      call run_only('SELECT ID FROM EMP WHERE ID < 40.2 ORDER BY ID')
-      call run_only('SELECT ID FROM EMP WHERE ID > 79.9 ORDER BY ID')
+      ! an integer column compared with a real number, indexed (ID) and
+      ! not (DEPT): the same rows as the comparison of the numbers
+      ! (SPICELIB rounded the number for an indexed column: ID < 40.2
+      ! missed 40, ID = 40.2 matched 40)
+      call real_comparisons(d, dn)
       call expect_ids('SELECT ID FROM EMP WHERE ID < 40.0 ORDER BY ID', ids_where(all_ids < 40))
       call expect_ids('SELECT ID FROM EMP WHERE ID <= 40.0 ORDER BY ID', ids_where(all_ids <= 40))
       call expect_ids('SELECT ID FROM EMP WHERE ID > 80.0 ORDER BY ID', ids_where(all_ids > 80))
@@ -657,6 +656,71 @@ contains
       call expect_ids('SELECT ID FROM EMP WHERE NOTE LIKE "Note on B*" ORDER BY ID', [20_ip])
       call expect_ids('SELECT ID FROM EMP WHERE NOTE > "Note on J" ORDER BY ID', [100_ip, 110_ip, 120_ip])
    end subroutine test_scalar_queries
+
+   !> Integer columns compared with non-integral numbers, indexed (ID)
+   !> and not (DEPT, with null values, which are less than all others):
+   !> the rows are those the numbers' comparison gives, with every
+   !> relational operator and BETWEEN.
+   subroutine real_comparisons(d, dn)
+      integer(ip), intent(in) :: d(12)  !! DEPT of each of [[all_ids]]
+      logical, intent(in) :: dn(12)  !! DEPT is null
+      character(*), parameter :: xs(*) = [character(6) :: '40.2', '39.8', '40.5', '79.9', '80.5', '-3.5', &
+         '1.5', '2.5', '0.5', '125.7', '9.99', '1.0D-3', '-1.5']
+      character(*), parameter :: ops(*) = [character(2) :: '=', '<>', '<', '<=', '>', '>=']
+      integer(ip) :: i, k
+      real(wp) :: x, a(12), dd(12)
+      character(6) :: xbuf
+      logical :: id_hit(12), dept_hit(12)
+      a = real(all_ids, wp)
+      dd = real(d, wp)
+      do i = 1, size(xs)
+         xbuf = xs(i)
+         read (xbuf, *) x
+         do k = 1, size(ops)
+            select case (ops(k))
+            case ('=')
+               id_hit = a == x
+               dept_hit = .not. dn .and. dd == x
+            case ('<>')
+               id_hit = a /= x
+               dept_hit = dn .or. dd /= x
+            case ('<')
+               id_hit = a < x
+               dept_hit = dn .or. dd < x
+            case ('<=')
+               id_hit = a <= x
+               dept_hit = dn .or. dd <= x
+            case ('>')
+               id_hit = a > x
+               dept_hit = .not. dn .and. dd > x
+            case default
+               id_hit = a >= x
+               dept_hit = .not. dn .and. dd >= x
+            end select
+            call expect_ids('SELECT ID FROM EMP WHERE ID '//trim(ops(k))//' '//trim(xs(i))//' ORDER BY ID', &
+                            ids_where(id_hit))
+            call expect_ids('SELECT ID FROM EMP WHERE DEPT '//trim(ops(k))//' '//trim(xs(i))//' ORDER BY ID', &
+                            ids_where(dept_hit))
+         end do
+      end do
+      call expect_ids('SELECT ID FROM EMP WHERE ID BETWEEN 29.5 AND 60.5 ORDER BY ID', &
+                      ids_where(a >= 29.5_wp .and. a <= 60.5_wp))
+      call expect_ids('SELECT ID FROM EMP WHERE ID BETWEEN 30.5 AND 59.5 ORDER BY ID', &
+                      ids_where(a >= 30.5_wp .and. a <= 59.5_wp))
+      call expect_ids('SELECT ID FROM EMP WHERE ID NOT BETWEEN 30.5 AND 59.5 ORDER BY ID', &
+                      ids_where(a < 30.5_wp .or. a > 59.5_wp))
+      call expect_ids('SELECT ID FROM EMP WHERE DEPT BETWEEN 1.5 AND 2.5 ORDER BY ID', &
+                      ids_where(.not. dn .and. dd >= 1.5_wp .and. dd <= 2.5_wp))
+      ! the indexed column of the fast-loaded table
+      call expect_ids('SELECT DEPTNO FROM DEPTS WHERE DEPTNO < 2.5 ORDER BY DEPTNO', [1_ip, 2_ip])
+      call expect_ids('SELECT DEPTNO FROM DEPTS WHERE DEPTNO = 2.5', [integer(ip) ::])
+      call expect_ids('SELECT DEPTNO FROM DEPTS WHERE DEPTNO >= 2.5 ORDER BY DEPTNO', [3_ip, 4_ip])
+      ! beyond the integers
+      call expect_ids('SELECT ID FROM EMP WHERE ID < 1.0D30 ORDER BY ID', all_ids)
+      call expect_ids('SELECT ID FROM EMP WHERE ID > -1.0D30 ORDER BY ID', all_ids)
+      call expect_ids('SELECT ID FROM EMP WHERE ID >= 1.0D30', [integer(ip) ::])
+      call expect_ids('SELECT ID FROM EMP WHERE ID <= -1.0D30', [integer(ip) ::])
+   end subroutine real_comparisons
 
    !> IS NULL, IS NOT NULL, = NULL, <> NULL.
    subroutine test_null_queries()
@@ -739,13 +803,14 @@ contains
       call expect_ids('SELECT ID FROM EMP WHERE ( NOT ( ID > 30 ) ) AND ( NOT ( NAME = "BOB" ) ) ORDER BY ID', &
                       [10_ip, 30_ip])
       ! (a row of the second segment meeting two of the conjunctions is
-      ! found twice: ZZEKWEED, a SPICELIB bug; only the distinct rows are
-      ! checked)
+      ! found once: SPICELIB's ZZEKWEED compared the candidate's segment
+      ! vector with itself, and the row was found twice)
       call expect_ids('SELECT ID FROM EMP WHERE NOT (ID BETWEEN 20 AND 100 AND NOT (DEPT = 1)) ORDER BY ID', &
-                      ids_where(.not. (all_ids >= 20 .and. all_ids <= 100 .and. .not. (.not. dn .and. d == 1))), &
-                      distinct=.true.)
+                      ids_where(.not. (all_ids >= 20 .and. all_ids <= 100 .and. .not. (.not. dn .and. d == 1))))
       call expect_ids('SELECT ID FROM EMP WHERE ID > 100 OR DEPT = 1 ORDER BY ID', [30_ip, 60_ip, 90_ip, 110_ip, &
-                      120_ip], distinct=.true.)
+                      120_ip])
+      call expect_ids('SELECT ID FROM EMP WHERE ID >= 110 OR ID = 120 OR ID < 20 ORDER BY ID', &
+                      [10_ip, 110_ip, 120_ip])
       call expect_ids('SELECT ID FROM EMP WHERE ID < 50 OR DEPT = 2 ORDER BY ID', [10_ip, 20_ip, 30_ip, 40_ip, &
                       70_ip])
       call expect_ids('SELECT ID FROM EMP WHERE (ID BETWEEN 20 AND 40) OR (ID BETWEEN 90 AND 100) ORDER BY ID', &
@@ -1191,6 +1256,9 @@ contains
       call expect_error('SELECT ID FROM EMP WHERE ID = 1.5E+')
       call expect_error('SELECT ID FROM EMP WHERE ID = 1D99999')
       call expect_error('SELECT ID FROM EMP WHERE ID = 5' // achar(1))
+      ! an empty or blank query (an empty one crashed PEPPER's ZZEKSCAN)
+      call expect_error('', 'blank')
+      call expect_error('    ', 'blank')
       call expect_error('SELECT ID FROM EMP WHERE ID = 5 ' // achar(9) // ' OR ID = 6')
       call expect_error('SELECT ID FROM EMP WHERE ID = ''A''''')
       call expect_error('SELECT ID FROM EMP WHERE E.ID.X = 5')
@@ -1215,14 +1283,28 @@ contains
    !> Well-formed queries that refer to what is not there, or compare
    !> what cannot be compared.
    subroutine test_semantic_errors()
+      integer(ip) :: i
       call expect_error('SELECT NOPE FROM EMP')
       call expect_error('SELECT ID FROM NOTABLE')
       call expect_error('SELECT ID FROM EMP WHERE NOPE = 1')
       call expect_error('SELECT ID FROM EMP ORDER BY NOPE')
       call expect_error('SELECT ID FROM EMP WHERE NAME EQ ALICE')
-      ! (a non-scalar column in the first constraint, or in ORDER BY with no
-      ! constraint on two columns before it: ZZEKSEMC uses LXE(2) unset, a
-      ! SPICELIB bug, out of bounds; checked only after such a constraint)
+      ! a non-scalar column, named in the message (SPICELIB's ZZEKSEMC
+      ! took the end of the name from LXE(2), not set for a first
+      ! constraint or an ORDER BY with no constraint on two columns)
+      call expect_error('SELECT ID FROM EMP WHERE TAGS = "A"', 'column <TAGS> having size -1')
+      call expect_error('SELECT ID FROM EMP WHERE SCORES > 1.0', 'column <SCORES> having size 3')
+      call expect_error('SELECT ID FROM EMP ORDER BY CODES', 'column <CODES> having size -1')
+      call expect_error('SELECT ID FROM EMP WHERE ID = 1 ORDER BY SCORES', 'column <SCORES> having size 3')
+      call expect_error('SELECT ID FROM EMP WHERE ID = TAGS', 'column <TAGS> having size -1')
+      call expect_error('SELECT ID FROM EMP WHERE TAGS = ID', 'column <TAGS> having size -1')
+      ! after an IS NULL constraint, the following constraints and the
+      ! ORDER BY columns are checked too (SPICELIB returned)
+      call expect_error('SELECT ID FROM EMP WHERE DEPT IS NULL AND NAME = 5')
+      call expect_error('SELECT ID FROM EMP WHERE DEPT IS NULL ORDER BY TAGS', 'column <TAGS>')
+      call expect_error('SELECT ID FROM EMP WHERE SALARY IS NOT NULL AND TAGS = "A"', 'column <TAGS>')
+      call expect_ids('SELECT ID FROM EMP WHERE DEPT IS NULL AND ID > 0 ORDER BY ID', &
+                      ids_where([(dept_null(all_ids(i)), i = 1, 12)]))
       call expect_error('SELECT ID FROM EMP WHERE ID = DEPT AND TAGS = "A"')
       call expect_error('SELECT ID FROM EMP WHERE ID = DEPT AND SCORES > 1')
       call expect_error('SELECT ID FROM EMP WHERE ID = TAGS')
@@ -1341,13 +1423,16 @@ contains
       end do
    end subroutine write_segment
 
-   !> Close an EK that [[eklef]] failed to load after it found a
-   !> conflict: EKLEF signals the error, then calls EKCLS, which returns
-   !> at once as an error is signaled (in SPICELIB too: the file stays
-   !> open).
+   !> Check that [[eklef]] closed the EK it failed to load after it found
+   !> a conflict (SPICELIB signaled the error, then called EKCLS, which
+   !> returned at once as an error was signaled: the file stayed open).
    subroutine close_after_abort(handle)
-      integer(ip), intent(in) :: handle  !! the EK
+      integer(ip), intent(in) :: handle  !! the handle EKLEF returned
+      integer(ip) :: h
       character(80) :: short
+      call ctx%dasfnh(file_c, h)
+      short = short_error()
+      call check(short == 'SPICE(DASNOSUCHFILE)', 'eklef: the file closed after the failed load')
       call ctx%ekcls(handle)
       short = short_error()
    end subroutine close_after_abort
@@ -1362,6 +1447,7 @@ contains
       call write_tables(file_c, ' ', [character(1) ::], [character(1) ::])
       call spice%eklef(file_c, h)
       call check(short_error() == 'SPICE(EKNOSEGMENTS)', 'eklef: an EK with no segments')
+      call close_after_abort(h)
       ! two segments of a table, with different numbers of columns
       call write_tables(file_c, 'T1', [character(4) :: 'A', 'B'], [character(20) :: i_decl, i_decl], &
                         'T1', [character(4) :: 'A'], [character(20) :: i_decl])

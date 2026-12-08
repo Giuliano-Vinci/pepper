@@ -320,6 +320,9 @@ contains
       !>     1)  If the value of DIR is not recognized, the error
       !>         SPICE(INVALIDDIRECTION) is signaled.
       !>
+      !>         PEPPER: SPICELIB N0067 also rejected 'f' (its test was
+      !>         `DIR .EQ. 'F' .OR. DIR .EQ. 'F'`); 'f' is accepted now.
+      !>
       !>     2)  If NELT is less than 1, the output array is not modified.
       !>
       !>     3)  If NCYCLE is negative, the array is cycled NCYCLE times in
@@ -431,8 +434,13 @@ contains
 
          k = mod ( - ncycle, nelt )
 
+!
+!     PEPPER: SPICELIB tested `DIR .EQ. 'F' .OR. DIR .EQ. 'F'`, so a
+!     lower-case 'f' signaled SPICE(INVALIDDIRECTION); 'f' is accepted
+!     now, as in CYCLAC and as documented.
+!
       else if (      ( dir == 'F' ) &
-                .or. ( dir == 'F' ) ) then
+                .or. ( dir == 'f' ) ) then
 
          k = mod (   ncycle, nelt )
 
@@ -517,6 +525,9 @@ contains
       !>
       !>     1)  If the value of DIR is not recognized, the error
       !>         SPICE(INVALIDDIRECTION) is signaled.
+      !>
+      !>         PEPPER: SPICELIB N0067 also rejected 'f' (its test was
+      !>         `DIR .EQ. 'F' .OR. DIR .EQ. 'F'`); 'f' is accepted now.
       !>
       !>     2)  If NELT is less than 1, the output array is not modified.
       !>
@@ -629,8 +640,13 @@ contains
 
          k = mod ( - ncycle, nelt )
 
+!
+!     PEPPER: SPICELIB tested `DIR .EQ. 'F' .OR. DIR .EQ. 'F'`, so a
+!     lower-case 'f' signaled SPICE(INVALIDDIRECTION); 'f' is accepted
+!     now, as in CYCLAC and as documented.
+!
       else if (      ( dir == 'F' ) &
-                .or. ( dir == 'F' ) ) then
+                .or. ( dir == 'f' ) ) then
 
          k = mod (   ncycle, nelt )
 
@@ -991,6 +1007,9 @@ contains
       !>     1)  If the value of DIR is not recognized, the error
       !>         SPICE(INVALIDDIRECTION) is signaled.
       !>
+      !>         PEPPER: SPICELIB N0067 also rejected 'f' (its test was
+      !>         `DIR .EQ. 'F' .OR. DIR .EQ. 'F'`); 'f' is accepted now.
+      !>
       !>     2)  If NELT is less than 1, the output array is not modified.
       !>
       !>     3)  If NCYCLE is negative, the array is cycled NCYCLE times in
@@ -1129,8 +1148,13 @@ contains
 
          k = mod ( - ncycle, nelt )
 
+!
+!     PEPPER: SPICELIB tested `DIR .EQ. 'F' .OR. DIR .EQ. 'F'`, so a
+!     lower-case 'f' signaled SPICE(INVALIDDIRECTION); 'f' is accepted
+!     now, as in CYCLAC and as documented.
+!
       else if (      ( dir == 'F' ) &
-                .or. ( dir == 'F' ) ) then
+                .or. ( dir == 'f' ) ) then
 
          k = mod (   ncycle, nelt )
 
@@ -1214,6 +1238,9 @@ contains
       !>
       !>     1)  If the value of DIR is not recognized, the error
       !>         SPICE(INVALIDDIRECTION) is signaled.
+      !>
+      !>         PEPPER: SPICELIB N0067 also rejected 'f' (its test was
+      !>         `DIR .EQ. 'F' .OR. DIR .EQ. 'F'`); 'f' is accepted now.
       !>
       !>     2)  If NELT is less than 1, the output array is not modified.
       !>
@@ -1353,8 +1380,13 @@ contains
 
          k = mod ( - ncycle, nelt )
 
+!
+!     PEPPER: SPICELIB tested `DIR .EQ. 'F' .OR. DIR .EQ. 'F'`, so a
+!     lower-case 'f' signaled SPICE(INVALIDDIRECTION); 'f' is accepted
+!     now, as in CYCLAC and as documented.
+!
       else if (      ( dir == 'F' ) &
-                .or. ( dir == 'F' ) ) then
+                .or. ( dir == 'f' ) ) then
 
          k = mod (   ncycle, nelt )
 

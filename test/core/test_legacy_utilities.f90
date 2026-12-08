@@ -337,7 +337,12 @@ contains
       integer(ip) :: number
       logical :: error
       call cyclec('abc', 'L', 1_ip, out)
-      call check(out(1:3) == 'bca', 'cyclec')
+      call check(out == 'bca', 'cyclec')
+      ! in place (the legacy wrapper copies the input), by a multiple of
+      ! the length
+      out = 'abc'
+      call cyclec(out, 'L', 10_ip, out)
+      call check(out == 'abc', 'cyclec in place, by the length')
       call shiftc('abc', 'R', 1_ip, '.', out)
       call check(out == '.ab', 'shiftc')
       call repsub('abc', 2_ip, 2_ip, 'XY', out)

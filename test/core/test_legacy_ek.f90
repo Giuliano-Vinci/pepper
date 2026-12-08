@@ -644,11 +644,11 @@ contains
       name = file
       call stcc01(name, tabnam, istyp1, errmsg)
       call check(no_error('stcc01 LTAB') .and. .not. istyp1 .and. errmsg /= ' ', 'stcc01: not a catalog')
-      ! STCC01 opened the file and left it open (it closes it only for a
-      ! catalog): close it here
+      ! STCC01 closes the file it opened (SPICELIB left it open when the
+      ! file was not a catalog): no handle is attached to the file
       call dasfnh(name, handle)
-      call ekcls(handle)
-      call check(no_error('close after stcc01'), 'close the EK left open by stcc01')
+      call check(failed(), 'stcc01: the file closed after "not a catalog"')
+      call reset()
    end subroutine star_catalog
 
    !> Errors through the legacy interface (the error action is RETURN).

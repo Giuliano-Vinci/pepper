@@ -317,11 +317,19 @@ contains
       call hx_error('1^G', 'ERROR', 'hx2dp: a bad exponent')
       call hx_error('F^101', 'too large', 'hx2dp: too large')
       call hx_error('-F^101', 'too small', 'hx2dp: too small')
-      ! HUGE is encoded, but HX2DP refuses it: it compares with SPICELIB's
-      ! DPMAX (1.79769313486231E308), which is less than HUGE.
+      ! HUGE and -HUGE round trip (SPICELIB's HX2DP compared with DPMAX,
+      ! 1.79769313486231E308, less than HUGE, and refused them).
       call ctx%dp2hx(huge(1.0_wp), hstr, n)
       call ctx%hx2dp(hstr(:n), x, error, errmsg)
-      call check(error .and. index(errmsg, 'too large') > 0, 'hx2dp: HUGE is refused (DPMAX < HUGE)')
+      call check(.not. error .and. x == huge(1.0_wp), 'dp2hx, hx2dp: HUGE: ' // trim(errmsg))
+      call ctx%dp2hx(-huge(1.0_wp), hstr, n)
+      call ctx%hx2dp(hstr(:n), x, error, errmsg)
+      call check(.not. error .and. x == -huge(1.0_wp), 'dp2hx, hx2dp: -HUGE: ' // trim(errmsg))
+      ! just past HUGE: refused (16**256 = 2**1024; and a mantissa that
+      ! rounds to 1)
+      call hx_error('1^101', 'too large', 'hx2dp: 2**1024')
+      call hx_error('FFFFFFFFFFFFFFFF^100', 'too large', 'hx2dp: rounds past HUGE')
+      call hx_error('-FFFFFFFFFFFFFFFF^100', 'too small', 'hx2dp: rounds past -HUGE')
       call ctx%int2hx(255_ip, hstr, n)
       call check(hstr(:n) == 'FF', 'int2hx: 255')
       call ctx%int2hx(-16_ip, hstr, n)
@@ -450,6 +458,7 @@ contains
          call check_ok('daftb')
          call check(same_daf(daf1, daf2), 'SPICE transfer round trip, bit for bit')
       end do
+      call test_huge_transfer()
       ! DAFBT: no such file; a unit opened for reading
       call remove(daf2)
       call to_text(daf2, xfr)
@@ -463,6 +472,26 @@ contains
       call check_error('SPICE(FILEWRITEFAILED)', 'dafbt: a unit opened for reading')
       call close_if_open(daf1)
    end subroutine test_spice_transfer
+
+   !> HUGE and -HUGE in a summary and in an array survive DAFBT and DAFTB
+   !> (SPICELIB's HX2DP refused them: SPICE(DECODINGERROR)).
+   subroutine test_huge_transfer()
+      integer(ip) :: h
+      real(wp) :: sum(nd + (ni + 1)/2)
+      call remove(daf1)
+      call ctx%dafonw(daf1, 'TEST', nd, ni, 'PEPPER transfer test, HUGE', 0_ip, h)
+      call ctx%dafps(nd, ni, [huge(1.0_wp), -huge(1.0_wp)], [1_ip, 2_ip, 3_ip, 0_ip, 0_ip], sum)
+      call ctx%dafbna(h, sum, 'HUGE')
+      call ctx%dafada([huge(1.0_wp), -huge(1.0_wp), tiny(1.0_wp), -tiny(1.0_wp), 0.0_wp], 5_ip)
+      call ctx%dafena()
+      call ctx%dafcls(h)
+      call check_ok('test_huge_transfer: the DAF')
+      call to_text(daf1, xfr)
+      call check_ok('dafbt: HUGE')
+      call to_binary(xfr, daf2)
+      call check_ok('daftb: HUGE')
+      call check(same_daf(daf1, daf2), 'SPICE transfer round trip of HUGE and -HUGE, bit for bit')
+   end subroutine test_huge_transfer
 
    !> Convert the DAF `binary` to the SPICE transfer file `text`.
    subroutine to_text(binary, text)

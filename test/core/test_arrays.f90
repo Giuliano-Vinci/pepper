@@ -225,7 +225,7 @@ contains
       call check(long == 'abc' .and. short == 'hel', 'swapc, shorter first')
    end subroutine test_swapc
 
-   !> [[cyclac]], [[cyclad]], [[cyclai]]: the examples, and a bad direction.
+   !> [[cyclac]], [[cyclad]], [[cyclai]], [[cyadip]], [[cyaiip]]: the examples, and a bad direction.
    subroutine test_cycle()
       character(6), parameter :: a(4) = [character(6) :: 'apple', 'bear', 'cake', 'dragon']
       character(6) :: out(4)
@@ -240,13 +240,20 @@ contains
       call ctx%cyclai([1_ip, 2_ip, 3_ip], 3_ip, 'B', 4_ip, iout)
       call check(all(iout == [2, 3, 1]), 'cyclai')
       call expect_ok('cycla*')
-      ! SPICELIB's CYCLAD and CYCLAI test DIR == 'F' twice instead of 'F' and
-      ! 'f' (CYCLAC accepts both): a lower-case 'f' is rejected. This checks
-      ! the current (inherited) behaviour.
+      ! SPICELIB's CYCLAD, CYCLAI, CYADIP and CYAIIP tested DIR == 'F' twice
+      ! instead of 'F' and 'f', so they rejected a lower-case 'f'; PEPPER
+      ! accepts it (as CYCLAC does).
       call ctx%cyclad([1.0_wp, 2.0_wp, 3.0_wp], 3_ip, 'f', 1_ip, dout)
-      call expect_error('SPICE(INVALIDDIRECTION)', 'cyclad, lower-case f (SPICELIB bug)')
+      call check(all(dout == [3.0_wp, 1.0_wp, 2.0_wp]), 'cyclad, lower-case f')
       call ctx%cyclai([1_ip, 2_ip, 3_ip], 3_ip, 'f', 1_ip, iout)
-      call expect_error('SPICE(INVALIDDIRECTION)', 'cyclai, lower-case f (SPICELIB bug)')
+      call check(all(iout == [3, 1, 2]), 'cyclai, lower-case f')
+      dout = [1.0_wp, 2.0_wp, 3.0_wp]
+      call ctx%cyadip(3_ip, 'f', 1_ip, dout)
+      call check(all(dout == [3.0_wp, 1.0_wp, 2.0_wp]), 'cyadip, lower-case f')
+      iout = [1_ip, 2_ip, 3_ip]
+      call ctx%cyaiip(3_ip, 'f', 1_ip, iout)
+      call check(all(iout == [3, 1, 2]), 'cyaiip, lower-case f')
+      call expect_ok('cycl*, lower-case f')
       call ctx%cyclac(a, 4_ip, 'f', 1_ip, out)
       call check(out(1) == 'dragon', 'cyclac, lower-case f')
       call ctx%cyclac(a, 4_ip, 'X', 1_ip, out)

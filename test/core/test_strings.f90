@@ -140,11 +140,10 @@ contains
 
    !> [[wdindx]], [[replwd]], [[wdcnt]], [[nthwd]].
    subroutine test_words()
-      ! Padded with blanks: WDINDX's search loop (`j < endstr .and. .not.
-      ! (... string(j+1:j+1) == ' ')`, Fortran's .and. not short-circuited)
-      ! reads one character past STRING when the last word ends at LEN(STRING)
-      ! and the word is not found earlier (a bounds error with the debug profile).
-      character(30), parameter :: s = 'PUT THE POTATOES IN THE POT'
+      ! Not padded: the last word ends at LEN(S). SPICELIB's WDINDX read one
+      ! character past STRING there when the word was not found earlier
+      ! (fixed in PEPPER; a bounds error with the debug profile).
+      character(*), parameter :: s = 'PUT THE POTATOES IN THE POT'
       character(*), parameter :: woodsy = '  Woodsy is the Anti-Pollution  Owl.'
       character(50) :: out, word
       integer(ip) :: loc
@@ -171,9 +170,9 @@ contains
       call check(out == '  Woodsy is the Anti-Pollution  an', 'replwd 5: ' // out)
       call replwd(woodsy, 6_ip, '   an   ', out)
       call check(out == woodsy, 'replwd 6')
-      ! The documentation says a blank NEW gives '  Woodsy is Anti-Pollution
-      ! Owl.', but SPICELIB's code replaces the word by one blank and keeps
-      ! the blanks around it (current, inherited behaviour).
+      ! A blank NEW: the word becomes one blank and the blanks around it are
+      ! kept (as documented in Exceptions and Detailed Output; SPICELIB's
+      ! example, '  Woodsy is Anti-Pollution  Owl.', was corrected).
       call replwd(woodsy, 3_ip, ' ', out)
       call check(out == '  Woodsy is   Anti-Pollution  Owl.', 'replwd 3, blank: ' // out)
       call check(wdcnt('Now is the time') == 4 .and. wdcnt('  for all  ') == 2 &
@@ -282,8 +281,8 @@ contains
       call check(long == '--abcd', 'shiftr into a long string')
       call shiftl('abcde ', 2_ip, '-', short)
       call check(short == 'cde', 'shiftl into a short string')
-      ! The documentation's 'cde ..     ' is a typo: the input is shifted,
-      ! filled to its length, then padded with blanks.
+      ! The input is shifted, filled to its length, then padded with blanks
+      ! (SPICELIB's documentation had 'cde ..     ', corrected).
       call shiftl('abcde ', 2_ip, '-', long)
       call check(long == 'cde --', 'shiftl into a long string: ' // long)
       call shiftl('abc', 0_ip, '-', s5)
@@ -345,11 +344,10 @@ contains
                  'parsqs, other quote: ' // errmsg)
       call parsqs('''''', '''', value, length, error, errmsg, ptr)
       call check(error .and. errmsg == 'Null (zero length) string token', 'parsqs, null token: ' // errmsg)
-      ! SPICELIB's PARSQS sets the error for a blank QCHAR but does not
-      ! return: the parse goes on and a later error message replaces it
-      ! (current, inherited behaviour).
+      ! SPICELIB's PARSQS did not return after the error for a blank QCHAR:
+      ! a later message replaced it. PEPPER returns.
       call parsqs('"SPICE"', ' ', value, length, error, errmsg, ptr)
-      call check(error .and. errmsg == 'String token does not start with quote character', &
+      call check(error .and. errmsg == 'The quote character must be non-blank, but isn''t' .and. ptr == 1, &
                  'parsqs, blank quote: ' // errmsg)
       call parsqs('   ', dq, value, length, error, errmsg, ptr)
       call check(error .and. errmsg == 'Blank input string', 'parsqs, blank string: ' // errmsg)
@@ -403,11 +401,11 @@ contains
       do i = 1, 4
          arr(i)(len_trim(arr(i)) + 1:) = repeat(achar(0), 47)
       end do
-      ! SPICELIB's PCWID skips trailing characters while ICHAR < 33 .AND.
-      ! ICHAR > 126, which is never true (.OR. was meant): it returns the
-      ! length of the elements, 47, not the documented 45 (current, inherited
-      ! behaviour).
-      call check(pcwid(arr, 4_ip) == 47, 'pcwid, null padding')
+      ! SPICELIB's PCWID returned 47 here (its test of non-printing
+      ! characters used .AND. for .OR.); PEPPER gives the documented 45.
+      call check(pcwid(arr, 4_ip) == 45, 'pcwid, null padding')
+      call check(pcwid([character(3) :: achar(0)//achar(0)//achar(0), achar(127)//'  '], 2_ip) == 0, &
+                 'pcwid, no printable character')
       arr(2) = 'A very long string, much longer than the others'
       call check(pcwid(arr, 4_ip) == 47 .and. pcwid(arr, 0_ip) == 0, 'pcwid, full element')
       call check(nblen('ABCDE') == 5 .and. nblen('AN EXAMPLE') == 10 .and. nblen('   AN EXAMPLE  ') == 10 &
@@ -428,10 +426,11 @@ contains
       call check(out3 == 'abc', 'zzinssub past the end of the output')
       call zzrepsub('abcdef', 2_ip, 4_ip, 'XY', out)
       call check(out == 'aXYef', 'zzrepsub')
-      ! RIGHT < LEFT-1: no substitution. OUT, INTENT(OUT), is then not
-      ! defined (SPICELIB leaves it unchanged, meaningful only in place),
-      ! so only the in-place variant is checked.
+      ! RIGHT < LEFT-1: no substitution. SPICELIB left OUT unset (equal to
+      ! IN only in place); PEPPER sets OUT = IN.
+      out = 'junk'
       call zzrepsub('abcdef', 5_ip, 2_ip, 'XY', out)
+      call check(out == 'abcdef', 'zzrepsub, right < left-1: ' // out)
       inplace = 'abcdef'
       call zzrepsub_inplace(inplace, 5_ip, 2_ip, 'XY')
       call check(inplace == 'abcdef', 'zzrepsub_inplace, right < left-1')
@@ -512,11 +511,19 @@ contains
       call check(s6 == 'cdefab', 'cyclec right -2')
       call ctx%cyclec('abcdef', 'R', 3_ip, out3)
       call check(out3 == 'def', 'cyclec into a short string')
-      ! A multiple of the length: CYCLEC returns at once without setting
-      ! OUTSTR (SPICELIB's documentation shows 'Apple ' cycled left six
-      ! times as 'Apple ', which holds only when the string is cycled in
-      ! place). OUTSTR is INTENT(OUT), so it is not checked here.
+      ! A multiple of the length: SPICELIB returned without setting OUTSTR
+      ! (its examples held only in place); PEPPER sets OUTSTR = INSTR.
+      s6 = 'junk'
       call ctx%cyclec('Apple ', 'L', 6_ip, s6)
+      call check(s6 == 'Apple ', 'cyclec left six times: ' // s6)
+      s6 = 'junk'
+      call ctx%cyclec('Apple ', 'R', 24_ip, s6)
+      call check(s6 == 'Apple ', 'cyclec right twenty-four times: ' // s6)
+      out = repeat('x', len(out))
+      call ctx%cyclec('abc', 'L', 1_ip, out)
+      call check(out == 'bca', 'cyclec into a longer string (blank-padded): ' // out)
+      call ctx%cyclec('', 'L', 1_ip, s5)
+      call check(s5 == ' ', 'cyclec of an empty string')
       call expect_ok('cyclec')
       call ctx%cyclec('abc', 'X', 1_ip, s5)
       call expect_error('SPICE(INVALIDDIRECTION)', 'cyclec, bad direction')
@@ -599,8 +606,8 @@ contains
    end subroutine delete_file
 
    !> [[locln]] (the examples of its documentation) and [[countc]] on a
-   !> text file. Line 28 of the documentation's file is 'BEGIN POEM', a typo
-   !> for 'END POEM' (the reported poems end there).
+   !> text file. (Line 28 of SPICELIB's example file was 'BEGIN POEM', a typo
+   !> for 'END POEM', corrected in PEPPER's header.)
    subroutine test_text_file()
       character(48), parameter :: lines(34) = [character(48) :: &
          'BEGIN POEM', '   Oh snail,', '   Climb Mount Fuji,', '   But slowly, slowly!', 'END POEM', ' ', &

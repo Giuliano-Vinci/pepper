@@ -175,7 +175,8 @@ contains
       call remove(name)
       c = char_data()
       d = [(real(i, wp)/7.0_wp*(-1.0_wp)**i*10.0_wp**mod(i, 300), i = 1, ndps)]
-      d(1:4) = [0.0_wp, 1.0e308_wp, -tiny(1.0_wp), 1.0_wp/3.0_wp]  ! not HUGE: HX2DP refuses values above DPMAX
+      ! HUGE and -HUGE: SPICELIB's HX2DP refused values above DPMAX (fixed)
+      d(1:5) = [0.0_wp, huge(1.0_wp), -tiny(1.0_wp), 1.0_wp/3.0_wp, -huge(1.0_wp)]
       k = [(i*i*(-1)**i, i = 1, nints)]
       k(1:3) = [huge(0_ip), -huge(0_ip) - 1, 0_ip]
       call ctx%dasonw(name, 'TEST', 'PEPPER DAS test file', 0_ip, h)
@@ -1105,14 +1106,60 @@ contains
       call check(ncomr == 2 .and. ncomc > 0, 'test_directories: comment records added')
       call ctx%daslla(h, lc, ld, li)
       call check(lc == n*1024 .and. ld == n*128 .and. li == n*256, 'test_directories: the last addresses')
-      ! (Not DASRCR or DASDC here: DASRCR moves the directory records
-      ! without updating their forward and backward pointers, and the file
-      ! is then damaged when it has more than one directory record.)
+      call check(directory_comments(h, 3), 'test_directories: the comments after DASACR')
+      ! DASRCR on a file of several directory records (SPICELIB moved only
+      ! the first directory and left its pointers unchanged: the file was
+      ! damaged). Two more empty comment records, then remove them.
+      call ctx%dasacr(h, 2_ip)
+      call ctx%dasrcr(h, 2_ip)
+      call ctx%dasrfr(h, idword, ifname, nresvr, nresvc, ncomr, ncomc)
+      call check(ncomr == 2 .and. ncomc > 0 .and. .not. ctx%failed(), &
+                 'test_directories: DASRCR, several directory records')
+      call check(directory_data(h, n), 'test_directories: the data after DASRCR, several directory records')
+      call check(directory_comments(h, 3), 'test_directories: the comments after DASRCR')
+      ! DASACR after DASRCR (the directories' pointers must be right), and
+      ! DASRCR again
+      call ctx%dasacr(h, 3_ip)
+      call check(directory_data(h, n), 'test_directories: the data, DASACR after DASRCR')
+      call check(directory_comments(h, 3), 'test_directories: the comments, DASACR after DASRCR')
+      call ctx%dasrcr(h, 1_ip)
+      call ctx%dasrfr(h, idword, ifname, nresvr, nresvc, ncomr, ncomc)
+      call check(ncomr == 4 .and. .not. ctx%failed(), 'test_directories: DASACR then DASRCR, comment records')
+      call check(directory_data(h, n), 'test_directories: the data, DASACR then DASRCR')
       call ctx%dascls(h)
-      call check_ok('test_directories: dasacr')
+      call check_ok('test_directories: dasacr, dasrcr')
       call ctx%dasopr(das1, h)
-      call check(directory_data(h, n), 'test_directories: the data, segregated')
+      call check(directory_data(h, n), 'test_directories: the data, reopened after DASRCR')
+      call check(directory_comments(h, 3), 'test_directories: the comments, reopened after DASRCR')
       call ctx%dascls(h)
+      ! SPICELIB's case: comment records from DASONW, all removed after
+      ! the data were written
+      call remove(das2)
+      call ctx%dasonw(das2, 'TEST', 'directories', 2_ip, h)
+      do i = 1, n
+         call ctx%dasadc(h, 1024_ip, 1_ip, 1024_ip, [repeat(achar(65 + mod(i, 26)), 1024)])
+         call ctx%dasadd(h, 128_ip, [(real((i - 1)*128 + j, wp), j = 1, 128)])
+         call ctx%dasadi(h, 256_ip, [(-((i - 1)*256 + j), j = 1, 256)])
+      end do
+      call ctx%dasrcr(h, 2_ip)
+      call check(directory_data(h, n), 'test_directories: DASONW with comment records, DASRCR')
+      call ctx%dasacr(h, 1_ip)
+      call check(directory_data(h, n), 'test_directories: DASONW with comment records, DASRCR, DASACR')
+      call ctx%dasrcr(h, 1_ip)
+      call ctx%dascls(h)
+      call check_ok('test_directories: DASONW with comment records, DASRCR')
+      call ctx%dasopr(das2, h)
+      call check(directory_data(h, n), 'test_directories: DASONW with comment records, DASRCR, reopened')
+      call ctx%dascls(h)
+      call ctx%dasopw(das2, h)
+      call ctx%dasacr(h, 2_ip)
+      call ctx%dasac(h, 3_ip, comments(1:3))
+      call ctx%dascls(h)
+      call ctx%dasopr(das2, h)
+      call check(directory_data(h, n) .and. directory_comments(h, 3), &
+                 'test_directories: DASONW with comment records, DASRCR, DASACR, DASAC')
+      call ctx%dascls(h)
+      call remove(das2)
       ! the file segregated: one directory record
       call ctx%dasopw(das1, h)
       call ctx%dasdc(h)
@@ -1164,7 +1211,20 @@ contains
       end do
    end function directory_data
 
-   !> DASCUD: a negative count; DASOPN: a blank name, and a
+   !> Whether the open file `h` of [[test_directories]] has the first
+   !> `n` comment lines (and no others).
+   logical function directory_comments(h, n) result(ok)
+      integer(ip), intent(in) :: h  !! the file's handle
+      integer, intent(in) :: n  !! number of comment lines
+      character(80) :: buf(ncom)
+      integer(ip) :: got
+      logical :: done
+      call ctx%dasec(h, int(size(buf), ip), got, buf, done)
+      ok = .not. ctx%failed() .and. done .and. got == n
+      if (ok) ok = all(buf(:n) == comments(:n))
+   end function directory_comments
+
+   !> DASCUD: a bad type, a negative count; DASOPN: a blank name, and a
    !> file it creates; ZZDASGRD on a closed file.
    subroutine test_misc_errors()
       integer(ip) :: h, k(3)
@@ -1174,8 +1234,12 @@ contains
       call check_error('SPICE(BLANKFILENAME)', 'dasopn: a blank name')
       call ctx%dasopn(das2, 'DASOPN file', h)
       call check_ok('dasopn')
-      ! (Not a bad type: DASCUD uses it as an index, LASTLA(TYPE), before
-      ! it checks it: pepper_das.f90:15202, as SPICELIB.)
+      ! A bad type (SPICELIB's DASCUD indexed LASTLA(TYPE) before it
+      ! checked TYPE; PEPPER checks it first).
+      call ctx%dascud(h, 4_ip, 1_ip)
+      call check_error('SPICE(DASINVALIDTYPE)', 'dascud: a bad type')
+      call ctx%dascud(h, 0_ip, 1_ip)
+      call check_error('SPICE(DASINVALIDTYPE)', 'dascud: type 0')
       call ctx%dascud(h, 3_ip, -1_ip)
       call check_error('SPICE(VALUEOUTOFRANGE)', 'dascud: a negative count')
       call ctx%dasadi(h, 3_ip, [1_ip, 2_ip, 3_ip])

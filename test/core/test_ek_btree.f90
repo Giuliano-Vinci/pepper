@@ -372,13 +372,13 @@ contains
       call check(short_error() /= ' ', 'zzektrin: a key past the end')
       call zzektrin(ctx, handle, tree, 0_ip, 3_ip)
       call check(short_error() /= ' ', 'zzektrin: key 0')
-      ! (ZZEKTRUD, under ZZEKTRDL, sets the message of a key out of range
-      ! but signals no error, a SPICELIB bug: only the tree's being
-      ! unchanged is checked)
+      ! (ZZEKTRUD, under ZZEKTRDL, signals the error of a key out of
+      ! range; SPICELIB set the message only, and did nothing)
       call zzektrdl(ctx, handle, tree, 2_ip)
+      call check(short_error() == 'SPICE(INVALIDINDEX)', 'zzektrdl: a key past the end')
       call zzektrdl(ctx, handle, tree, 0_ip)
-      call check(no_error('zzektrdl: keys out of range') .and. same(tree, [1_ip], 1_ip), &
-                 'zzektrdl: keys out of range, the tree unchanged')
+      call check(short_error() == 'SPICE(INVALIDINDEX)', 'zzektrdl: key 0')
+      call check(same(tree, [1_ip], 1_ip), 'zzektrdl: keys out of range, the tree unchanged')
       call zzektrdp(ctx, handle, tree, 2_ip, ptr)
       call check(short_error() /= ' ', 'zzektrdp: a key past the end')
       call zzektrlk(ctx, handle, tree, 5_ip, idx, node, noffst, level, value)

@@ -11,13 +11,17 @@
 program test_ek_write
 
    use pepper_kinds, only: ip, wp
-   use pepper_instance_module, only: pepper_instance, pepper_context
+   use pepper_instance_module, only: pepper_instance, pepper_context, zzeksdsc, zzektrdp, zzekpgpg, &
+      zzekslnk, zzekglnk
+   use pepper_inc_eksegdsc, only: sdscsz, rtidx
+   use pepper_inc_ektype, only: ek_int => int
    use pepper_test_kernels, only: delete_file
 
    implicit none
 
    character(*), parameter :: file = 'test_ek_write.bes'
    character(*), parameter :: file2 = 'test_ek_write_2.bes'
+   character(*), parameter :: file3 = 'test_ek_write_3.bes'
    integer(ip), parameter :: ncols = 14
    character(*), parameter :: cols(ncols) = [character(4) :: 'I1', 'D1', 'C1', 'CV', 'IA', 'IV', 'DA', &
       'DV', 'CA', 'CW', 'T1', 'I2', 'D2', 'C2']
@@ -57,6 +61,7 @@ program test_ek_write
    ctx => spice%context()
    call delete_file(file)
    call delete_file(file2)
+   call delete_file(file3)
 
    call write_segments()
    call check_file('as written')
@@ -68,10 +73,14 @@ program test_ek_write
    call test_read_errors()
    call test_declaration_errors()
    call test_scratch_ek()
+   call test_fast_load_deletions(.false.)
+   call test_fast_load_deletions(.true.)
+   call test_fixed_count()
 
    call ctx%close_unloaded_files()
    call delete_file(file)
    call delete_file(file2)
+   call delete_file(file3)
 
    if (failures > 0) then
       print '(i0, a)', failures, ' check(s) failed'
@@ -386,12 +395,18 @@ contains
          end if
       end do
       call check(no_error('updates'), 'update entries')
-      ! deletions (from the last record back, so that record numbers stay).
-      ! Not in the fast-loaded segment: ZZEKFF01 leaves the link count of
-      ! its record pages at zero, so EKDELR frees a record page at the
-      ! first deletion and again at the next; the free list is corrupted
-      ! and later page allocations reuse pages in use (EKIFLD then numbers
-      ! its segment 1, and the file is damaged).
+      ! deletions (from the last record back, so that record numbers
+      ! stay), from both segments: records 20 and 19 of the fast-loaded
+      ! one share a record pointer page (SPICELIB's ZZEKFF01 left the
+      ! link count of such a page at 0, so EKDELR freed it twice and
+      ! corrupted the free list)
+      do i = size(rows_a), 1, -1
+         if (mod(i, 7_ip) == 3 .or. i == 20 .or. i == 19) then
+            recno = i
+            call ctx%ekdelr(handle, 1_ip, recno)
+            rows_a = [rows_a(:i - 1), rows_a(i + 1:)]
+         end if
+      end do
       do i = size(rows_b), 1, -1
          if (mod(i, 4_ip) == 1) then
             recno = i
@@ -428,8 +443,8 @@ contains
       integer(ip), intent(in) :: segno  !! the segment
       integer(ip), intent(in) :: recno  !! the record
       integer(ip) :: j, seg, n
-      ! NVALS must still match the size of a fixed-size array entry,
-      ! though the documentation of EKUCE* says it is ignored for a null
+      ! NVALS is ignored for a null entry, as EKUCE* document (SPICELIB
+      ! wanted the size of a fixed-size array entry): 1 for every column
       integer(ip), parameter :: zeros_i(3) = 0
       real(wp), parameter :: zeros_d(3) = 0.0_wp
       character(1), parameter :: blanks(3) = ' '
@@ -437,8 +452,6 @@ contains
          if (index(decls(j), 'NULLS_OK') == 0) cycle
          seg = segno
          n = 1
-         if (index(decls(j), 'SIZE = 3') > 0) n = 3
-         if (index(decls(j), 'SIZE = 2') > 0) n = 2
          select case (types(j))
          case ('I')
             call ctx%ekucei(handle, seg, recno, cols(j), n, zeros_i, .true.)
@@ -711,15 +724,33 @@ contains
       seg = 2
       call ctx%ekacei(handle, seg, recno, 'IV', 0_ip, [1_ip], .false.)
       call expect_error('ekacei: no values')
-      ! a scalar entry takes the first of several values (NVALS is not
-      ! checked), and a string longer than the column's is truncated
+      ! a scalar entry has size 1: NVALS must be 1 (SPICELIB took the
+      ! first of several values), but is ignored for a null entry, also
+      ! of an array column (SPICELIB wanted the array's size)
       seg = 2
       call ctx%ekacei(handle, seg, recno, 'I1', 2_ip, [7_ip, 8_ip], .false.)
-      call check(no_error('ekacei: two values for a scalar'), 'ekacei: two values for a scalar')
+      call expect_error('ekacei: two values for a scalar', 'SPICE(INVALIDCOUNT)')
+      seg = 2
+      call ctx%ekaced(handle, seg, recno, 'D1', 0_ip, [7.0_wp], .false.)
+      call expect_error('ekaced: no values for a scalar', 'SPICE(INVALIDCOUNT)')
+      seg = 2
+      call ctx%ekacec(handle, seg, recno, 'C1', 3_ip, ['a', 'b', 'c'], .false.)
+      call expect_error('ekacec: three values for a scalar', 'SPICE(INVALIDCOUNT)')
+      seg = 2
+      call ctx%ekacei(handle, seg, recno, 'I1', 1_ip, [7_ip], .false.)
+      call check(no_error('ekacei: one value for a scalar'), 'ekacei: one value for a scalar')
+      call check(read_i(handle, 2_ip, recno, 'I1') == 7, 'ekacei: the value of a scalar')
+      seg = 2
+      call ctx%ekacei(handle, seg, recno, 'IA', 1_ip, [0_ip], .true.)
+      call check(no_error('ekacei: a null array entry, nvals 1'), 'ekacei: a null array entry with NVALS = 1')
+      seg = 2
+      call ctx%ekaced(handle, seg, recno, 'DV', 0_ip, [0.0_wp], .true.)
+      call check(no_error('ekaced: a null entry, nvals 0'), 'ekaced: a null variable-size entry with NVALS = 0')
+      ! a string longer than the column's is truncated, as documented
+      ! (EKACEC)
       seg = 2
       call ctx%ekacec(handle, seg, recno, 'C1', 1_ip, ['a string longer than twelve'], .false.)
       call check(no_error('ekacec: a string too long'), 'ekacec: a string too long')
-      call check(read_i(handle, 2_ip, recno, 'I1') == 7, 'ekacei: the first of two values')
       call check(read_c(handle, 2_ip, recno, 'C1') == 'a string lon', 'ekacec: a string truncated')
       ! a column entry added twice
       seg = 2
@@ -733,10 +764,10 @@ contains
       rec = 1000
       call ctx%ekacei(handle, seg, rec, 'I2', 1_ip, [1_ip], .false.)
       call expect_error('ekacei: record 1000')
-      ! not checked: EKACE*, EKUCE*, EKRCE* and EKACL* with a segment out
-      ! of range. ZZEKSDSC signals the error but leaves the segment
-      ! descriptor undefined, and ZZEKCDSC then loops over an undefined
-      ! column count before the caller checks FAILED (a hang).
+      ! a segment out of range, or a handle not of an EK (SPICELIB went on
+      ! after ZZEKSDSC's error, to loop over an undefined column count: a
+      ! hang)
+      call bad_segments(handle)
       seg = 9
       call ctx%ekappr(handle, seg, rec)
       call expect_error('ekappr: segment 9')
@@ -765,9 +796,10 @@ contains
       seg = 2
       call ctx%ekucec(handle, seg, 1_ip, 'D1', 1_ip, ['x'], .false.)
       call expect_error('ekucec: a double precision column', 'SPICE(WRONGDATATYPE)')
-      ! not checked: EKUCEI sets an entry of a column without nulls to
-      ! null, with no error, when the entry was not null (ZZEKUE01 checks
-      ! NULLS_OK only through ZZEKAD01, when the old entry was null)
+      ! a null value in a column without nulls, the old entry not null
+      ! (SPICELIB checked NULLS_OK only when the old entry was null); the
+      ! entry is unchanged
+      call update_errors(handle, rows_b(1))
       seg = 2
       call ctx%ekuced(handle, seg, 1_ip, 'DA', 1_ip, [1.0_wp], .false.)
       call expect_error('ekuced: one value for an entry of two')
@@ -792,8 +824,8 @@ contains
       call ctx%ekacli(handle, segno, 'Y', [1_ip, 2_ip, 3_ip], [1_ip, 1_ip, 1_ip], [.false., .false., .false.], &
                       rcptrs, wkindx)
       call expect_error('ekacli: no such column')
-      ! the null flags of a column without nulls are ignored (no error,
-      ! unlike EKACEI): the value is stored
+      ! the null flags of a column without nulls are ignored, as EKACL*
+      ! document (no error, unlike EKACEI): the value is stored
       call ctx%ekacli(handle, segno, 'X', [1_ip, 2_ip, 3_ip], [1_ip, 1_ip, 1_ip], [.false., .true., .false.], &
                       rcptrs, wkindx)
       call check(no_error('ekacli: a null flag in a column without nulls'), &
@@ -833,6 +865,131 @@ contains
       call ctx%ekopw('test_ek_write_none.bes', hr)
       call expect_error('ekopw: no such file')
    end subroutine test_write_errors
+
+   !> True if the entry of column `col` of a record holds the values of
+   !> row `id`.
+   logical function entry_ok(handle, segno, recno, col, id)
+      integer(ip), intent(in) :: handle  !! the EK
+      integer(ip), intent(in) :: segno  !! the segment
+      integer(ip), intent(in) :: recno  !! the record
+      character(*), intent(in) :: col  !! the column
+      integer(ip), intent(in) :: id  !! the row
+      integer(ip) :: j, n, nvals, seg, ivals(10), iexp(10)
+      real(wp) :: dvals(10), dexp(10)
+      character(maxlen) :: cvals(4), cexp(4)
+      logical :: isnull, expnull
+      j = findloc(cols, col, dim=1)
+      seg = segno
+      select case (types(j))
+      case ('I')
+         call entry_i(col, id, n, iexp, expnull)
+         call ctx%ekrcei(handle, seg, recno, col, nvals, ivals, isnull)
+         entry_ok = expnull .or. (nvals == n .and. all(ivals(1:n) == iexp(1:n)))
+      case ('D')
+         call entry_d(col, id, n, dexp, expnull)
+         call ctx%ekrced(handle, seg, recno, col, nvals, dvals, isnull)
+         entry_ok = expnull .or. (nvals == n .and. all(dvals(1:n) == dexp(1:n)))
+      case default
+         call entry_c(col, id, n, cexp, expnull)
+         call ctx%ekrcec(handle, seg, recno, col, nvals, cvals, isnull)
+         entry_ok = expnull .or. (nvals == n .and. all(cvals(1:n) == cexp(1:n)))
+      end select
+      entry_ok = entry_ok .and. (isnull .eqv. expnull) .and. .not. ctx%failed()
+   end function entry_ok
+
+   !> Updates of record 1 of segment 2 (row `id`) that are errors: null
+   !> values in columns without nulls (SPICELIB allowed them when the old
+   !> entry was not null), wrong numbers of values (SPICELIB deleted an
+   !> array entry before finding the error). The entries are unchanged.
+   subroutine update_errors(handle, id)
+      integer(ip), intent(in) :: handle  !! the EK
+      integer(ip), intent(in) :: id  !! the row of record 1 of segment 2
+      integer(ip) :: seg
+      seg = 2
+      call ctx%ekucei(handle, seg, 1_ip, 'I2', 1_ip, [5_ip], .true.)
+      call expect_error('ekucei: a null value in a column without nulls', 'SPICE(BADATTRIBUTE)')
+      call check(entry_ok(handle, 2_ip, 1_ip, 'I2', id), 'ekucei: I2 unchanged after the error')
+      seg = 2
+      call ctx%ekuced(handle, seg, 1_ip, 'DA', 2_ip, [1.0_wp, 2.0_wp], .true.)
+      call expect_error('ekuced: a null value in a column without nulls', 'SPICE(BADATTRIBUTE)')
+      call check(entry_ok(handle, 2_ip, 1_ip, 'DA', id), 'ekuced: DA unchanged after the error')
+      seg = 2
+      call ctx%ekucec(handle, seg, 1_ip, 'C2', 1_ip, ['x'], .true.)
+      call expect_error('ekucec: a null value in a column without nulls', 'SPICE(BADATTRIBUTE)')
+      call check(entry_ok(handle, 2_ip, 1_ip, 'C2', id), 'ekucec: C2 unchanged after the error')
+      seg = 2
+      call ctx%ekuced(handle, seg, 1_ip, 'T1', 1_ip, [1.0_wp], .true.)
+      call expect_error('ekuced: a null value in a time column without nulls', 'SPICE(BADATTRIBUTE)')
+      call check(entry_ok(handle, 2_ip, 1_ip, 'T1', id), 'ekuced: T1 unchanged after the error')
+      seg = 2
+      call ctx%ekucei(handle, seg, 1_ip, 'IA', 2_ip, [1_ip, 2_ip], .false.)
+      call expect_error('ekucei: two values for an entry of three', 'SPICE(INVALIDCOUNT)')
+      call check(entry_ok(handle, 2_ip, 1_ip, 'IA', id), 'ekucei: IA unchanged after the error')
+      seg = 2
+      call ctx%ekucec(handle, seg, 1_ip, 'CA', 3_ip, ['x', 'y', 'z'], .false.)
+      call expect_error('ekucec: three values for an entry of two', 'SPICE(INVALIDCOUNT)')
+      call check(entry_ok(handle, 2_ip, 1_ip, 'CA', id), 'ekucec: CA unchanged after the error')
+      seg = 2
+      call ctx%ekucei(handle, seg, 1_ip, 'I1', 2_ip, [1_ip, 2_ip], .false.)
+      call expect_error('ekucei: two values for a scalar', 'SPICE(INVALIDCOUNT)')
+      call check(entry_ok(handle, 2_ip, 1_ip, 'I1', id), 'ekucei: I1 unchanged after the error')
+      seg = 2
+      call ctx%ekucei(handle, seg, 1_ip, 'IV', 0_ip, [1_ip], .false.)
+      call expect_error('ekucei: no values', 'SPICE(INVALIDCOUNT)')
+      call check(entry_ok(handle, 2_ip, 1_ip, 'IV', id), 'ekucei: IV unchanged after the error')
+   end subroutine update_errors
+
+   !> The writers and readers with a segment out of range, or a handle
+   !> not of an open EK: an error each, no hang.
+   subroutine bad_segments(handle)
+      integer(ip), intent(in) :: handle  !! the EK, open for writing, with two segments
+      integer(ip) :: k, h, seg, nvals, ivals(3), rcptrs(1), wkindx(1)
+      real(wp) :: dvals(3)
+      character(8) :: cvals(3)
+      logical :: isnull
+      character(20) :: what
+      do k = 1, 3
+         select case (k)
+         case (1)
+            h = handle
+            seg = 9
+            what = 'segment 9'
+         case (2)
+            h = handle
+            seg = 0
+            what = 'segment 0'
+         case default
+            h = 123456
+            seg = 1
+            what = 'a bad handle'
+         end select
+         call ctx%ekacei(h, seg, 1_ip, 'I2', 1_ip, [1_ip], .false.)
+         call expect_error('ekacei: '//what)
+         call ctx%ekaced(h, seg, 1_ip, 'D2', 1_ip, [1.0_wp], .false.)
+         call expect_error('ekaced: '//what)
+         call ctx%ekacec(h, seg, 1_ip, 'C2', 1_ip, ['x'], .false.)
+         call expect_error('ekacec: '//what)
+         call ctx%ekucei(h, seg, 1_ip, 'I2', 1_ip, [1_ip], .false.)
+         call expect_error('ekucei: '//what)
+         call ctx%ekuced(h, seg, 1_ip, 'D2', 1_ip, [1.0_wp], .false.)
+         call expect_error('ekuced: '//what)
+         call ctx%ekucec(h, seg, 1_ip, 'C2', 1_ip, ['x'], .false.)
+         call expect_error('ekucec: '//what)
+         call ctx%ekrcei(h, seg, 1_ip, 'I2', nvals, ivals, isnull)
+         call expect_error('ekrcei: '//what)
+         call ctx%ekrced(h, seg, 1_ip, 'D2', nvals, dvals, isnull)
+         call expect_error('ekrced: '//what)
+         call ctx%ekrcec(h, seg, 1_ip, 'C2', nvals, cvals, isnull)
+         call expect_error('ekrcec: '//what)
+         rcptrs = 0
+         call ctx%ekacli(h, seg, 'I2', [1_ip], [1_ip], [.false.], rcptrs, wkindx)
+         call expect_error('ekacli: '//what)
+         call ctx%ekacld(h, seg, 'D2', [1.0_wp], [1_ip], [.false.], rcptrs, wkindx)
+         call expect_error('ekacld: '//what)
+         call ctx%ekaclc(h, seg, 'C2', ['x'], [1_ip], [.false.], rcptrs, wkindx)
+         call expect_error('ekaclc: '//what)
+      end do
+   end subroutine bad_segments
 
    !> The first value of an integer entry, read with [[ekrcei]].
    integer(ip) function read_i(handle, segno, recno, column)
@@ -889,16 +1046,59 @@ contains
       seg = 1
       call ctx%ekrcei(handle, seg, 1_ip, 'NOPE', nvals, ivals, isnull)
       call expect_error('ekrcei: no such column')
-      ! not checked: a record or a segment out of range. ZZEKTRDP signals
-      ! the error but EKRCE* go on to read the entry at an undefined
-      ! record pointer (ZZEKRD03 then takes a substring at an undefined
-      ! position: a crash); for the segment, see test_write_errors.
+      ! records out of range (SPICELIB read on through an undefined record
+      ! pointer after ZZEKTRDP's error); segments: see test_write_errors
+      seg = 1
+      call ctx%ekrcec(handle, seg, 100000_ip, 'C1', nvals, cvals, isnull)
+      call expect_error('ekrcec: record 100000', 'SPICE(INDEXOUTOFRANGE)')
+      seg = 1
+      call ctx%ekrcec(handle, seg, 0_ip, 'CV', nvals, cvals, isnull)
+      call expect_error('ekrcec: record 0, a variable-length string', 'SPICE(INDEXOUTOFRANGE)')
+      seg = 1
+      call ctx%ekrcec(handle, seg, 100000_ip, 'CA', nvals, cvals, isnull)
+      call expect_error('ekrcec: record 100000, an array', 'SPICE(INDEXOUTOFRANGE)')
+      seg = 2
+      call ctx%ekrced(handle, seg, 0_ip, 'D1', nvals, dvals, isnull)
+      call expect_error('ekrced: record 0', 'SPICE(INDEXOUTOFRANGE)')
+      seg = 2
+      call ctx%ekrced(handle, seg, 100000_ip, 'DV', nvals, dvals, isnull)
+      call expect_error('ekrced: record 100000, an array', 'SPICE(INDEXOUTOFRANGE)')
+      seg = 1
+      call ctx%ekrcei(handle, seg, 100000_ip, 'I1', nvals, ivals, isnull)
+      call expect_error('ekrcei: record 100000', 'SPICE(INDEXOUTOFRANGE)')
+      seg = 1
+      call ctx%ekrcei(handle, seg, -1_ip, 'IV', nvals, ivals, isnull)
+      call expect_error('ekrcei: record -1, an array', 'SPICE(INDEXOUTOFRANGE)')
+      call cached_lookups(handle)
       ! the time column read as doubles
       seg = 2
       call ctx%ekrced(handle, seg, 1_ip, 'T1', nvals, dvals, isnull)
       call check(no_error('ekrced T1') .and. nvals == 1, 'ekrced: a time column')
       call ctx%ekcls(handle)
    end subroutine test_read_errors
+
+   !> Record pointer lookups in a file open for reading, which ZZEKTRLK
+   !> caches: a failed lookup between two in the same leaf of a tree
+   !> does not spoil the second (SPICELIB kept the cache of the first
+   !> after the page buffer was overwritten).
+   subroutine cached_lookups(handle)
+      integer(ip), intent(in) :: handle  !! the EK, open for reading
+      integer(ip) :: segdsc(sdscsz), tree, key, ptr, expected
+      call zzeksdsc(ctx, handle, 1_ip, segdsc)
+      tree = segdsc(rtidx)
+      do key = 100, 120
+         call zzektrdp(ctx, handle, tree, key + 1, expected)
+         call zzektrdp(ctx, handle, tree, key, ptr)
+         call zzektrdp(ctx, handle, tree, 100000_ip, ptr)
+         call check(short_error() == 'SPICE(INDEXOUTOFRANGE)', 'zzektrdp: key 100000')
+         call zzektrdp(ctx, handle, tree, key + 1, ptr)
+         if (ptr /= expected) then
+            call check(.false., 'zzektrdp: a lookup after a failed one, key '//str(key + 1))
+            exit
+         end if
+      end do
+      call check(no_error('cached lookups'), 'zzektrdp: lookups after failed ones')
+   end subroutine cached_lookups
 
    !> Column and segment declarations that are rejected.
    subroutine test_declaration_errors()
@@ -920,23 +1120,46 @@ contains
          'DATATYPE = INTEGER, FIXED_COUNT', &
          'DATATYPE = INTEGER, FIXED_COUNT = MAYBE', &
          'DATATYPE = INTEGER, SIZE = 3, FIXED_COUNT = TRUE', &
-         'DATATYPE = INTEGER SIZE = 2']
-      ! Declarations accepted though they look wrong: ZZEKPDEC checks
-      ! neither that a string length or an entry size is positive (which
-      ! the documentation of EKBSEG says is an error) nor an upper limit,
-      ! and ignores an unknown or repeated keyword.
-      character(80), parameter :: accepted(*) = [character(80) :: &
+         'DATATYPE = INTEGER SIZE = 2', &
+         'DATATYPE = INTEGER, FIXED_COUNT = YES']
+      ! Declarations SPICELIB accepted, which are errors (EKBSEG's
+      ! exception 8, arrays of variable-length strings, unknown and
+      ! repeated keywords): SPICE(BADCOLUMNDECL)
+      character(80), parameter :: bad_decl(*) = [character(80) :: &
          'DATATYPE = CHARACTER*(0)', &
-         'DATATYPE = CHARACTER*(5000)', &
+         'DATATYPE = CHARACTER*(-3)', &
          'DATATYPE = INTEGER, SIZE = 0', &
+         'DATATYPE = DOUBLE PRECISION, SIZE = -2', &
          'DATATYPE = CHARACTER*(*), SIZE = 2', &
          'DATATYPE = INTEGER, COLOR = RED', &
-         'DATATYPE = INTEGER, DATATYPE = INTEGER']
+         'COLOR = RED, DATATYPE = INTEGER', &
+         'DATATYPE = INTEGER, DATATYPE = INTEGER', &
+         'DATATYPE = INTEGER, NULLS_OK = TRUE, NULLS_OK = FALSE', &
+         'DATATYPE = INTEGER,, NULLS_OK = TRUE']
+      ! accepted: the limits (no upper limit on a string length in
+      ! PEPPER), and a trailing comma
+      character(80), parameter :: accepted(*) = [character(80) :: &
+         'DATATYPE = CHARACTER*(1)', &
+         'DATATYPE = CHARACTER*(1024)', &
+         'DATATYPE = CHARACTER*(5000)', &
+         'DATATYPE = CHARACTER*(*), SIZE = 1', &
+         'DATATYPE = INTEGER, SIZE = 1', &
+         'DATATYPE = INTEGER, SIZE = 1000', &
+         'DATATYPE = INTEGER,', &
+         'datatype = integer, nulls_ok = true']
       call ctx%ekopn(file2, file2, 0_ip, handle)
       do i = 1, size(bad)
          call ctx%ekbseg(handle, 'BAD', 1_ip, ['X'], [bad(i)], segno)
          call expect_error('ekbseg: the declaration '//trim(bad(i)))
       end do
+      do i = 1, size(bad_decl)
+         call ctx%ekbseg(handle, 'BAD', 1_ip, ['X'], [bad_decl(i)], segno)
+         call expect_error('ekbseg: the declaration '//trim(bad_decl(i)), 'SPICE(BADCOLUMNDECL)')
+      end do
+      ! (SPICELIB signaled SPICE(BADCOLUMDECL), misspelled, for a missing
+      ! DATATYPE)
+      call ctx%ekbseg(handle, 'BAD', 1_ip, ['X'], ['SIZE = 2'], segno)
+      call expect_error('ekbseg: no DATATYPE', 'SPICE(BADCOLUMNDECL)')
       do i = 1, size(accepted)
          call ctx%ekbseg(handle, 'ODD', 1_ip, ['X'], [accepted(i)], segno)
          call check(no_error('ekbseg: '//accepted(i)), 'ekbseg: the declaration '//trim(accepted(i)))
@@ -951,10 +1174,16 @@ contains
       ! segments rejected
       call ctx%ekbseg(handle, 'T', 0_ip, ['X'], ['DATATYPE = INTEGER'], segno)
       call expect_error('ekbseg: no columns')
-      ! accepted: a column name twice (EKBSEG does not check that the
+      ! a column name twice, in any case (SPICELIB did not check that the
       ! names are distinct)
       call ctx%ekbseg(handle, 'T2', 2_ip, ['X', 'X'], ['DATATYPE = INTEGER', 'DATATYPE = INTEGER'], segno)
-      call check(no_error('ekbseg: X twice'), 'ekbseg: a column name twice')
+      call expect_error('ekbseg: a column name twice', 'SPICE(DUPLICATECOLUMN)')
+      call ctx%ekbseg(handle, 'T2', 3_ip, ['Ab', 'B ', 'aB'], [character(20) :: 'DATATYPE = INTEGER', &
+                      'DATATYPE = INTEGER', 'DATATYPE = TIME'], segno)
+      call expect_error('ekbseg: a column name twice, in another case', 'SPICE(DUPLICATECOLUMN)')
+      call ctx%ekifld(handle, 'T2', 2_ip, 2_ip, ['X', 'X'], ['DATATYPE = INTEGER', 'DATATYPE = INTEGER'], &
+                      segno, rcptrs)
+      call expect_error('ekifld: a column name twice', 'SPICE(DUPLICATECOLUMN)')
       call ctx%ekbseg(handle, 'T', 1_ip, ['1X'], ['DATATYPE = INTEGER'], segno)
       call expect_error('ekbseg: a column name not starting with a letter')
       call ctx%ekbseg(handle, 'T', 1_ip, ['X-Y'], ['DATATYPE = INTEGER'], segno)
@@ -965,16 +1194,154 @@ contains
       call expect_error('ekbseg: a table name too long')
       call ctx%ekbseg(handle, 'T T', 1_ip, ['X'], ['DATATYPE = INTEGER'], segno)
       call expect_error('ekbseg: a table name with a blank')
-      ! accepted: a fixed-count column in a segment started by EKBSEG
-      ! (a segment of type 2, which only the fast load can fill)
+      ! a fixed-count column in a segment started by EKBSEG (a segment of
+      ! type 2, which only the fast load can fill; SPICELIB accepted it)
       call ctx%ekbseg(handle, 'T3', 1_ip, ['X'], ['DATATYPE = INTEGER, FIXED_COUNT = TRUE'], segno)
-      call check(no_error('ekbseg: fixed count'), 'ekbseg: a fixed-count column')
+      call expect_error('ekbseg: a fixed-count column', 'SPICE(BADCOLUMNDECL)')
+      call ctx%ekbseg(handle, 'T3', 1_ip, ['X'], ['DATATYPE = INTEGER, FIXED_COUNT = FALSE'], segno)
+      call check(no_error('ekbseg: FIXED_COUNT = FALSE'), 'ekbseg: FIXED_COUNT = FALSE')
       call ctx%ekifld(handle, 'T', 2_ip, 2_ip, ['X', 'Y'], [character(40) :: 'DATATYPE = INTEGER, FIXED_COUNT = TRUE', &
                       'DATATYPE = INTEGER'], segno, rcptrs)
       call expect_error('ekifld: fixed-count and other columns')
       call ctx%ekcls(handle)
       call short_ignore()
    end subroutine test_declaration_errors
+
+   !> Deletions from a fast-loaded segment (SPICELIB's ZZEKFF01 left the
+   !> link counts of its record pointer pages at 0, and EKDELR freed such
+   !> a page at each deletion from it: the free list was corrupted, so a
+   !> new segment got number 1 and EKFFLD failed). With `spicelib_file`,
+   !> the counts are set to 0 first, as in a file written by SPICELIB:
+   !> EKDELR counts the pointers on the page instead. Then a new segment
+   !> and a record are added, and everything is read back from the file
+   !> reopened, and queried.
+   subroutine test_fast_load_deletions(spicelib_file)
+      logical, intent(in) :: spicelib_file  !! zero the link counts first
+      integer(ip), parameter :: n = 100
+      integer(ip) :: handle, segno, seg, rcptrs(n), wkindx(n), i, base, nlinks, recno, nvals, ival(1)
+      integer(ip) :: pages(n), p1
+      integer(ip), allocatable :: ids(:)
+      logical :: isnull, ok, nlflgs(n)
+      character(20) :: what
+      what = merge('fast load, SPICELIB ', 'fast load           ', spicelib_file)
+      call delete_file(file3)
+      call ctx%ekopn(file3, file3, 0_ip, handle)
+      call ctx%ekifld(handle, 'FL', 1_ip, n, ['N'], ['DATATYPE = INTEGER, INDEXED = TRUE'], segno, rcptrs)
+      nlflgs = .false.
+      call ctx%ekacli(handle, segno, 'N', [(10*i, i = 1, n)], [(1_ip, i = 1, n)], nlflgs, rcptrs, wkindx)
+      call ctx%ekffld(handle, segno, rcptrs)
+      call check(no_error(trim(what)//': write'), trim(what)//': write the segment')
+      ! the record pointer pages: one link per record pointer on a page
+      do i = 1, n
+         call zzekpgpg(ctx, ek_int, rcptrs(i) + 1, pages(i), base)
+      end do
+      p1 = pages(1)
+      call check(pages(n) /= p1, trim(what)//': two record pointer pages')
+      do i = 1, n
+         if (i > 1) then
+            if (pages(i) == pages(i - 1)) cycle
+         end if
+         call zzekglnk(ctx, handle, ek_int, pages(i), nlinks)
+         call check(nlinks == count(pages == pages(i)), trim(what)//': the link count of a record pointer page')
+         if (spicelib_file) call zzekslnk(ctx, handle, ek_int, pages(i), 0_ip)
+      end do
+      ids = [(10*i, i = 1, n)]
+      ! every record of the last page (it is freed once), 20 and 19, 5 to 1
+      do i = n, 1, -1
+         if (pages(i) == pages(n) .or. i == 20 .or. i == 19 .or. i <= 5) then
+            recno = i
+            call ctx%ekdelr(handle, segno, recno)
+            ids = [ids(:i - 1), ids(i + 1:)]
+         end if
+      end do
+      call check(no_error(trim(what)//': ekdelr'), trim(what)//': delete records')
+      call zzekglnk(ctx, handle, ek_int, p1, nlinks)
+      call check(nlinks == count(pages == p1) - 7, trim(what)//': the link count after the deletions')
+      call ctx%ekcls(handle)
+      ! a new segment, and a record appended to the first
+      call ctx%ekopw(file3, handle)
+      call ctx%ekifld(handle, 'FL2', 1_ip, 3_ip, ['M'], ['DATATYPE = INTEGER'], seg, rcptrs)
+      call check(no_error(trim(what)//': ekifld') .and. seg == 2, trim(what)//': a new segment is number 2')
+      call ctx%ekacli(handle, seg, 'M', [1_ip, 2_ip, 3_ip], [1_ip, 1_ip, 1_ip], nlflgs, rcptrs, wkindx)
+      call ctx%ekffld(handle, seg, rcptrs)
+      call check(no_error(trim(what)//': ekffld'), trim(what)//': fill the new segment')
+      seg = 1
+      call ctx%ekappr(handle, seg, recno)
+      call ctx%ekacei(handle, seg, recno, 'N', 1_ip, [5000_ip], .false.)
+      ids = [ids, 5000_ip]
+      call check(no_error(trim(what)//': append') .and. ctx%eknseg(handle) == 2, trim(what)//': append a record')
+      call ctx%ekcls(handle)
+      ! read back
+      call ctx%ekopr(file3, handle)
+      call check(no_error(trim(what)//': ekopr') .and. ctx%eknseg(handle) == 2, trim(what)//': two segments')
+      ok = .true.
+      do i = 1, size(ids)
+         seg = 1
+         call ctx%ekrcei(handle, seg, i, 'N', nvals, ival, isnull)
+         ok = ok .and. nvals == 1 .and. ival(1) == ids(i) .and. .not. isnull
+      end do
+      do i = 1, 3
+         seg = 2
+         call ctx%ekrcei(handle, seg, i, 'M', nvals, ival, isnull)
+         ok = ok .and. nvals == 1 .and. ival(1) == i
+      end do
+      call check(ok .and. no_error(trim(what)//': read'), trim(what)//': the values read back')
+      call ctx%ekcls(handle)
+      ! queries on the index
+      call spice%eklef(file3, handle)
+      call count_query('SELECT N FROM FL', size(ids, kind=ip))
+      call count_query('SELECT N FROM FL WHERE N >= 200', count(ids >= 200, kind=ip))
+      call count_query('SELECT N FROM FL WHERE N < 300', count(ids < 300, kind=ip))
+      call count_query('SELECT M FROM FL2', 3_ip)
+      call spice%ekuef(handle)
+      call check(no_error(trim(what)//': queries'), trim(what)//': queries')
+   end subroutine test_fast_load_deletions
+
+   !> Fixed-count columns (only the fast load writes them): records out
+   !> of range are errors (SPICELIB did not check the record number for
+   !> these classes).
+   subroutine test_fixed_count()
+      integer(ip) :: handle, segno, seg, rcptrs(3), wkindx(3), nvals, ival(1)
+      real(wp) :: dval(1)
+      character(8) :: cval(1)
+      logical :: isnull
+      call delete_file(file3)
+      call ctx%ekopn(file3, file3, 0_ip, handle)
+      call ctx%ekifld(handle, 'FC', 3_ip, 3_ip, [character(2) :: 'I', 'D', 'C'], [character(60) :: &
+                      'DATATYPE = INTEGER, FIXED_COUNT = TRUE', &
+                      'DATATYPE = DOUBLE PRECISION, FIXED_COUNT = TRUE', &
+                      'DATATYPE = CHARACTER*(4), FIXED_COUNT = TRUE'], segno, rcptrs)
+      call ctx%ekacli(handle, segno, 'I', [1_ip, 2_ip, 3_ip], [1_ip, 1_ip, 1_ip], [.false., .false., .false.], &
+                      rcptrs, wkindx)
+      call ctx%ekacld(handle, segno, 'D', [1.5_wp, 2.5_wp, 3.5_wp], [1_ip, 1_ip, 1_ip], &
+                      [.false., .false., .false.], rcptrs, wkindx)
+      call ctx%ekaclc(handle, segno, 'C', [character(4) :: 'a', 'b', 'c'], [1_ip, 1_ip, 1_ip], &
+                      [.false., .false., .false.], rcptrs, wkindx)
+      call ctx%ekffld(handle, segno, rcptrs)
+      call ctx%ekcls(handle)
+      call check(no_error('fixed count: write'), 'fixed count: write the segment')
+      call ctx%ekopr(file3, handle)
+      seg = 1
+      call ctx%ekrcei(handle, seg, 3_ip, 'I', nvals, ival, isnull)
+      call check(no_error('fixed count: ekrcei') .and. ival(1) == 3, 'fixed count: ekrcei, record 3')
+      seg = 1
+      call ctx%ekrced(handle, seg, 2_ip, 'D', nvals, dval, isnull)
+      call check(no_error('fixed count: ekrced') .and. abs(dval(1) - 2.5_wp) < 1.0e-12_wp, &
+                 'fixed count: ekrced, record 2')
+      seg = 1
+      call ctx%ekrcec(handle, seg, 1_ip, 'C', nvals, cval, isnull)
+      call check(no_error('fixed count: ekrcec') .and. cval(1) == 'a', 'fixed count: ekrcec, record 1')
+      seg = 1
+      call ctx%ekrcei(handle, seg, 4_ip, 'I', nvals, ival, isnull)
+      call expect_error('fixed count: ekrcei, record 4', 'SPICE(INDEXOUTOFRANGE)')
+      seg = 1
+      call ctx%ekrced(handle, seg, 0_ip, 'D', nvals, dval, isnull)
+      call expect_error('fixed count: ekrced, record 0', 'SPICE(INDEXOUTOFRANGE)')
+      seg = 1
+      call ctx%ekrcec(handle, seg, 4_ip, 'C', nvals, cval, isnull)
+      call expect_error('fixed count: ekrcec, record 4', 'SPICE(INDEXOUTOFRANGE)')
+      call ctx%ekcls(handle)
+   end subroutine test_fixed_count
 
    !> A scratch EK: written, read back, and gone when closed.
    subroutine test_scratch_ek()

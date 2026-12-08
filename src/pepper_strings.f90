@@ -6537,6 +6537,9 @@ contains
       !>         indicated by ERROR; PTR will be set to 1. The contents of
       !>         VALUE and LENGTH are undefined in this case.
       !>
+      !>         PEPPER: SPICELIB N0067 went on parsing after this error, so
+      !>         a later message and PTR replaced these; PEPPER returns.
+      !>
       !>     2)  If STRING is not a well-formed quoted string, a parse error
       !>         will be indicated by ERROR and PTR. The contents of VALUE
       !>          and LENGTH are undefined in this case.
@@ -6668,6 +6671,11 @@ contains
          error  = .true.
          errmsg = 'The quote character must be non-blank, but isn''t'
          ptr    = 1
+!
+!        PEPPER: SPICELIB did not return here: the parse went on and a
+!        later message (and PTR) replaced this one. Now it returns.
+!
+         return
 
       end if
 
@@ -6883,6 +6891,10 @@ contains
       !>     the value returned is 47, and the search is terminated after the
       !>     second element.
       !>
+      !>     PEPPER: SPICELIB N0067's PCWID never skipped the trailing
+      !>     non-printing characters (its test used .AND. for .OR.), so it
+      !>     returned 47 in the first case; PEPPER returns the documented 45.
+      !>
       !>## Restrictions
       !>
       !>     None.
@@ -6952,10 +6964,16 @@ contains
             i = i + 1
             j = strlen
 
-            do while (        j                       > pcwid &
-                       .and.  ichar ( array(i)(j:j) ) <    33 &
-                       .and.  ichar ( array(i)(j:j) ) >   126 )
-
+!           PEPPER: SPICELIB's guard was `J .GT. PCWID .AND. ICHAR(...)
+!           .LT. 33 .AND. ICHAR(...) .GT. 126`, never true (.OR. was
+!           meant), so PCWID returned the length of the elements. Now
+!           non-printing characters are skipped as documented; J is
+!           tested before ARRAY(I)(J:J) is read (.AND. does not
+!           short-circuit).
+!
+            do while ( j > pcwid )
+               if (       ichar ( array(i)(j:j) ) >=  33 &
+                    .and. ichar ( array(i)(j:j) ) <= 126 ) exit
                j = j - 1
             end do
 
@@ -7767,7 +7785,11 @@ contains
       !>
       !>     If NEW is ' ', and NTH is 3, then
       !>
-      !>           OUTSTR = '  Woodsy is Anti-Pollution  Owl.'
+      !>           OUTSTR = '  Woodsy is   Anti-Pollution  Owl.'
+      !>
+      !>     (the word is replaced by a single space, and the blanks around
+      !>     it are kept: see Exceptions and Detailed Output. PEPPER: the
+      !>     N0067 header showed '  Woodsy is Anti-Pollution  Owl.' here.)
       !>
       !>## Restrictions
       !>
@@ -8983,7 +9005,7 @@ contains
       !>     yield the strings
       !>
       !>        SHORT = 'cde'
-      !>        LONG  = 'cde ..     '
+      !>        LONG  = 'cde --    '
       !>
       !>## Restrictions
       !>
@@ -9169,7 +9191,7 @@ contains
       !>     yield the strings
       !>
       !>        SHORT = 'cde'
-      !>        LONG  = 'cde ..     '
+      !>        LONG  = 'cde --    '
       !>
       !>## Restrictions
       !>
@@ -10172,13 +10194,16 @@ contains
       i      = begstr + 1
       j      = i      + bgtond
 
-      do while (       ( j                    < endstr            ) &
-                 .and. &
-                 .not. (     (string(i  :j  ) == word(begwd:endwd) ) &
-                        .and.(string(i-1:i-1) == ' '               ) &
-                        .and.(string(j+1:j+1) == ' '               ) &
-                       ) &
-               )
+!
+!     PEPPER: SPICELIB's loop guard was `J .LT. ENDSTR .AND. .NOT. (...
+!     STRING(J+1:J+1) .EQ. ' ')`; .AND. does not short-circuit, so with
+!     J = ENDSTR = LEN(STRING) it read one character past STRING. J is
+!     now tested before the substrings are read.
+!
+      do while ( j < endstr )
+         if (       (string(i  :j  ) == word(begwd:endwd) ) &
+              .and. (string(i-1:i-1) == ' '               ) &
+              .and. (string(j+1:j+1) == ' '               ) ) exit
          i   = i + 1
          j   = j + 1
       end do
@@ -10516,6 +10541,10 @@ contains
       !>
       !>     4) If RIGHT is less than LEFT-1, no substitution is made.
       !>
+      !>        PEPPER: OUT is set to IN (truncated or padded with blanks).
+      !>        SPICELIB N0067 returned without setting OUT, so this held
+      !>        only when OUT was IN.
+      !>
       !>     5) Whenever the output string is too small to hold the result,
       !>        the result is truncated on the right.
       !>
@@ -10629,7 +10658,11 @@ contains
          myrght = inlen
 
       else if ( right < left-1 ) then
-
+!
+!        PEPPER: SPICELIB returned without setting OUT (equal to IN only
+!        when called in place). OUT is IN now ("no substitution").
+!
+         out = in
          return
 
       end if
