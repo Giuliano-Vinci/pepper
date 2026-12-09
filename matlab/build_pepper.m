@@ -46,10 +46,12 @@ if ~opts.SkipLibrary
     fprintf('Building the library (fpm, release profile, %s)...\n', fc);
     % fpm's own archive step fails on Windows (the command line of 160
     % objects is too long), so the objects are archived below.
+    % Elsewhere the objects go into a shared object (the MEX file): -fPIC.
     cdcmd = 'cd';
-    if ispc, cdcmd = 'cd /d'; end
-    cmd = sprintf('%s "%s" && "%s" build --profile release --compiler "%s" --archiver "%s"', ...
-                  cdcmd, root, opts.Fpm, fc, ar);
+    flag = '--flag "-fPIC"';
+    if ispc, cdcmd = 'cd /d'; flag = ''; end
+    cmd = sprintf('%s "%s" && "%s" build --profile release --compiler "%s" --archiver "%s" %s', ...
+                  cdcmd, root, opts.Fpm, fc, ar, flag);
     status = system(cmd);
     if ispc
         fprintf(['(fpm''s errors about libpepper.a and "The command line is too long" ' ...
