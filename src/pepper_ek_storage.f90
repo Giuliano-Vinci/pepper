@@ -1027,6 +1027,14 @@ contains
       logical :: found
 
 !
+!     PEPPER: return at once after an error (SPICELIB went on with an
+!     undefined segment descriptor from a failed ZZEKSDSC).
+!
+      coldsc = 0
+
+      if ( ctx%failed() ) return
+
+!
 !     Get the segment's integer metadata's base address.
 !
       mbase  =  segdsc ( imdidx )
@@ -2417,7 +2425,16 @@ contains
          attfnd(i) = .false.
       end do
 
-      do i = 1, n
+!     PEPPER: SPICELIB looked for the keywords among all tokens and
+!     ignored the others: an unknown keyword (COLOR = RED) or a repeated
+!     one (the last one counted) was accepted. The clauses are
+!     `keyword = value' pairs, so the keywords are the odd tokens; each
+!     must be known and appear once. (A blank last token, from a
+!     trailing comma, is allowed.)
+!
+      do i = 1, n, 2
+
+         if ( ( i == n ) .and. ( tokens(i) == ' ' ) ) exit
 
          j     = 1
          found = .false.
@@ -2426,13 +2443,34 @@ contains
 
             if ( tokens(i) == attkey(j) ) then
                found     = .true.
-               attfnd(j) = .true.
-               attloc(j) =  i
             else
                j         =  j + 1
             end if
 
          end do
+
+         if ( .not. found ) then
+
+            call ctx%setmsg ( 'Unrecognized keyword # in column '   // &
+                              'declaration #.'                     )
+            call ctx%errch  ( '#',  tokens(i)                       )
+            call ctx%errch  ( '#',  decl                            )
+            call ctx%sigerr ( 'SPICE(BADCOLUMNDECL)'                )
+            return
+
+         else if ( attfnd(j) ) then
+
+            call ctx%setmsg ( 'Keyword # appears more than once in ' // &
+                              'column declaration #.'               )
+            call ctx%errch  ( '#',  tokens(i)                        )
+            call ctx%errch  ( '#',  decl                             )
+            call ctx%sigerr ( 'SPICE(BADCOLUMNDECL)'                 )
+            return
+
+         end if
+
+         attfnd(j) = .true.
+         attloc(j) =  i
 
       end do
 
@@ -2447,7 +2485,9 @@ contains
                           'column declaration #.'                )
             call ctx%errch  ( '#',  attkey( reqkey(i) )              )
             call ctx%errch  ( '#',  decl                             )
-            call ctx%sigerr ( 'SPICE(BADCOLUMDECL)'                  )
+!           PEPPER: SPICELIB signaled SPICE(BADCOLUMDECL), a misspelling
+!           of the short message all the other errors here use.
+            call ctx%sigerr ( 'SPICE(BADCOLUMNDECL)'                 )
             return
 
          end if
@@ -2552,6 +2592,24 @@ contains
 
             end if
 
+!
+!           PEPPER: SPICELIB accepted a length of 0 or less, which
+!           EKBSEG calls an error. (There is no upper limit: the EK
+!           Required Reading's 1024 characters was the limit of
+!           SPICELIB's query routines, which PEPPER does not have;
+!           plans/limits.md.)
+!
+            if ( pardsc(lenidx) < 1 ) then
+
+               call ctx%setmsg ( 'String length # is not positive ' // &
+                                 'in declaration #.'               )
+               call ctx%errint ( '#',  pardsc(lenidx)                          )
+               call ctx%errch  ( '#',  decl                                    )
+               call ctx%sigerr ( 'SPICE(BADCOLUMNDECL)'                        )
+               return
+
+            end if
+
          end if
 
       else
@@ -2619,6 +2677,37 @@ contains
                call ctx%errch  ( '#',  tokens(tokloc)                      )
                call ctx%errch  ( '#',  decl                                )
                call ctx%sigerr ( 'SPICE(BADCOLUMNDECL)'                    )
+               return
+
+            end if
+
+!
+!           PEPPER: SPICELIB accepted a size of 0 or less, which EKBSEG
+!           calls an error, and an array of variable-length strings,
+!           which EKBSEG and the EK Required Reading do not allow
+!           (`Variable-length strings are allowed only in columns of
+!           size 1').
+!
+            if ( pardsc(sizidx) < 1 ) then
+
+               call ctx%setmsg ( 'Column element size # is not positive ' // &
+                                 'in declaration #.'                      )
+               call ctx%errint ( '#',  pardsc(sizidx)                         )
+               call ctx%errch  ( '#',  decl                                   )
+               call ctx%sigerr ( 'SPICE(BADCOLUMNDECL)'                       )
+               return
+
+            else if (       ( pardsc(typidx) == chr    ) &
+                      .and. ( pardsc(lenidx) == ifalse ) &
+                      .and. ( pardsc(sizidx) /= 1      )  ) then
+
+               call ctx%setmsg ( 'Column size # was given for a '        // &
+                                 'CHARACTER*(*) column in declaration #; ' // &
+                                 'variable-length strings are allowed '  // &
+                                 'only in columns of size 1.'           )
+               call ctx%errint ( '#',  pardsc(sizidx)                         )
+               call ctx%errch  ( '#',  decl                                   )
+               call ctx%sigerr ( 'SPICE(BADCOLUMNDECL)'                       )
                return
 
             end if
@@ -2829,7 +2918,9 @@ contains
 !           to FALSE, but no value other than FALSE or TRUE may appear
 !           on the RHS.
 !
-            call ctx%setmsg ( 'Invalid token # follows NULLS_OK keyword ' // &
+!           PEPPER: SPICELIB's message named the NULLS_OK keyword.
+!
+            call ctx%setmsg ( 'Invalid token # follows FIXED_COUNT keyword ' // &
                           'in declaration #. '                         )
             call ctx%errch  ( '#',  tokens(tokloc)                         )
             call ctx%errch  ( '#',  decl                                   )
@@ -4837,6 +4928,18 @@ contains
 
          pass1  =  .false.
 
+      end if
+
+!
+!     PEPPER: an empty or blank query is a scan error. (SPICELIB's
+!     copy of the query into a MAXQRY-character buffer hid an empty
+!     one; PEPPER's copy below took an out-of-range substring.)
+!
+      if ( len_trim ( query ) == 0 ) then
+         ntoken  =  0
+         scnerr  =  .true.
+         errmsg  =  'The query is blank.'
+         return
       end if
 
 !
@@ -11801,7 +11904,10 @@ contains
 !
 !     Retain the index of the last row vector.
 !
-      maxrwv  =  begidx(njrs) + j
+!     PEPPER: SPICELIB kept BEGIDX(NJRS) + J, one past the last index,
+!     so ZZEKVCAL accepted an index past the end.
+!
+      maxrwv  =  begidx(njrs) + j - 1
 
 !
 !     Save the base addresses of the row vectors in each join row set.
@@ -11931,7 +12037,8 @@ contains
                   svnjrs => ctx%zzekvadr_state%svnjrs )
       if (  ( rwvidx < 1 ) .or. ( rwvidx > maxrwv )  ) then
 
-         call ctx%setmsg ( 'Row vector index was #; valid range is 0:#' )
+!        PEPPER: SPICELIB's message gave the range as 0:#.
+         call ctx%setmsg ( 'Row vector index was #; valid range is 1:#' )
          call ctx%errint ( '#',  rwvidx                                 )
          call ctx%errint ( '#',  maxrwv                                 )
          call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                        )
@@ -16233,6 +16340,15 @@ contains
 !     Start out by looking at the root page.  Save the tree depth;
 !     we'll use this for error checking.
 !
+!
+!     PEPPER: PAGE is about to be overwritten; forget the cached
+!     lookup until a successful one sets it again. SPICELIB kept OLDTRE,
+!     OLDKEY and LEAF after a failed lookup, so a later lookup in the
+!     same tree could read the wrong page.
+!
+      oldtre  =  0
+      leaf    =  .false.
+
       call zzekpgri ( ctx, handle, tree, page )
 
       depth  =  page ( trdpth )
@@ -17536,7 +17652,12 @@ contains
 !
                   psgbas  =  bases(pred)  +  jsvbas  +  (psv-1)*svsize
 
-                  call zzeksrd  ( ctx, csgbas+1,  csgbas+svsize,  predsv  )
+!                 PEPPER: SPICELIB read the candidate's segment vector
+!                 again (CSGBAS), so every pair of segment vectors
+!                 matched: row vectors of different segments were
+!                 compared (see below for why duplicates survived).
+!
+                  call zzeksrd  ( ctx, psgbas+1,  psgbas+svsize,  predsv  )
 
 !
 !                 Compare the segment vectors and hope for the best.
@@ -17585,7 +17706,17 @@ contains
                            base  =  prwbas + (prv-1)*rvsize
                            call zzeksrd ( ctx, base+1, base+rvsize, prwvec )
 
-                           if ( all(crwvec(1:rvsize) == prwvec(1:rvsize)) ) then
+!
+!                          PEPPER: the row pointers are compared, not the
+!                          last element of the augmented row vectors, the
+!                          base-relative pointer to their segment vector,
+!                          which differs between join row sets where the
+!                          segment vector has another position (with the
+!                          segment vectors read right, SPICELIB's
+!                          comparison of whole vectors still missed
+!                          those duplicates).
+!
+                           if ( all(crwvec(1:ntab) == prwvec(1:ntab)) ) then
 !
 !                             The row vectors, together with their
 !                             qualifying segment vectors, match.  The
@@ -22067,6 +22198,9 @@ contains
          call ctx%errint ( '#',     key                              )
          call ctx%errint ( '#',     totkey                           )
          call ctx%errhan ( '#',     handle                           )
+!        PEPPER: SPICELIB set the message but never signaled the error
+!        its documentation names: the deletion silently did nothing.
+         call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                     )
          return
 
       end if
@@ -26147,6 +26281,15 @@ contains
          end do
 
 !
+!        PEPPER: SPICELIB left the page's link count at 0 (as
+!        ZZEKACPS set it); EKDELR frees a record pointer page whose
+!        count is not above 1, so two deletions from one page freed
+!        it twice and corrupted the free list. The page has one link
+!        per record pointer on it, as EKINSR counts them.
+!
+         ipage ( ilcidx )  =  nr
+
+!
 !        Write out the initialized pointer page.
 !
          call zzekpgwi ( ctx, handle, p, ipage )
@@ -26252,8 +26395,21 @@ contains
       integer(ip) :: mp
       integer(ip) :: mbase
 
+!
+!     PEPPER: SPICELIB left SEGDSC undefined after an error (a bad
+!     handle or segment number), and its callers went on to loop over
+!     the column count in it (ZZEKCDSC: a hang). The descriptor is
+!     zeroed then, and the callers check FAILED.
+!
+      segdsc = 0
+
       call zzekmloc ( ctx,  handle,  segno,    mp,            mbase   )
+
+      if ( ctx%failed() ) return
+
       call dasrdi   ( ctx,  handle,  mbase+1,  mbase+sdscsz,  segdsc  )
+
+      if ( ctx%failed() ) segdsc = 0
 
       return
       end subroutine zzeksdsc
@@ -27038,6 +27194,7 @@ contains
 !     Read in the segment descriptor, and get the segment's type.
 !
       call zzeksdsc ( ctx,  handle,  segno,  segdsc )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
 
       stype  =  segdsc(ektidx)
 

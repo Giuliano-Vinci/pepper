@@ -1,0 +1,15231 @@
+{
+ "axisar": {
+  "class": {
+   "angle": "double",
+   "axis": "double",
+   "r": "double"
+  },
+  "ins": [
+   "axis",
+   "angle"
+  ],
+  "outs": [
+   "r"
+  ],
+  "size": {
+   "angle": [
+    "1",
+    "1"
+   ],
+   "axis": [
+    "3",
+    "1"
+   ],
+   "r": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "azlcpo": {
+  "class": {
+   "abcorr": "char",
+   "azccw": "logical",
+   "azlsta": "double",
+   "elplsz": "logical",
+   "et": "double",
+   "lt": "double",
+   "method": "char",
+   "obsctr": "char",
+   "obspos": "double",
+   "obsref": "char",
+   "target": "char"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "abcorr",
+   "azccw",
+   "elplsz",
+   "obspos",
+   "obsctr",
+   "obsref"
+  ],
+  "outs": [
+   "azlsta",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "azccw": [
+    "1",
+    "1"
+   ],
+   "azlsta": [
+    "6",
+    "1"
+   ],
+   "elplsz": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "lt": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsctr": [
+    "1",
+    "c4"
+   ],
+   "obspos": [
+    "3",
+    "1"
+   ],
+   "obsref": [
+    "1",
+    "c5"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "azlrec": {
+  "class": {
+   "az": "double",
+   "azccw": "logical",
+   "el": "double",
+   "elplsz": "logical",
+   "range": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "range",
+   "az",
+   "el",
+   "azccw",
+   "elplsz"
+  ],
+  "outs": [
+   "rectan"
+  ],
+  "size": {
+   "az": [
+    "1",
+    "1"
+   ],
+   "azccw": [
+    "1",
+    "1"
+   ],
+   "el": [
+    "1",
+    "1"
+   ],
+   "elplsz": [
+    "1",
+    "1"
+   ],
+   "range": [
+    "1",
+    "1"
+   ],
+   "rectan": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "b1900": {
+  "class": {
+   "b1900": "double"
+  },
+  "ins": [],
+  "outs": [
+   "b1900"
+  ],
+  "size": {
+   "b1900": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "b1950": {
+  "class": {
+   "b1950": "double"
+  },
+  "ins": [],
+  "outs": [
+   "b1950"
+  ],
+  "size": {
+   "b1950": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "badkpv": {
+  "class": {
+   "caller": "char",
+   "comp": "char",
+   "divby": "int32",
+   "name": "char",
+   "size": "int32",
+   "type": "char"
+  },
+  "ins": [
+   "caller",
+   "name",
+   "comp",
+   "size",
+   "divby",
+   "type"
+  ],
+  "outs": [],
+  "size": {
+   "caller": [
+    "1",
+    "c1"
+   ],
+   "comp": [
+    "1",
+    "c3"
+   ],
+   "divby": [
+    "1",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c2"
+   ],
+   "size": [
+    "1",
+    "1"
+   ],
+   "type": [
+    "1",
+    "c4"
+   ]
+  }
+ },
+ "bltfrm": {
+  "class": {
+   "frmcls": "int32",
+   "idset": "int32",
+   "room": "int32"
+  },
+  "ins": [
+   "frmcls",
+   "room"
+  ],
+  "outs": [
+   "idset"
+  ],
+  "size": {
+   "frmcls": [
+    "1",
+    "1"
+   ],
+   "idset": [
+    "r",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "bodc2n": {
+  "class": {
+   "code": "int32",
+   "found": "logical",
+   "name": "char"
+  },
+  "ins": [
+   "code"
+  ],
+  "outs": [
+   "name",
+   "found"
+  ],
+  "size": {
+   "code": [
+    "1",
+    "n"
+   ],
+   "found": [
+    "1",
+    "n"
+   ],
+   "name": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "bodc2s": {
+  "class": {
+   "code": "int32",
+   "name": "char"
+  },
+  "ins": [
+   "code"
+  ],
+  "outs": [
+   "name"
+  ],
+  "size": {
+   "code": [
+    "1",
+    "n"
+   ],
+   "name": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "boddef": {
+  "class": {
+   "code": "int32",
+   "name": "char"
+  },
+  "ins": [
+   "name",
+   "code"
+  ],
+  "outs": [],
+  "size": {
+   "code": [
+    "1",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "bodfnd": {
+  "class": {
+   "bodfnd": "logical",
+   "body": "int32",
+   "item": "char"
+  },
+  "ins": [
+   "body",
+   "item"
+  ],
+  "outs": [
+   "bodfnd"
+  ],
+  "size": {
+   "bodfnd": [
+    "1",
+    "1"
+   ],
+   "body": [
+    "1",
+    "1"
+   ],
+   "item": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "bodn2c": {
+  "class": {
+   "bodynm": "cell",
+   "code": "int32",
+   "found": "logical",
+   "name": "char"
+  },
+  "ins": [
+   "name"
+  ],
+  "outs": [
+   "code",
+   "found"
+  ],
+  "size": {
+   "bodynm": [
+    "1",
+    "n"
+   ],
+   "code": [
+    "1",
+    "n"
+   ],
+   "found": [
+    "1",
+    "n"
+   ],
+   "name": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "bods2c": {
+  "class": {
+   "code": "int32",
+   "found": "logical",
+   "name": "char"
+  },
+  "ins": [
+   "name"
+  ],
+  "outs": [
+   "code",
+   "found"
+  ],
+  "size": {
+   "code": [
+    "1",
+    "n"
+   ],
+   "found": [
+    "1",
+    "n"
+   ],
+   "name": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "bodvcd": {
+  "class": {
+   "bodyid": "int32",
+   "item": "char",
+   "maxn": "int32",
+   "values": "double"
+  },
+  "ins": [
+   "bodyid",
+   "item",
+   "maxn"
+  ],
+  "outs": [
+   "values"
+  ],
+  "size": {
+   "bodyid": [
+    "1",
+    "1"
+   ],
+   "item": [
+    "1",
+    "c1"
+   ],
+   "maxn": [
+    "1",
+    "1"
+   ],
+   "values": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "bodvrd": {
+  "class": {
+   "bodynm": "char",
+   "item": "char",
+   "maxn": "int32",
+   "values": "double"
+  },
+  "ins": [
+   "bodynm",
+   "item",
+   "maxn"
+  ],
+  "outs": [
+   "values"
+  ],
+  "size": {
+   "bodynm": [
+    "1",
+    "c1"
+   ],
+   "item": [
+    "1",
+    "c2"
+   ],
+   "maxn": [
+    "1",
+    "1"
+   ],
+   "values": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "ccifrm": {
+  "class": {
+   "cent": "int32",
+   "clssid": "int32",
+   "found": "logical",
+   "frclss": "int32",
+   "frcode": "int32",
+   "frname": "char"
+  },
+  "ins": [
+   "frclss",
+   "clssid"
+  ],
+  "outs": [
+   "frcode",
+   "frname",
+   "cent",
+   "found"
+  ],
+  "size": {
+   "cent": [
+    "1",
+    "1"
+   ],
+   "clssid": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "frclss": [
+    "1",
+    "1"
+   ],
+   "frcode": [
+    "1",
+    "1"
+   ],
+   "frname": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "cgv2el": {
+  "class": {
+   "center": "double",
+   "ellips": "struct",
+   "semiMajor": "double",
+   "semiMinor": "double",
+   "vec1": "double",
+   "vec2": "double"
+  },
+  "ins": [
+   "center",
+   "vec1",
+   "vec2"
+  ],
+  "outs": [
+   "ellips"
+  ],
+  "size": {
+   "center": [
+    "3",
+    "1"
+   ],
+   "ellips": [
+    "1",
+    "1"
+   ],
+   "semiMajor": [
+    "3",
+    "1"
+   ],
+   "semiMinor": [
+    "3",
+    "1"
+   ],
+   "vec1": [
+    "3",
+    "1"
+   ],
+   "vec2": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "chbder": {
+  "class": {
+   "cp": "double",
+   "degp": "int32",
+   "dpdxs": "double",
+   "nderiv": "int32",
+   "x": "double",
+   "x2s": "double"
+  },
+  "ins": [
+   "cp",
+   "degp",
+   "x2s",
+   "x",
+   "nderiv"
+  ],
+  "outs": [
+   "dpdxs"
+  ],
+  "size": {
+   "cp": [
+    "degp+1",
+    "1"
+   ],
+   "degp": [
+    "1",
+    "1"
+   ],
+   "dpdxs": [
+    "nderiv+1",
+    "1"
+   ],
+   "nderiv": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "x2s": [
+    "2",
+    "1"
+   ]
+  }
+ },
+ "chbigr": {
+  "class": {
+   "cp": "double",
+   "degp": "int32",
+   "itgrlp": "double",
+   "p": "double",
+   "x": "double",
+   "x2s": "double"
+  },
+  "ins": [
+   "degp",
+   "cp",
+   "x2s",
+   "x"
+  ],
+  "outs": [
+   "p",
+   "itgrlp"
+  ],
+  "size": {
+   "cp": [
+    "degp+1",
+    "1"
+   ],
+   "degp": [
+    "1",
+    "1"
+   ],
+   "itgrlp": [
+    "1",
+    "1"
+   ],
+   "p": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "x2s": [
+    "2",
+    "1"
+   ]
+  }
+ },
+ "chbint": {
+  "class": {
+   "cp": "double",
+   "degp": "int32",
+   "dpdx": "double",
+   "p": "double",
+   "x": "double",
+   "x2s": "double"
+  },
+  "ins": [
+   "cp",
+   "degp",
+   "x2s",
+   "x"
+  ],
+  "outs": [
+   "p",
+   "dpdx"
+  ],
+  "size": {
+   "cp": [
+    "degp+1",
+    "1"
+   ],
+   "degp": [
+    "1",
+    "1"
+   ],
+   "dpdx": [
+    "1",
+    "1"
+   ],
+   "p": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "x2s": [
+    "2",
+    "1"
+   ]
+  }
+ },
+ "chbval": {
+  "class": {
+   "cp": "double",
+   "degp": "int32",
+   "p": "double",
+   "x": "double",
+   "x2s": "double"
+  },
+  "ins": [
+   "cp",
+   "degp",
+   "x2s",
+   "x"
+  ],
+  "outs": [
+   "p"
+  ],
+  "size": {
+   "cp": [
+    "1",
+    "1"
+   ],
+   "degp": [
+    "1",
+    "1"
+   ],
+   "p": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "x2s": [
+    "2",
+    "1"
+   ]
+  }
+ },
+ "cidfrm": {
+  "class": {
+   "cent": "int32",
+   "found": "logical",
+   "frcode": "int32",
+   "frname": "char"
+  },
+  "ins": [
+   "cent"
+  ],
+  "outs": [
+   "frcode",
+   "frname",
+   "found"
+  ],
+  "size": {
+   "cent": [
+    "1",
+    "n"
+   ],
+   "found": [
+    "1",
+    "n"
+   ],
+   "frcode": [
+    "1",
+    "n"
+   ],
+   "frname": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "ckcls": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckcov": {
+  "class": {
+   "ck": "char",
+   "cover": "double",
+   "cover_i": "double",
+   "idcode": "int32",
+   "level": "char",
+   "needav": "logical",
+   "room": "int32",
+   "timsys": "char",
+   "tol": "double"
+  },
+  "ins": [
+   "ckfnm",
+   "idcode",
+   "needav",
+   "level",
+   "tol",
+   "timsys",
+   "room",
+   "cover_i"
+  ],
+  "outs": [
+   "cover"
+  ],
+  "size": {
+   "ckfnm": [
+    "n",
+    "c1"
+   ],
+   "cover": [
+    "2p",
+    "1"
+   ],
+   "cover_i": [
+    "2m",
+    "1"
+   ],
+   "idcode": [
+    "1",
+    "1"
+   ],
+   "level": [
+    "1",
+    "c2"
+   ],
+   "needav": [
+    "1",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "timsys": [
+    "1",
+    "c3"
+   ],
+   "tol": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckfrot": {
+  "class": {
+   "et": "double",
+   "found": "logical",
+   "inst": "int32",
+   "ref": "int32",
+   "rotate": "double"
+  },
+  "ins": [
+   "inst",
+   "et"
+  ],
+  "outs": [
+   "rotate",
+   "ref",
+   "found"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "inst": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "1"
+   ],
+   "rotate": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "ckfxfm": {
+  "class": {
+   "et": "double",
+   "found": "logical",
+   "inst": "int32",
+   "ref": "int32",
+   "xform": "double"
+  },
+  "ins": [
+   "inst",
+   "et"
+  ],
+  "outs": [
+   "xform",
+   "ref",
+   "found"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "inst": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "1"
+   ],
+   "xform": [
+    "6",
+    "6"
+   ]
+  }
+ },
+ "ckgp": {
+  "class": {
+   "clkout": "double",
+   "found": "logical",
+   "inst": "int32",
+   "ref": "char",
+   "sclkdp": "double",
+   "tol": "double"
+  },
+  "ins": [
+   "inst",
+   "sclkdp",
+   "tol",
+   "ref"
+  ],
+  "outs": [
+   "cmat",
+   "clkout",
+   "found"
+  ],
+  "size": {
+   "clkout": [
+    "1",
+    "n"
+   ],
+   "cmat": [
+    "3",
+    "3"
+   ],
+   "found": [
+    "1",
+    "n"
+   ],
+   "inst": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "sclkdp": [
+    "1",
+    "n"
+   ],
+   "tol": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckgpav": {
+  "class": {
+   "av": "double",
+   "clkout": "double",
+   "cmat": "double",
+   "found": "logical",
+   "inst": "int32",
+   "ref": "char",
+   "sclkdp": "double",
+   "tol": "double"
+  },
+  "ins": [
+   "inst",
+   "sclkdp",
+   "tol",
+   "ref"
+  ],
+  "outs": [
+   "cmat",
+   "av",
+   "clkout",
+   "found"
+  ],
+  "size": {
+   "av": [
+    "3",
+    "n"
+   ],
+   "clkout": [
+    "1",
+    "n"
+   ],
+   "cmat": [
+    "3",
+    "3"
+   ],
+   "found": [
+    "1",
+    "n"
+   ],
+   "inst": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "sclkdp": [
+    "1",
+    "n"
+   ],
+   "tol": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckgr02": {
+  "class": {
+   "descr": "double",
+   "handle": "int32",
+   "recno": "int32",
+   "record": "double"
+  },
+  "ins": [
+   "handle",
+   "descr",
+   "recno"
+  ],
+  "outs": [
+   "record"
+  ],
+  "size": {
+   "descr": [
+    "5",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "recno": [
+    "1",
+    "1"
+   ],
+   "record": [
+    "10",
+    "1"
+   ]
+  }
+ },
+ "ckgr03": {
+  "class": {
+   "descr": "double",
+   "handle": "int32",
+   "recno": "int32",
+   "record": "double"
+  },
+  "ins": [
+   "handle",
+   "descr",
+   "recno"
+  ],
+  "outs": [
+   "record"
+  ],
+  "size": {
+   "descr": [
+    "5",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "recno": [
+    "1",
+    "1"
+   ],
+   "record": [
+    "8",
+    "1"
+   ]
+  }
+ },
+ "cklpf": {
+  "class": {
+   "fname": "char",
+   "handle": "int32"
+  },
+  "ins": [
+   "fname"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckmeta": {
+  "class": {
+   "ckid": "int32",
+   "idcode": "int32",
+   "meta": "char"
+  },
+  "ins": [
+   "ckid",
+   "meta"
+  ],
+  "outs": [
+   "idcode"
+  ],
+  "size": {
+   "ckid": [
+    "1",
+    "1"
+   ],
+   "idcode": [
+    "1",
+    "1"
+   ],
+   "meta": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "cknr02": {
+  "class": {
+   "descr": "double",
+   "handle": "int32",
+   "nrec": "int32"
+  },
+  "ins": [
+   "handle",
+   "descr"
+  ],
+  "outs": [
+   "nrec"
+  ],
+  "size": {
+   "descr": [
+    "5",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "nrec": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "cknr03": {
+  "class": {
+   "descr": "double",
+   "handle": "int32",
+   "nrec": "int32"
+  },
+  "ins": [
+   "handle",
+   "descr"
+  ],
+  "outs": [
+   "nrec"
+  ],
+  "size": {
+   "descr": [
+    "5",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "nrec": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckobj": {
+  "class": {
+   "ckfnm": "char",
+   "ids": "int32",
+   "ids_i": "int32",
+   "room": "int32"
+  },
+  "ins": [
+   "ckfnm",
+   "room",
+   "ids_i"
+  ],
+  "outs": [
+   "ids"
+  ],
+  "size": {
+   "ckfnm": [
+    "n",
+    "c1"
+   ],
+   "cover": [
+    "row",
+    "col"
+   ],
+   "ids": [
+    "p",
+    "1"
+   ],
+   "ids_i": [
+    "r",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckopn": {
+  "class": {
+   "fname": "char",
+   "handle": "int32",
+   "ifname": "char",
+   "ncomch": "int32"
+  },
+  "ins": [
+   "fname",
+   "ifname",
+   "ncomch"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "ifname": [
+    "1",
+    "c2"
+   ],
+   "ncomch": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckupf": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ckw01": {
+  "class": {
+   "avflag": "logical",
+   "avvs": "double",
+   "begtim": "double",
+   "endtim": "double",
+   "handle": "int32",
+   "inst": "int32",
+   "quats": "double",
+   "ref": "char",
+   "sclkdp": "double",
+   "segid": "char"
+  },
+  "ins": [
+   "handle",
+   "begtim",
+   "endtim",
+   "inst",
+   "ref",
+   "avflag",
+   "segid",
+   "sclkdp",
+   "quats",
+   "avvs"
+  ],
+  "outs": [],
+  "size": {
+   "avflag": [
+    "1",
+    "1"
+   ],
+   "avvs": [
+    "3",
+    "n"
+   ],
+   "begtim": [
+    "1",
+    "1"
+   ],
+   "endtim": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "inst": [
+    "1",
+    "1"
+   ],
+   "quats": [
+    "4",
+    "n"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "sclkdp": [
+    "n",
+    "1"
+   ],
+   "segid": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "ckw02": {
+  "class": {
+   "avvs": "double",
+   "begtim": "double",
+   "endtim": "double",
+   "handle": "int32",
+   "inst": "int32",
+   "quats": "double",
+   "rates": "double",
+   "ref": "char",
+   "segid": "char",
+   "start": "double",
+   "stop": "double"
+  },
+  "ins": [
+   "handle",
+   "begtim",
+   "endtim",
+   "inst",
+   "ref",
+   "segid",
+   "start",
+   "stop",
+   "quats",
+   "avvs",
+   "rates"
+  ],
+  "outs": [],
+  "size": {
+   "avvs": [
+    "3",
+    "n"
+   ],
+   "begtim": [
+    "1",
+    "1"
+   ],
+   "endtim": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "inst": [
+    "1",
+    "1"
+   ],
+   "quats": [
+    "4",
+    "n"
+   ],
+   "rates": [
+    "n",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "segid": [
+    "1",
+    "c2"
+   ],
+   "start": [
+    "n",
+    "1"
+   ],
+   "stop": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "ckw03": {
+  "class": {
+   "avflag": "logical",
+   "avvs": "double",
+   "begtim": "double",
+   "endtim": "double",
+   "handle": "int32",
+   "inst": "int32",
+   "quats": "double",
+   "ref": "char",
+   "sclkdp": "double",
+   "segid": "char",
+   "starts": "double"
+  },
+  "ins": [
+   "handle",
+   "begtim",
+   "endtim",
+   "inst",
+   "ref",
+   "avflag",
+   "segid",
+   "sclkdp",
+   "quats",
+   "avvs",
+   "starts"
+  ],
+  "outs": [],
+  "size": {
+   "avflag": [
+    "1",
+    "1"
+   ],
+   "avvs": [
+    "3",
+    "n"
+   ],
+   "begtim": [
+    "1",
+    "1"
+   ],
+   "endtim": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "inst": [
+    "1",
+    "1"
+   ],
+   "quats": [
+    "4",
+    "n"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "sclkdp": [
+    "n",
+    "1"
+   ],
+   "segid": [
+    "1",
+    "c2"
+   ],
+   "starts": [
+    "m",
+    "1"
+   ]
+  }
+ },
+ "clight": {
+  "class": {
+   "clight": "double"
+  },
+  "ins": [],
+  "outs": [
+   "clight"
+  ],
+  "size": {
+   "clight": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "clpool": {
+  "class": {},
+  "ins": [],
+  "outs": [],
+  "size": {}
+ },
+ "cnmfrm": {
+  "class": {
+   "cname": "char",
+   "found": "logical",
+   "frcode": "int32",
+   "frname": "char"
+  },
+  "ins": [
+   "cname"
+  ],
+  "outs": [
+   "frcode",
+   "frname",
+   "found"
+  ],
+  "size": {
+   "cname": [
+    "n",
+    "c1"
+   ],
+   "found": [
+    "1",
+    "n"
+   ],
+   "frcode": [
+    "1",
+    "n"
+   ],
+   "frname": [
+    "n",
+    "c2"
+   ]
+  }
+ },
+ "conics": {
+  "class": {
+   "elts": "double",
+   "et": "double",
+   "state": "double"
+  },
+  "ins": [
+   "elts",
+   "et"
+  ],
+  "outs": [
+   "state"
+  ],
+  "size": {
+   "elts": [
+    "8",
+    "n"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "state": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "convrt": {
+  "class": {
+   "in": "char",
+   "out": "char",
+   "x": "double",
+   "y": "double"
+  },
+  "ins": [
+   "x",
+   "in",
+   "out"
+  ],
+  "outs": [
+   "y"
+  ],
+  "size": {
+   "in": [
+    "1",
+    "c1"
+   ],
+   "out": [
+    "1",
+    "c2"
+   ],
+   "x": [
+    "1",
+    "n"
+   ],
+   "y": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "cyllat": {
+  "class": {
+   "clon": "double",
+   "lat": "double",
+   "lon": "double",
+   "r": "double",
+   "radius": "double",
+   "z": "double"
+  },
+  "ins": [
+   "r",
+   "clon",
+   "z"
+  ],
+  "outs": [
+   "radius",
+   "lon",
+   "lat"
+  ],
+  "size": {
+   "clon": [
+    "1",
+    "n"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "cylrec": {
+  "class": {
+   "clon": "double",
+   "r": "double",
+   "rectan": "double",
+   "z": "double"
+  },
+  "ins": [
+   "r",
+   "clon",
+   "z"
+  ],
+  "outs": [
+   "rectan"
+  ],
+  "size": {
+   "clon": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "cylsph": {
+  "class": {
+   "clon": "double",
+   "colat": "double",
+   "r": "double",
+   "radius": "double",
+   "slon": "double",
+   "z": "double"
+  },
+  "ins": [
+   "r",
+   "clon",
+   "z"
+  ],
+  "outs": [
+   "radius",
+   "colat",
+   "slon"
+  ],
+  "size": {
+   "clon": [
+    "1",
+    "n"
+   ],
+   "colat": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "slon": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "dafac": {
+  "class": {
+   "buffer": "char",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle",
+   "buffer"
+  ],
+  "outs": [],
+  "size": {
+   "buffer": [
+    "n",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafbbs": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafbfs": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafcls": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafcs": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafdc": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafec": {
+  "class": {
+   "buffer": "char",
+   "buffln": "int32",
+   "bufsiz": "int32",
+   "done": "logical",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle",
+   "bufsiz",
+   "buffln"
+  ],
+  "outs": [
+   "buffer",
+   "done"
+  ],
+  "size": {
+   "buffer": [
+    "n",
+    "c1"
+   ],
+   "buffln": [
+    "1",
+    "1"
+   ],
+   "bufsiz": [
+    "1",
+    "1"
+   ],
+   "done": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "daffna": {
+  "class": {
+   "found": "logical"
+  },
+  "ins": [],
+  "outs": [
+   "found"
+  ],
+  "size": {
+   "found": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "daffpa": {
+  "class": {
+   "found": "logical"
+  },
+  "ins": [],
+  "outs": [
+   "found"
+  ],
+  "size": {
+   "found": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafgda": {
+  "class": {
+   "baddr": "int32",
+   "data": "double",
+   "eaddr": "int32",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle",
+   "baddr",
+   "eaddr"
+  ],
+  "outs": [
+   "data"
+  ],
+  "size": {
+   "baddr": [
+    "1",
+    "1"
+   ],
+   "data": [
+    "1",
+    "length"
+   ],
+   "eaddr": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafgn": {
+  "class": {
+   "name": "char"
+  },
+  "ins": [],
+  "outs": [
+   "name"
+  ],
+  "size": {
+   "name": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "dafgs": {
+  "class": {
+   "dc": "double",
+   "ic": "int32",
+   "nd": "int32",
+   "ni": "int32"
+  },
+  "ins": [
+   "nd",
+   "ni"
+  ],
+  "outs": [
+   "dc",
+   "ic"
+  ],
+  "size": {
+   "dc": [
+    "1",
+    "nd"
+   ],
+   "ic": [
+    "1",
+    "ni"
+   ],
+   "nd": [
+    "1",
+    "1"
+   ],
+   "ni": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafhsf": {
+  "class": {
+   "handle": "int32",
+   "nd": "int32",
+   "ni": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [
+   "nd",
+   "ni"
+  ],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ],
+   "nd": [
+    "1",
+    "1"
+   ],
+   "ni": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafopr": {
+  "class": {
+   "fname": "char",
+   "handle": "int32"
+  },
+  "ins": [
+   "fname"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafopw": {
+  "class": {
+   "fname": "char",
+   "handle": "int32"
+  },
+  "ins": [
+   "fname"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dafps": {
+  "class": {
+   "dc": "double",
+   "ic": "int32",
+   "sum": "double"
+  },
+  "ins": [
+   "dc",
+   "ic"
+  ],
+  "outs": [
+   "sum"
+  ],
+  "size": {
+   "dc": [
+    "1",
+    "nd"
+   ],
+   "ic": [
+    "1",
+    "ni"
+   ],
+   "sum": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "dafrs": {
+  "class": {
+   "dc": "double",
+   "ic": "int32"
+  },
+  "ins": [
+   "dc",
+   "ic"
+  ],
+  "outs": [],
+  "size": {
+   "dc": [
+    "1",
+    "nd"
+   ],
+   "ic": [
+    "1",
+    "ni"
+   ]
+  }
+ },
+ "dafus": {
+  "class": {
+   "dc": "double",
+   "ic": "int32",
+   "nd": "int32",
+   "ni": "int32",
+   "sum": "double"
+  },
+  "ins": [
+   "sum",
+   "nd",
+   "ni"
+  ],
+  "outs": [
+   "dc",
+   "ic"
+  ],
+  "size": {
+   "dc": [
+    "1",
+    "nd"
+   ],
+   "ic": [
+    "1",
+    "ni"
+   ],
+   "nd": [
+    "1",
+    "1"
+   ],
+   "ni": [
+    "1",
+    "1"
+   ],
+   "sum": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "dasadc": {
+  "class": {
+   "bpos": "int32",
+   "data": "uint8",
+   "epos": "int32",
+   "handle": "int32",
+   "n": "int32"
+  },
+  "ins": [
+   "handle",
+   "n",
+   "bpos",
+   "epos",
+   "data"
+  ],
+  "outs": [],
+  "size": {
+   "bpos": [
+    "1",
+    "1"
+   ],
+   "data": [
+    "n",
+    "m"
+   ],
+   "epos": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasadd": {
+  "class": {
+   "data": "double",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle",
+   "data"
+  ],
+  "outs": [],
+  "size": {
+   "data": [
+    "n",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasadi": {
+  "class": {
+   "data": "int32",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle",
+   "data"
+  ],
+  "outs": [],
+  "size": {
+   "data": [
+    "n",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dascls": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasec": {
+  "class": {
+   "buffer": "char",
+   "buffln": "int32",
+   "bufsiz": "int32",
+   "done": "logical",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle",
+   "bufsiz",
+   "buffln"
+  ],
+  "outs": [
+   "buffer",
+   "done"
+  ],
+  "size": {
+   "buffer": [
+    "n",
+    "c1"
+   ],
+   "buffln": [
+    "1",
+    "1"
+   ],
+   "bufsiz": [
+    "1",
+    "1"
+   ],
+   "done": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dashfs": {
+  "class": {
+   "free": "int32",
+   "handle": "int32",
+   "lastla": "int32",
+   "lastrc": "int32",
+   "lastwd": "int32",
+   "ncomc": "int32",
+   "ncomr": "int32",
+   "nresvc": "int32",
+   "nresvr": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [
+   "nresvr",
+   "nresvc",
+   "ncomr",
+   "ncomc",
+   "free",
+   "lastla",
+   "lastrc",
+   "lastwd"
+  ],
+  "size": {
+   "free": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "lastla": [
+    "3",
+    "1"
+   ],
+   "lastrc": [
+    "3",
+    "1"
+   ],
+   "lastwd": [
+    "3",
+    "1"
+   ],
+   "ncomc": [
+    "1",
+    "1"
+   ],
+   "ncomr": [
+    "1",
+    "1"
+   ],
+   "nresvc": [
+    "1",
+    "1"
+   ],
+   "nresvr": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "daslla": {
+  "class": {
+   "handle": "int32",
+   "lastc": "int32",
+   "lastd": "int32",
+   "lasti": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [
+   "lastc",
+   "lastd",
+   "lasti"
+  ],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ],
+   "lastc": [
+    "1",
+    "1"
+   ],
+   "lastd": [
+    "1",
+    "1"
+   ],
+   "lasti": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasllc": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasonw": {
+  "class": {
+   "fname": "char",
+   "ftype": "char",
+   "handle": "int32",
+   "ifname": "char",
+   "ncomr": "int32"
+  },
+  "ins": [
+   "fname",
+   "ftype",
+   "ifname",
+   "ncomr"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "ftype": [
+    "1",
+    "c2"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "ifname": [
+    "1",
+    "c3"
+   ],
+   "ncomr": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasopr": {
+  "class": {
+   "fname": "char",
+   "handle": "int32"
+  },
+  "ins": [
+   "fname"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasops": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasopw": {
+  "class": {
+   "fname": "char",
+   "handle": "int32"
+  },
+  "ins": [
+   "fname"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasrdc": {
+  "class": {
+   "bpos": "int32",
+   "data": "uint8",
+   "data_i": "uint8",
+   "epos": "int32",
+   "first": "int32",
+   "handle": "int32",
+   "last": "int32"
+  },
+  "ins": [
+   "handle",
+   "first",
+   "last",
+   "bpos",
+   "epos",
+   "data_i"
+  ],
+  "outs": [
+   "data"
+  ],
+  "size": {
+   "bpos": [
+    "1",
+    "1"
+   ],
+   "data": [
+    "n",
+    "m"
+   ],
+   "data_i": [
+    "n",
+    "m"
+   ],
+   "epos": [
+    "1",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasrdd": {
+  "class": {
+   "data": "double",
+   "first": "int32",
+   "handle": "int32",
+   "last": "int32"
+  },
+  "ins": [
+   "handle",
+   "first",
+   "last"
+  ],
+  "outs": [
+   "data"
+  ],
+  "size": {
+   "data": [
+    "n",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasrdi": {
+  "class": {
+   "data": "int32",
+   "first": "int32",
+   "handle": "int32",
+   "last": "int32"
+  },
+  "ins": [
+   "handle",
+   "first",
+   "last"
+  ],
+  "outs": [
+   "data"
+  ],
+  "size": {
+   "data": [
+    "n",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasudc": {
+  "class": {
+   "bpos": "int32",
+   "data": "uint8",
+   "epos": "int32",
+   "first": "int32",
+   "handle": "int32",
+   "last": "int32"
+  },
+  "ins": [
+   "handle",
+   "first",
+   "last",
+   "bpos",
+   "epos",
+   "data"
+  ],
+  "outs": [],
+  "size": {
+   "bpos": [
+    "1",
+    "1"
+   ],
+   "data": [
+    "n",
+    "m"
+   ],
+   "epos": [
+    "1",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasudd": {
+  "class": {
+   "data": "double",
+   "first": "int32",
+   "handle": "int32",
+   "last": "int32"
+  },
+  "ins": [
+   "handle",
+   "first",
+   "last",
+   "data"
+  ],
+  "outs": [],
+  "size": {
+   "data": [
+    "n",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dasudi": {
+  "class": {
+   "data": "int32",
+   "first": "int32",
+   "handle": "int32",
+   "last": "int32"
+  },
+  "ins": [
+   "handle",
+   "first",
+   "last",
+   "data"
+  ],
+  "outs": [],
+  "size": {
+   "data": [
+    "n",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "daswbr": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dazldr": {
+  "class": {
+   "azccw": "logical",
+   "elplsz": "logical",
+   "jacobi": "double",
+   "x": "double",
+   "y": "double",
+   "z": "double"
+  },
+  "ins": [
+   "x",
+   "y",
+   "z",
+   "azccw",
+   "elplsz"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "azccw": [
+    "1",
+    "1"
+   ],
+   "elplsz": [
+    "1",
+    "1"
+   ],
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "y": [
+    "1",
+    "1"
+   ],
+   "z": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dcyldr": {
+  "class": {
+   "jacobi": "double",
+   "x": "double",
+   "y": "double",
+   "z": "double"
+  },
+  "ins": [
+   "x",
+   "y",
+   "z"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "x": [
+    "1",
+    "n"
+   ],
+   "y": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "deltet": {
+  "class": {
+   "delta": "double",
+   "epoch": "double",
+   "eptype": "char"
+  },
+  "ins": [
+   "epoch",
+   "eptype"
+  ],
+  "outs": [
+   "delta"
+  ],
+  "size": {
+   "delta": [
+    "1",
+    "1"
+   ],
+   "epoch": [
+    "1",
+    "1"
+   ],
+   "eptype": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "dgeodr": {
+  "class": {
+   "f": "double",
+   "jacobi": "double",
+   "re": "double",
+   "x": "double",
+   "y": "double",
+   "z": "double"
+  },
+  "ins": [
+   "x",
+   "y",
+   "z",
+   "re",
+   "f"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "f": [
+    "1",
+    "1"
+   ],
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "lon": [
+    "1",
+    "1"
+   ],
+   "re": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "n"
+   ],
+   "y": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "dlabbs": {
+  "class": {
+   "dladsc": "int32",
+   "found": "logical",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [
+   "dladsc",
+   "found"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dlabfs": {
+  "class": {
+   "dladsc": "int32",
+   "found": "logical",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [
+   "dladsc",
+   "found"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dlabns": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dlaens": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dlafns": {
+  "class": {
+   "dladsc": "int32",
+   "found": "logical",
+   "handle": "int32",
+   "nxtdsc": "int32"
+  },
+  "ins": [
+   "handle",
+   "dladsc"
+  ],
+  "outs": [
+   "nxtdsc",
+   "found"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "nxtdsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ]
+  }
+ },
+ "dlafps": {
+  "class": {
+   "dladsc": "int32",
+   "found": "logical",
+   "handle": "int32",
+   "prvdsc": "int32"
+  },
+  "ins": [
+   "handle",
+   "dladsc"
+  ],
+  "outs": [
+   "prvdsc",
+   "found"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "prvdsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ]
+  }
+ },
+ "dlaopn": {
+  "class": {
+   "fname": "char",
+   "ftype": "char",
+   "handle": "int32",
+   "ifname": "char",
+   "ncomch": "int32"
+  },
+  "ins": [
+   "fname",
+   "ftype",
+   "ifname",
+   "ncomch"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "ftype": [
+    "1",
+    "c2"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "ifname": [
+    "1",
+    "c3"
+   ],
+   "ncomch": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dlatdr": {
+  "class": {
+   "jacobi": "double",
+   "x": "double",
+   "y": "double",
+   "z": "double"
+  },
+  "ins": [
+   "x",
+   "y",
+   "z"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "x": [
+    "1",
+    "n"
+   ],
+   "y": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "dnearp": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "dalt": "double",
+   "dnear": "double",
+   "found": "logical",
+   "state": "double"
+  },
+  "ins": [
+   "state",
+   "a",
+   "b",
+   "c"
+  ],
+  "outs": [
+   "dnear",
+   "dalt",
+   "found"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "dalt": [
+    "2",
+    "1"
+   ],
+   "dnear": [
+    "6",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "state": [
+    "6",
+    "1"
+   ]
+  }
+ },
+ "dpgrdr": {
+  "class": {
+   "body": "char",
+   "f": "double",
+   "jacobi": "double",
+   "re": "double",
+   "x": "double",
+   "y": "double",
+   "z": "double"
+  },
+  "ins": [
+   "body",
+   "x",
+   "y",
+   "z",
+   "re",
+   "f"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "body": [
+    "1",
+    "c1"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "re": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "n"
+   ],
+   "y": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "dpmax": {
+  "class": {
+   "dpmax": "double"
+  },
+  "ins": [],
+  "outs": [
+   "dpmax"
+  ],
+  "size": {
+   "dpmax": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dpmin": {
+  "class": {
+   "dpmin": "double"
+  },
+  "ins": [],
+  "outs": [
+   "dpmin"
+  ],
+  "size": {
+   "dpmin": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dpr": {
+  "class": {
+   "dpr": "double"
+  },
+  "ins": [],
+  "outs": [
+   "dpr"
+  ],
+  "size": {
+   "dpr": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "drdazl": {
+  "class": {
+   "az": "double",
+   "azccw": "logical",
+   "el": "double",
+   "elplsz": "logical",
+   "jacobi": "double",
+   "range": "double"
+  },
+  "ins": [
+   "range",
+   "az",
+   "el",
+   "azccw",
+   "elplsz"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "az": [
+    "1",
+    "1"
+   ],
+   "azccw": [
+    "1",
+    "1"
+   ],
+   "el": [
+    "1",
+    "1"
+   ],
+   "elplsz": [
+    "1",
+    "1"
+   ],
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "range": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "drdcyl": {
+  "class": {
+   "clon": "double",
+   "jacobi": "double",
+   "r": "double",
+   "z": "double"
+  },
+  "ins": [
+   "r",
+   "clon",
+   "z"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "clon": [
+    "1",
+    "n"
+   ],
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "drdgeo": {
+  "class": {
+   "alt": "double",
+   "f": "double",
+   "jacobi": "double",
+   "lat": "double",
+   "lon": "double",
+   "re": "double"
+  },
+  "ins": [
+   "lon",
+   "lat",
+   "alt",
+   "re",
+   "f"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "alt": [
+    "1",
+    "n"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "re": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "drdlat": {
+  "class": {
+   "jacobi": "double",
+   "lat": "double",
+   "lon": "double",
+   "r": "double"
+  },
+  "ins": [
+   "r",
+   "lon",
+   "lat"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "drdpgr": {
+  "class": {
+   "alt": "double",
+   "body": "char",
+   "f": "double",
+   "jacobi": "double",
+   "lat": "double",
+   "lon": "double",
+   "re": "double"
+  },
+  "ins": [
+   "body",
+   "lon",
+   "lat",
+   "alt",
+   "re",
+   "f"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "alt": [
+    "1",
+    "n"
+   ],
+   "body": [
+    "1",
+    "c1"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "re": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "drdsph": {
+  "class": {
+   "colat": "double",
+   "jacobi": "double",
+   "r": "double",
+   "slon": "double"
+  },
+  "ins": [
+   "r",
+   "colat",
+   "slon"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "colat": [
+    "1",
+    "n"
+   ],
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "slon": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "dskb02": {
+  "class": {
+   "cgscal": "int32",
+   "dladsc": "int32",
+   "handle": "int32",
+   "np": "int32",
+   "nv": "int32",
+   "nvxtot": "int32",
+   "vgrext": "int32",
+   "voxnpl": "int32",
+   "voxnpt": "int32",
+   "voxori": "double",
+   "voxsiz": "double",
+   "vtxbds": "double",
+   "vtxnpl": "int32"
+  },
+  "ins": [
+   "handle",
+   "dladsc"
+  ],
+  "outs": [
+   "nv",
+   "np",
+   "nvxtot",
+   "vtxbds",
+   "voxsiz",
+   "voxori",
+   "vgrext",
+   "cgscal",
+   "vtxnpl",
+   "voxnpt",
+   "voxnpl"
+  ],
+  "size": {
+   "cgscal": [
+    "1",
+    "1"
+   ],
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "np": [
+    "1",
+    "1"
+   ],
+   "nv": [
+    "1",
+    "1"
+   ],
+   "nvxtot": [
+    "1",
+    "1"
+   ],
+   "vgrext": [
+    "3",
+    "1"
+   ],
+   "voxnpl": [
+    "1",
+    "1"
+   ],
+   "voxnpt": [
+    "1",
+    "1"
+   ],
+   "voxori": [
+    "3",
+    "1"
+   ],
+   "voxsiz": [
+    "1",
+    "1"
+   ],
+   "vtxbds": [
+    "2",
+    "3"
+   ],
+   "vtxnpl": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskcls": {
+  "class": {
+   "handle": "int32",
+   "optmiz": "logical"
+  },
+  "ins": [
+   "handle",
+   "optmiz"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ],
+   "optmiz": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskd02": {
+  "class": {
+   "dladsc": "int32",
+   "handle": "int32",
+   "item": "int32",
+   "room": "int32",
+   "start": "int32",
+   "values": "double"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "item",
+   "start",
+   "room"
+  ],
+  "outs": [
+   "values"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "item": [
+    "1",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "start": [
+    "1",
+    "1"
+   ],
+   "values": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "dskgd": {
+  "class": {
+   "dladsc": "int32",
+   "dskdsc": "double",
+   "handle": "int32"
+  },
+  "ins": [
+   "handle",
+   "dladsc"
+  ],
+  "outs": [
+   "dskdsc"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "dskdsc": [
+    "SPICE_DSK_DSCSIZ",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskgtl": {
+  "class": {
+   "dpval": "double",
+   "keywrd": "int32"
+  },
+  "ins": [
+   "keywrd"
+  ],
+  "outs": [
+   "dpval"
+  ],
+  "size": {
+   "dpval": [
+    "1",
+    "1"
+   ],
+   "keywrd": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dski02": {
+  "class": {
+   "dladsc": "int32",
+   "handle": "int32",
+   "item": "int32",
+   "room": "int32",
+   "start": "int32",
+   "values": "int32"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "item",
+   "start",
+   "room"
+  ],
+  "outs": [
+   "values"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "item": [
+    "1",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "start": [
+    "1",
+    "1"
+   ],
+   "values": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "dskmi2": {
+  "class": {
+   "corscl": "int32",
+   "finscl": "double",
+   "makvtl": "logical",
+   "plates": "int32",
+   "spaixd": "double",
+   "spaixi": "int32",
+   "spxisz": "int32",
+   "voxlsz": "int32",
+   "voxpsz": "int32",
+   "vrtces": "double",
+   "worksz": "int32"
+  },
+  "ins": [
+   "vrtces",
+   "plates",
+   "finscl",
+   "corscl",
+   "worksz",
+   "voxpsz",
+   "voxlsz",
+   "makvtl",
+   "spxisz"
+  ],
+  "outs": [
+   "spaixd",
+   "spaixi"
+  ],
+  "size": {
+   "corscl": [
+    "1",
+    "1"
+   ],
+   "finscl": [
+    "1",
+    "1"
+   ],
+   "makvtl": [
+    "1",
+    "1"
+   ],
+   "plates": [
+    "3",
+    "n"
+   ],
+   "spaixd": [
+    "p",
+    "1"
+   ],
+   "spaixi": [
+    "q",
+    "1"
+   ],
+   "spxisz": [
+    "1",
+    "1"
+   ],
+   "voxlsz": [
+    "1",
+    "1"
+   ],
+   "voxpsz": [
+    "1",
+    "1"
+   ],
+   "vrtces": [
+    "3",
+    "m"
+   ],
+   "worksz": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskn02": {
+  "class": {
+   "dladsc": "int32",
+   "handle": "int32",
+   "normal": "double",
+   "plid": "int32"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "plid"
+  ],
+  "outs": [
+   "normal"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plid": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskobj": {
+  "class": {
+   "bodids": "int32",
+   "bodids_i": "int32",
+   "dskfnm": "char",
+   "room": "int32"
+  },
+  "ins": [
+   "dskfnm",
+   "room",
+   "bodids_i"
+  ],
+  "outs": [
+   "bodids"
+  ],
+  "size": {
+   "bodids": [
+    "p",
+    "1"
+   ],
+   "bodids_i": [
+    "r",
+    "1"
+   ],
+   "dskfnm": [
+    "n",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskopn": {
+  "class": {
+   "fname": "char",
+   "handle": "int32",
+   "ifname": "char",
+   "ncomch": "int32"
+  },
+  "ins": [
+   "fname",
+   "ifname",
+   "ncomch"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "ifname": [
+    "1",
+    "c2"
+   ],
+   "ncomch": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskp02": {
+  "class": {
+   "dladsc": "int32",
+   "handle": "int32",
+   "plates": "int32",
+   "room": "int32",
+   "start": "int32"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "start",
+   "room"
+  ],
+  "outs": [
+   "plates"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "plates": [
+    "3",
+    "n"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "start": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskrb2": {
+  "class": {
+   "corpar": "double",
+   "corsys": "int32",
+   "mncor3": "double",
+   "mxcor3": "double",
+   "plates": "int32",
+   "vrtces": "double"
+  },
+  "ins": [
+   "vrtces",
+   "plates",
+   "corsys",
+   "corpar"
+  ],
+  "outs": [
+   "mncor3",
+   "mxcor3"
+  ],
+  "size": {
+   "corpar": [
+    "2",
+    "1"
+   ],
+   "corsys": [
+    "1",
+    "1"
+   ],
+   "mncor3": [
+    "1",
+    "1"
+   ],
+   "mxcor3": [
+    "1",
+    "1"
+   ],
+   "plates": [
+    "3",
+    "n"
+   ],
+   "vrtces": [
+    "3",
+    "m"
+   ]
+  }
+ },
+ "dsksrf": {
+  "class": {
+   "bodyid": "int32",
+   "dskfnm": "char",
+   "room": "int32",
+   "srfids": "int32",
+   "srfids_i": "int32"
+  },
+  "ins": [
+   "dskfnm",
+   "bodyid",
+   "room",
+   "srfids_i"
+  ],
+  "outs": [
+   "srfids"
+  ],
+  "size": {
+   "bodyid": [
+    "1",
+    "1"
+   ],
+   "dskfnm": [
+    "n",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "srfids": [
+    "p",
+    "1"
+   ],
+   "srfids_i": [
+    "r",
+    "1"
+   ]
+  }
+ },
+ "dskstl": {
+  "class": {
+   "dpval": "double",
+   "keywrd": "int32"
+  },
+  "ins": [
+   "keywrd",
+   "dpval"
+  ],
+  "outs": [],
+  "size": {
+   "dpval": [
+    "1",
+    "1"
+   ],
+   "keywrd": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dskv02": {
+  "class": {
+   "dladsc": "int32",
+   "handle": "int32",
+   "room": "int32",
+   "start": "int32",
+   "vrtces": "double"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "start",
+   "room"
+  ],
+  "outs": [
+   "vrtces"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "start": [
+    "1",
+    "1"
+   ],
+   "vrtces": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "dskw02": {
+  "class": {
+   "center": "int32",
+   "corpar": "double",
+   "corsys": "int32",
+   "dclass": "int32",
+   "first": "double",
+   "fname": "char",
+   "handle": "int32",
+   "last": "double",
+   "mncor1": "double",
+   "mncor2": "double",
+   "mncor3": "double",
+   "mxcor1": "double",
+   "mxcor2": "double",
+   "mxcor3": "double",
+   "plates": "int32",
+   "spaixd": "double",
+   "spaixi": "int32",
+   "surfid": "int32",
+   "vrtces": "double"
+  },
+  "ins": [
+   "handle",
+   "center",
+   "surfid",
+   "dclass",
+   "frame",
+   "corsys",
+   "corpar",
+   "mncor1",
+   "mxcor1",
+   "mncor2",
+   "mxcor2",
+   "mncor3",
+   "mxcor3",
+   "first",
+   "last",
+   "vrtces",
+   "plates",
+   "spaixd",
+   "spaixi"
+  ],
+  "outs": [],
+  "size": {
+   "center": [
+    "1",
+    "1"
+   ],
+   "corpar": [
+    "2",
+    "1"
+   ],
+   "corsys": [
+    "1",
+    "1"
+   ],
+   "dclass": [
+    "1",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ],
+   "mncor1": [
+    "1",
+    "1"
+   ],
+   "mncor2": [
+    "1",
+    "1"
+   ],
+   "mncor3": [
+    "1",
+    "1"
+   ],
+   "mxcor1": [
+    "1",
+    "1"
+   ],
+   "mxcor2": [
+    "1",
+    "1"
+   ],
+   "mxcor3": [
+    "1",
+    "1"
+   ],
+   "plates": [
+    "3",
+    "n"
+   ],
+   "spaixd": [
+    "p",
+    "1"
+   ],
+   "spaixi": [
+    "q",
+    "1"
+   ],
+   "surfid": [
+    "1",
+    "1"
+   ],
+   "vrtces": [
+    "3",
+    "m"
+   ]
+  }
+ },
+ "dskx02": {
+  "class": {
+   "dladsc": "int32",
+   "found": "logical",
+   "handle": "int32",
+   "plid": "int32",
+   "raydir": "double",
+   "vertex": "double",
+   "xpt": "double"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "vertex",
+   "raydir"
+  ],
+  "outs": [
+   "plid",
+   "xpt",
+   "found"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "plid": [
+    "1",
+    "1"
+   ],
+   "raydir": [
+    "3",
+    "1"
+   ],
+   "vertex": [
+    "3",
+    "1"
+   ],
+   "xpt": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "dskxsi": {
+  "class": {
+   "dc": "double",
+   "dladsc": "int32",
+   "dskdsc": "double",
+   "et": "double",
+   "fixref": "char",
+   "found": "logical",
+   "handle": "int32",
+   "ic": "int32",
+   "nsurf": "int32",
+   "pri": "logical",
+   "raydir": "double",
+   "srflst": "int32",
+   "target": "char",
+   "vertex": "double",
+   "xpt": "double"
+  },
+  "ins": [
+   "pri",
+   "target",
+   "nsurf",
+   "srflst",
+   "et",
+   "fixref",
+   "vertex",
+   "raydir"
+  ],
+  "outs": [
+   "xpt",
+   "handle",
+   "dladsc",
+   "dskdsc",
+   "dc",
+   "ic",
+   "found"
+  ],
+  "size": {
+   "dc": [
+    "SPICE_DSKXSI_DCSIZE",
+    "1"
+   ],
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "dskdsc": [
+    "SPICE_DSK_DSCSIZ",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c2"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "ic": [
+    "SPICE_DSKXSI_ICSIZE",
+    "1"
+   ],
+   "nsurf": [
+    "1",
+    "1"
+   ],
+   "pri": [
+    "1",
+    "1"
+   ],
+   "raydir": [
+    "3",
+    "1"
+   ],
+   "srflst": [
+    "1",
+    "nsurf"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ],
+   "vertex": [
+    "3",
+    "1"
+   ],
+   "xpt": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "dskxv": {
+  "class": {
+   "dirarr": "double",
+   "et": "double",
+   "fixref": "char",
+   "fndarr": "logical",
+   "nsurf": "int32",
+   "pri": "logical",
+   "srflst": "int32",
+   "target": "char",
+   "vtxarr": "double",
+   "xptarr": "double"
+  },
+  "ins": [
+   "pri",
+   "target",
+   "nsurf",
+   "srflst",
+   "et",
+   "fixref",
+   "vtxarr",
+   "dirarr"
+  ],
+  "outs": [
+   "xptarr",
+   "fndarr"
+  ],
+  "size": {
+   "dirarr": [
+    "3",
+    "nrays"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c2"
+   ],
+   "fndarr": [
+    "1",
+    "nrays"
+   ],
+   "nsurf": [
+    "1",
+    "1"
+   ],
+   "pri": [
+    "1",
+    "1"
+   ],
+   "srflst": [
+    "1",
+    "nsurf"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ],
+   "vtxarr": [
+    "3",
+    "nrays"
+   ],
+   "xptarr": [
+    "3",
+    "nrays"
+   ]
+  }
+ },
+ "dskz02": {
+  "class": {
+   "dladsc": "int32",
+   "handle": "int32",
+   "np": "int32",
+   "nv": "int32"
+  },
+  "ins": [
+   "handle",
+   "dladsc"
+  ],
+  "outs": [
+   "nv",
+   "np"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "np": [
+    "1",
+    "1"
+   ],
+   "nv": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "dsphdr": {
+  "class": {
+   "jacobi": "double",
+   "x": "double",
+   "y": "double",
+   "z": "double"
+  },
+  "ins": [
+   "x",
+   "y",
+   "z"
+  ],
+  "outs": [
+   "jacobi"
+  ],
+  "size": {
+   "jacobi": [
+    "3",
+    "3"
+   ],
+   "x": [
+    "1",
+    "n"
+   ],
+   "y": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "dtpool": {
+  "class": {
+   "found": "logical",
+   "n": "int32",
+   "name": "char",
+   "type": "char"
+  },
+  "ins": [
+   "name"
+  ],
+  "outs": [
+   "found",
+   "n",
+   "type"
+  ],
+  "size": {
+   "found": [
+    "1",
+    "n"
+   ],
+   "n": [
+    "1",
+    "n"
+   ],
+   "name": [
+    "n",
+    "c1"
+   ],
+   "type": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "ducrss": {
+  "class": {
+   "s1": "double",
+   "s2": "double",
+   "sout": "double"
+  },
+  "ins": [
+   "s1",
+   "s2"
+  ],
+  "outs": [
+   "sout"
+  ],
+  "size": {
+   "s1": [
+    "6",
+    "n"
+   ],
+   "s2": [
+    "6",
+    "n"
+   ],
+   "sout": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "dvcrss": {
+  "class": {
+   "s1": "double",
+   "s2": "double",
+   "sout": "double"
+  },
+  "ins": [
+   "s1",
+   "s2"
+  ],
+  "outs": [
+   "sout"
+  ],
+  "size": {
+   "s1": [
+    "6",
+    "n"
+   ],
+   "s2": [
+    "6",
+    "n"
+   ],
+   "sout": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "dvdot": {
+  "class": {
+   "dvdot": "double",
+   "s1": "double",
+   "s2": "double"
+  },
+  "ins": [
+   "s1",
+   "s2"
+  ],
+  "outs": [
+   "dvdot"
+  ],
+  "size": {
+   "dvdot": [
+    "1",
+    "n"
+   ],
+   "s1": [
+    "6",
+    "n"
+   ],
+   "s2": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "dvhat": {
+  "class": {
+   "s1": "double",
+   "sout": "double"
+  },
+  "ins": [
+   "s1"
+  ],
+  "outs": [
+   "sout"
+  ],
+  "size": {
+   "s1": [
+    "6",
+    "n"
+   ],
+   "sout": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "dvnorm": {
+  "class": {
+   "dvnorm": "double",
+   "state": "double"
+  },
+  "ins": [
+   "state"
+  ],
+  "outs": [
+   "dvnorm"
+  ],
+  "size": {
+   "dvnorm": [
+    "1",
+    "n"
+   ],
+   "state": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "dvpool": {
+  "class": {
+   "name": "char"
+  },
+  "ins": [
+   "name"
+  ],
+  "outs": [],
+  "size": {
+   "name": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "dvsep": {
+  "class": {
+   "dvsep": "double",
+   "s1": "double",
+   "s2": "double"
+  },
+  "ins": [
+   "s1",
+   "s2"
+  ],
+  "outs": [
+   "dvsep"
+  ],
+  "size": {
+   "dvsep": [
+    "1",
+    "n"
+   ],
+   "s1": [
+    "6",
+    "n"
+   ],
+   "s2": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "edlimb": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "limb": "struct",
+   "viewpt": "double"
+  },
+  "ins": [
+   "a",
+   "b",
+   "c",
+   "viewpt"
+  ],
+  "outs": [
+   "limb"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "limb": [
+    "1",
+    "1"
+   ],
+   "viewpt": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "ednmpt": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "normal": "double",
+   "point": "double"
+  },
+  "ins": [
+   "a",
+   "b",
+   "c",
+   "normal"
+  ],
+  "outs": [
+   "point"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "point": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "edpnt": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "ep": "double",
+   "p": "double"
+  },
+  "ins": [
+   "p",
+   "a",
+   "b",
+   "c"
+  ],
+  "outs": [
+   "ep"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "ep": [
+    "3",
+    "1"
+   ],
+   "p": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "edterm": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "fixref": "char",
+   "npts": "int32",
+   "obspos": "double",
+   "obsrvr": "char",
+   "source": "char",
+   "target": "char",
+   "trgepc": "double",
+   "trmpts": "double",
+   "trmtyp": "char"
+  },
+  "ins": [
+   "trmtyp",
+   "source",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr",
+   "npts"
+  ],
+  "outs": [
+   "trgepc",
+   "obspos",
+   "trmpts"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c4"
+   ],
+   "npts": [
+    "1",
+    "1"
+   ],
+   "obspos": [
+    "3",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "source": [
+    "1",
+    "c2"
+   ],
+   "target": [
+    "1",
+    "c3"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ],
+   "trmpts": [
+    "3",
+    "npts"
+   ],
+   "trmtyp": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "ekfind": {
+  "class": {
+   "errmsg": "char",
+   "error": "logical",
+   "query": "char"
+  },
+  "ins": [
+   "query"
+  ],
+  "outs": [
+   "nmrows",
+   "error",
+   "errmsg"
+  ],
+  "size": {
+   "errmsg": [
+    "1",
+    "c2"
+   ],
+   "error": [
+    "1",
+    "1"
+   ],
+   "query": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "ekgc": {
+  "class": {
+   "cdata": "char",
+   "cdatln": "int32",
+   "elment": "int32",
+   "found": "logical",
+   "null": "logical",
+   "row": "int32",
+   "selidx": "int32"
+  },
+  "ins": [
+   "selidx",
+   "row",
+   "elment",
+   "cdatln"
+  ],
+  "outs": [
+   "cdata",
+   "null",
+   "found"
+  ],
+  "size": {
+   "cdata": [
+    "1",
+    "c2"
+   ],
+   "cdatln": [
+    "1",
+    "1"
+   ],
+   "elment": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "null": [
+    "1",
+    "1"
+   ],
+   "row": [
+    "1",
+    "1"
+   ],
+   "selidx": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ekgd": {
+  "class": {
+   "ddata": "double",
+   "elment": "int32",
+   "found": "logical",
+   "null": "logical",
+   "row": "int32",
+   "selidx": "int32"
+  },
+  "ins": [
+   "selidx",
+   "row",
+   "elment"
+  ],
+  "outs": [
+   "ddata",
+   "null",
+   "found"
+  ],
+  "size": {
+   "ddata": [
+    "1",
+    "1"
+   ],
+   "elment": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "null": [
+    "1",
+    "1"
+   ],
+   "row": [
+    "1",
+    "1"
+   ],
+   "selidx": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ekgi": {
+  "class": {
+   "elment": "int32",
+   "found": "logical",
+   "idata": "int32",
+   "null": "logical",
+   "row": "int32",
+   "selidx": "int32"
+  },
+  "ins": [
+   "selidx",
+   "row",
+   "elment"
+  ],
+  "outs": [
+   "idata",
+   "null",
+   "found"
+  ],
+  "size": {
+   "elment": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "idata": [
+    "1",
+    "1"
+   ],
+   "null": [
+    "1",
+    "1"
+   ],
+   "row": [
+    "1",
+    "1"
+   ],
+   "selidx": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "eknelt": {
+  "class": {
+   "inst": "int32"
+  },
+  "ins": [
+   "selidx",
+   "row"
+  ],
+  "outs": [
+   "nelt"
+  ],
+  "size": {
+   "inst": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "el2cgv": {
+  "class": {
+   "center": "double",
+   "ellips": "struct",
+   "semiMajor": "double",
+   "semiMinor": "double",
+   "smajor": "double",
+   "sminor": "double"
+  },
+  "ins": [
+   "ellips"
+  ],
+  "outs": [
+   "center",
+   "smajor",
+   "sminor"
+  ],
+  "size": {
+   "center": [
+    "3",
+    "1"
+   ],
+   "ellips": [
+    "1",
+    "1"
+   ],
+   "semiMajor": [
+    "3",
+    "1"
+   ],
+   "semiMinor": [
+    "3",
+    "1"
+   ],
+   "smajor": [
+    "3",
+    "1"
+   ],
+   "sminor": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "et2lst": {
+  "class": {
+   "ampm": "char",
+   "body": "int32",
+   "et": "double",
+   "lon": "double",
+   "time": "char",
+   "type": "char"
+  },
+  "ins": [
+   "et",
+   "body",
+   "lon",
+   "type"
+  ],
+  "outs": [
+   "hr",
+   "mn",
+   "sc",
+   "time",
+   "ampm"
+  ],
+  "size": {
+   "ampm": [
+    "n",
+    "c3"
+   ],
+   "body": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "1"
+   ],
+   "time": [
+    "n",
+    "c2"
+   ],
+   "type": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "et2utc": {
+  "class": {
+   "et": "double",
+   "format": "char",
+   "prec": "int32",
+   "utcstr": "char"
+  },
+  "ins": [
+   "et",
+   "format",
+   "prec"
+  ],
+  "outs": [
+   "utcstr"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "format": [
+    "1",
+    "c1"
+   ],
+   "prec": [
+    "1",
+    "1"
+   ],
+   "utcstr": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "etcal": {
+  "class": {
+   "calstr": "char",
+   "et": "double"
+  },
+  "ins": [
+   "et"
+  ],
+  "outs": [
+   "calstr"
+  ],
+  "size": {
+   "calstr": [
+    "n",
+    "c1"
+   ],
+   "et": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "eul2m": {
+  "class": {
+   "angle1": "double",
+   "angle2": "double",
+   "angle3": "double",
+   "axis1": "int32",
+   "axis2": "int32",
+   "axis3": "int32",
+   "r": "double"
+  },
+  "ins": [
+   "angle3",
+   "angle2",
+   "angle1",
+   "axis3",
+   "axis2",
+   "axis1"
+  ],
+  "outs": [
+   "r"
+  ],
+  "size": {
+   "angle1": [
+    "1",
+    "n"
+   ],
+   "angle2": [
+    "1",
+    "n"
+   ],
+   "angle3": [
+    "1",
+    "n"
+   ],
+   "axis1": [
+    "1",
+    "1"
+   ],
+   "axis2": [
+    "1",
+    "1"
+   ],
+   "axis3": [
+    "1",
+    "1"
+   ],
+   "r": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "eul2xf": {
+  "class": {
+   "axis1": "int32",
+   "axis2": "int32",
+   "axis3": "int32",
+   "eulang": "double",
+   "xform": "double"
+  },
+  "ins": [
+   "eulang",
+   "axisa",
+   "axisb",
+   "axisc"
+  ],
+  "outs": [
+   "xform"
+  ],
+  "size": {
+   "axis1": [
+    "1",
+    "1"
+   ],
+   "axis2": [
+    "1",
+    "1"
+   ],
+   "axis3": [
+    "1",
+    "1"
+   ],
+   "eulang": [
+    "6",
+    "1"
+   ],
+   "xform": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "evsgp4": {
+  "class": {
+   "elems": "double",
+   "et": "double",
+   "geophs": "double",
+   "state": "double"
+  },
+  "ins": [
+   "et",
+   "geophs",
+   "elems"
+  ],
+  "outs": [
+   "state"
+  ],
+  "size": {
+   "elems": [
+    "10",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "geophs": [
+    "8",
+    "1"
+   ],
+   "state": [
+    "6",
+    "1"
+   ]
+  }
+ },
+ "expool": {
+  "class": {
+   "found": "logical",
+   "name": "char"
+  },
+  "ins": [
+   "name"
+  ],
+  "outs": [
+   "found"
+  ],
+  "size": {
+   "found": [
+    "1",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "fovray": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "inst": "char",
+   "obsrvr": "char",
+   "raydir": "double",
+   "rframe": "char",
+   "visibl": "logical"
+  },
+  "ins": [
+   "inst",
+   "raydir",
+   "rframe",
+   "abcorr",
+   "obsrvr",
+   "et"
+  ],
+  "outs": [
+   "visibl"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "inst": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "raydir": [
+    "3",
+    "1"
+   ],
+   "rframe": [
+    "1",
+    "c2"
+   ],
+   "visibl": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "fovtrg": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "inst": "char",
+   "obsrvr": "char",
+   "target": "char",
+   "tframe": "char",
+   "tshape": "char",
+   "visibl": "logical"
+  },
+  "ins": [
+   "inst",
+   "target",
+   "tshape",
+   "tframe",
+   "abcorr",
+   "obsrvr",
+   "et"
+  ],
+  "outs": [
+   "visibl"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "inst": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "tframe": [
+    "1",
+    "c4"
+   ],
+   "tshape": [
+    "1",
+    "c3"
+   ],
+   "visibl": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "frame": {
+  "class": {
+   "x": "double",
+   "y": "double",
+   "z": "double"
+  },
+  "ins": [
+   "x"
+  ],
+  "outs": [
+   "x",
+   "y",
+   "z"
+  ],
+  "size": {
+   "x": [
+    "3",
+    "1"
+   ],
+   "y": [
+    "3",
+    "1"
+   ],
+   "z": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "frinfo": {
+  "class": {
+   "cent": "int32",
+   "clssid": "int32",
+   "found": "logical",
+   "frclss": "int32",
+   "frcode": "int32"
+  },
+  "ins": [
+   "frcode"
+  ],
+  "outs": [
+   "cent",
+   "frclss",
+   "clssid",
+   "found"
+  ],
+  "size": {
+   "cent": [
+    "1",
+    "n"
+   ],
+   "clssid": [
+    "1",
+    "n"
+   ],
+   "found": [
+    "1",
+    "n"
+   ],
+   "frclss": [
+    "1",
+    "n"
+   ],
+   "frcode": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "frmnam": {
+  "class": {
+   "frcode": "int32",
+   "frname": "char"
+  },
+  "ins": [
+   "frcode"
+  ],
+  "outs": [
+   "frname"
+  ],
+  "size": {
+   "frcode": [
+    "1",
+    "n"
+   ],
+   "frname": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "furnsh": {
+  "class": {
+   "file": "char"
+  },
+  "ins": [
+   "file"
+  ],
+  "outs": [],
+  "size": {
+   "file": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "gcpool": {
+  "class": {
+   "cvals": "char",
+   "found": "logical",
+   "name": "char",
+   "room": "int32",
+   "start": "int32"
+  },
+  "ins": [
+   "name",
+   "start",
+   "room"
+  ],
+  "outs": [
+   "cvals",
+   "found"
+  ],
+  "size": {
+   "cvals": [
+    "n",
+    "c2"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "start": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "gdpool": {
+  "class": {
+   "found": "logical",
+   "name": "char",
+   "room": "int32",
+   "start": "int32",
+   "values": "double"
+  },
+  "ins": [
+   "name",
+   "start",
+   "room"
+  ],
+  "outs": [
+   "values",
+   "found"
+  ],
+  "size": {
+   "found": [
+    "1",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "start": [
+    "1",
+    "1"
+   ],
+   "values": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "georec": {
+  "class": {
+   "alt": "double",
+   "f": "double",
+   "lat": "double",
+   "lon": "double",
+   "re": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "lon",
+   "lat",
+   "alt",
+   "re",
+   "f"
+  ],
+  "outs": [
+   "rectan"
+  ],
+  "size": {
+   "alt": [
+    "1",
+    "n"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "re": [
+    "1",
+    "1"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "getelm": {
+  "class": {
+   "elems": "double",
+   "epoch": "double",
+   "frstyr": "int32",
+   "lines": "char"
+  },
+  "ins": [
+   "frstyr",
+   "lines"
+  ],
+  "outs": [
+   "epoch",
+   "elems"
+  ],
+  "size": {
+   "elems": [
+    "10",
+    "1"
+   ],
+   "epoch": [
+    "1",
+    "1"
+   ],
+   "frstyr": [
+    "1",
+    "1"
+   ],
+   "lines": [
+    "2",
+    "c1"
+   ]
+  }
+ },
+ "getfat": {
+  "class": {
+   "arch": "char",
+   "file": "char",
+   "kertyp": "char"
+  },
+  "ins": [
+   "file"
+  ],
+  "outs": [
+   "arch",
+   "kertyp"
+  ],
+  "size": {
+   "arch": [
+    "1",
+    "c2"
+   ],
+   "file": [
+    "1",
+    "c1"
+   ],
+   "kertyp": [
+    "1",
+    "c3"
+   ]
+  }
+ },
+ "getfov": {
+  "class": {
+   "bounds": "double",
+   "bsight": "double",
+   "frame": "char",
+   "instid": "int32",
+   "room": "int32",
+   "shape": "char"
+  },
+  "ins": [
+   "instid",
+   "room"
+  ],
+  "outs": [
+   "shape",
+   "frame",
+   "bsight",
+   "bounds"
+  ],
+  "size": {
+   "bounds": [
+    "3",
+    "n"
+   ],
+   "bsight": [
+    "3",
+    "1"
+   ],
+   "frame": [
+    "1",
+    "c2"
+   ],
+   "instid": [
+    "1",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "shape": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "getfvn": {
+  "class": {
+   "bounds": "double",
+   "bsight": "double",
+   "frame": "char",
+   "inst": "char",
+   "room": "int32",
+   "shape": "char"
+  },
+  "ins": [
+   "inst",
+   "room"
+  ],
+  "outs": [
+   "shape",
+   "frame",
+   "bsight",
+   "bounds"
+  ],
+  "size": {
+   "bounds": [
+    "3",
+    "n"
+   ],
+   "bsight": [
+    "3",
+    "1"
+   ],
+   "frame": [
+    "1",
+    "c3"
+   ],
+   "inst": [
+    "1",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "shape": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "gfdist": {
+  "class": {
+   "abcorr": "char",
+   "adjust": "double",
+   "cnfine": "double",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "refval": "double",
+   "relate": "char",
+   "result": "double",
+   "step": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "abcorr",
+   "obsrvr",
+   "relate",
+   "refval",
+   "adjust",
+   "step",
+   "nintvls",
+   "cnfine"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c2"
+   ],
+   "adjust": [
+    "1",
+    "1"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c3"
+   ],
+   "refval": [
+    "1",
+    "1"
+   ],
+   "relate": [
+    "1",
+    "c4"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "gfilum": {
+  "class": {
+   "abcorr": "char",
+   "adjust": "double",
+   "angtyp": "char",
+   "cnfine": "double",
+   "fixref": "char",
+   "illmn": "char",
+   "method": "char",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "refval": "double",
+   "relate": "char",
+   "result": "double",
+   "spoint": "double",
+   "step": "double",
+   "target": "char"
+  },
+  "ins": [
+   "method",
+   "angtyp",
+   "target",
+   "illmn",
+   "fixref",
+   "abcorr",
+   "obsrvr",
+   "spoint",
+   "relate",
+   "refval",
+   "adjust",
+   "step",
+   "nintvls",
+   "cnfine"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c6"
+   ],
+   "adjust": [
+    "1",
+    "1"
+   ],
+   "angtyp": [
+    "1",
+    "c2"
+   ],
+   "cnfine": [
+    "2r",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c5"
+   ],
+   "illmn": [
+    "1",
+    "c4"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c7"
+   ],
+   "refval": [
+    "1",
+    "1"
+   ],
+   "relate": [
+    "1",
+    "c8"
+   ],
+   "result": [
+    "2s",
+    "1"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c3"
+   ]
+  }
+ },
+ "gfoclt": {
+  "class": {
+   "abcorr": "char",
+   "back": "char",
+   "bframe": "char",
+   "bshape": "char",
+   "cnfine": "double",
+   "fframe": "char",
+   "front": "char",
+   "fshape": "char",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "occtyp": "char",
+   "result": "double",
+   "step": "double"
+  },
+  "ins": [
+   "occtyp",
+   "front",
+   "fshape",
+   "fframe",
+   "back",
+   "bshape",
+   "bframe",
+   "abcorr",
+   "obsrvr",
+   "step",
+   "cnfine",
+   "nintvls"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c8"
+   ],
+   "back": [
+    "1",
+    "c5"
+   ],
+   "bframe": [
+    "1",
+    "c7"
+   ],
+   "bshape": [
+    "1",
+    "c6"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "fframe": [
+    "1",
+    "c4"
+   ],
+   "front": [
+    "1",
+    "c2"
+   ],
+   "fshape": [
+    "1",
+    "c3"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c9"
+   ],
+   "occtyp": [
+    "1",
+    "c1"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "gfpa": {
+  "class": {
+   "abcorr": "char",
+   "adjust": "double",
+   "cnfine": "double",
+   "illmn": "char",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "refval": "double",
+   "relate": "char",
+   "result": "double",
+   "step": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "illmn",
+   "abcorr",
+   "obsrvr",
+   "relate",
+   "refval",
+   "adjust",
+   "step",
+   "nintvls",
+   "cnfine"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "adjust": [
+    "1",
+    "1"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "illmn": [
+    "1",
+    "c2"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "refval": [
+    "1",
+    "1"
+   ],
+   "relate": [
+    "1",
+    "c5"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "gfposc": {
+  "class": {
+   "abcorr": "char",
+   "adjust": "double",
+   "cnfine": "double",
+   "coord": "char",
+   "crdsys": "char",
+   "frame": "char",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "refval": "double",
+   "relate": "char",
+   "result": "double",
+   "step": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "frame",
+   "abcorr",
+   "obsrvr",
+   "crdsys",
+   "coord",
+   "relate",
+   "refval",
+   "adjust",
+   "step",
+   "nintvls",
+   "cnfine"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "adjust": [
+    "1",
+    "1"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "coord": [
+    "1",
+    "c6"
+   ],
+   "crdsys": [
+    "1",
+    "c5"
+   ],
+   "frame": [
+    "1",
+    "c2"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "refval": [
+    "1",
+    "1"
+   ],
+   "relate": [
+    "1",
+    "c7"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "gfrfov": {
+  "class": {
+   "abcorr": "char",
+   "cnfine": "double",
+   "inst": "char",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "raydir": "double",
+   "result": "double",
+   "rframe": "char",
+   "step": "double"
+  },
+  "ins": [
+   "inst",
+   "raydir",
+   "rframe",
+   "abcorr",
+   "obsrvr",
+   "step",
+   "cnfine",
+   "nintvls"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "inst": [
+    "1",
+    "c1"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "raydir": [
+    "3",
+    "1"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "rframe": [
+    "1",
+    "c2"
+   ],
+   "step": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "gfrr": {
+  "class": {
+   "abcorr": "char",
+   "adjust": "double",
+   "cnfine": "double",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "refval": "double",
+   "relate": "char",
+   "result": "double",
+   "step": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "abcorr",
+   "obsrvr",
+   "relate",
+   "refval",
+   "adjust",
+   "step",
+   "nintvls",
+   "cnfine"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c2"
+   ],
+   "adjust": [
+    "1",
+    "1"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c3"
+   ],
+   "refval": [
+    "1",
+    "1"
+   ],
+   "relate": [
+    "1",
+    "c4"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "gfsep": {
+  "class": {
+   "abcorr": "char",
+   "adjust": "double",
+   "cnfine": "double",
+   "frame1": "char",
+   "frame2": "char",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "refval": "double",
+   "relate": "char",
+   "result": "double",
+   "shape1": "char",
+   "shape2": "char",
+   "step": "double",
+   "targ1": "char",
+   "targ2": "char"
+  },
+  "ins": [
+   "targ1",
+   "shape1",
+   "frame1",
+   "targ2",
+   "shape2",
+   "frame2",
+   "abcorr",
+   "obsrvr",
+   "relate",
+   "refval",
+   "adjust",
+   "step",
+   "nintvls",
+   "cnfine"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c7"
+   ],
+   "adjust": [
+    "1",
+    "1"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "frame1": [
+    "1",
+    "c3"
+   ],
+   "frame2": [
+    "1",
+    "c6"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c8"
+   ],
+   "refval": [
+    "1",
+    "1"
+   ],
+   "relate": [
+    "1",
+    "c9"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "shape1": [
+    "1",
+    "c2"
+   ],
+   "shape2": [
+    "1",
+    "c5"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "targ1": [
+    "1",
+    "c1"
+   ],
+   "targ2": [
+    "1",
+    "c4"
+   ]
+  }
+ },
+ "gfsntc": {
+  "class": {
+   "abcorr": "char",
+   "adjust": "double",
+   "cnfine": "double",
+   "coord": "char",
+   "crdsys": "char",
+   "dref": "char",
+   "dvec": "double",
+   "fixref": "char",
+   "method": "char",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "refval": "double",
+   "relate": "char",
+   "result": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "fixref",
+   "method",
+   "abcorr",
+   "obsrvr",
+   "dref",
+   "dvec",
+   "crdsys",
+   "coord",
+   "relate",
+   "refval",
+   "adjust",
+   "step",
+   "nintvls",
+   "cnfine"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "adjust": [
+    "1",
+    "1"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "coord": [
+    "1",
+    "c8"
+   ],
+   "crdsys": [
+    "1",
+    "c7"
+   ],
+   "dref": [
+    "1",
+    "c6"
+   ],
+   "dvec": [
+    "3",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c2"
+   ],
+   "method": [
+    "1",
+    "c3"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c5"
+   ],
+   "refval": [
+    "1",
+    "1"
+   ],
+   "relate": [
+    "1",
+    "c9"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "gfstol": {
+  "class": {
+   "value": "double"
+  },
+  "ins": [
+   "value"
+  ],
+  "outs": [],
+  "size": {
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "gfsubc": {
+  "class": {
+   "abcorr": "char",
+   "adjust": "double",
+   "cnfine": "double",
+   "coord": "char",
+   "crdsys": "char",
+   "fixref": "char",
+   "method": "char",
+   "nintvls": "int32",
+   "obsrvr": "char",
+   "refval": "double",
+   "relate": "char",
+   "result": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "fixref",
+   "method",
+   "abcorr",
+   "obsrvr",
+   "crdsys",
+   "coord",
+   "relate",
+   "refval",
+   "adjust",
+   "step",
+   "nintvls",
+   "cnfine"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "adjust": [
+    "1",
+    "1"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "coord": [
+    "1",
+    "c7"
+   ],
+   "crdsys": [
+    "1",
+    "c6"
+   ],
+   "fixref": [
+    "1",
+    "c2"
+   ],
+   "method": [
+    "1",
+    "c3"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c5"
+   ],
+   "refval": [
+    "1",
+    "1"
+   ],
+   "relate": [
+    "1",
+    "c8"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "gftfov": {
+  "class": {
+   "abcorr": "char",
+   "cnfine": "double",
+   "inst": "char",
+   "nintvls": "int32",
+   "result": "double",
+   "step": "double",
+   "target": "char",
+   "tframe": "char",
+   "tshape": "char"
+  },
+  "ins": [
+   "inst",
+   "target",
+   "tshape",
+   "tframe",
+   "abcorr",
+   "obsrvr",
+   "step",
+   "cnfine",
+   "nintvls"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "cnfine": [
+    "2m",
+    "1"
+   ],
+   "inst": [
+    "1",
+    "c1"
+   ],
+   "nintvls": [
+    "1",
+    "1"
+   ],
+   "result": [
+    "2n",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "tframe": [
+    "1",
+    "c4"
+   ],
+   "tshape": [
+    "1",
+    "c3"
+   ]
+  }
+ },
+ "gipool": {
+  "class": {
+   "found": "logical",
+   "ivals": "double",
+   "name": "char",
+   "room": "int32",
+   "start": "int32"
+  },
+  "ins": [
+   "name",
+   "start",
+   "room"
+  ],
+  "outs": [
+   "ivals",
+   "found"
+  ],
+  "size": {
+   "found": [
+    "1",
+    "1"
+   ],
+   "ivals": [
+    "n",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "start": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "gnpool": {
+  "class": {
+   "cvals": "char",
+   "found": "logical",
+   "name": "char",
+   "room": "int32",
+   "start": "int32"
+  },
+  "ins": [
+   "name",
+   "start",
+   "room"
+  ],
+  "outs": [
+   "cvals",
+   "found"
+  ],
+  "size": {
+   "cvals": [
+    "n",
+    "c2"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "start": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "halfpi": {
+  "class": {
+   "halfpi": "double"
+  },
+  "ins": [],
+  "outs": [
+   "halfpi"
+  ],
+  "size": {
+   "halfpi": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "hrmesp": {
+  "class": {
+   "df": "double",
+   "f": "double",
+   "first": "double",
+   "n": "int32",
+   "step": "double",
+   "x": "double",
+   "yvals": "double"
+  },
+  "ins": [
+   "n",
+   "first",
+   "step",
+   "yvals",
+   "x"
+  ],
+  "outs": [
+   "f",
+   "df"
+  ],
+  "size": {
+   "df": [
+    "1",
+    "1"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "yvals": [
+    "2*n",
+    "1"
+   ]
+  }
+ },
+ "hrmint": {
+  "class": {
+   "df": "double",
+   "f": "double",
+   "n": "int32",
+   "x": "double",
+   "xvals": "double",
+   "yvals": "double"
+  },
+  "ins": [
+   "n",
+   "xvals",
+   "yvals",
+   "x"
+  ],
+  "outs": [
+   "f",
+   "df"
+  ],
+  "size": {
+   "df": [
+    "1",
+    "1"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "xvals": [
+    "n",
+    "1"
+   ],
+   "yvals": [
+    "2*n",
+    "1"
+   ]
+  }
+ },
+ "illum": {
+  "class": {
+   "abcorr": "char",
+   "emissn": "double",
+   "et": "double",
+   "obsrvr": "char",
+   "phase": "double",
+   "solar": "double",
+   "spoint": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "et",
+   "abcorr",
+   "obsrvr",
+   "spoint"
+  ],
+  "outs": [
+   "phase",
+   "solar",
+   "emissn"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c2"
+   ],
+   "emissn": [
+    "1",
+    "n"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "obsrvr": [
+    "1",
+    "c3"
+   ],
+   "phase": [
+    "1",
+    "n"
+   ],
+   "solar": [
+    "1",
+    "n"
+   ],
+   "spoint": [
+    "3",
+    "n"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "illum_pl02": {
+  "class": {
+   "abcorr": "char",
+   "dladsc": "int32",
+   "emissn": "double",
+   "et": "double",
+   "handle": "int32",
+   "obsrvr": "char",
+   "phase": "double",
+   "solar": "double",
+   "spoint": "double",
+   "target": "char"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "target",
+   "et",
+   "abcorr",
+   "obsrvr",
+   "spoint"
+  ],
+  "outs": [
+   "phase",
+   "solar",
+   "emissn"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c2"
+   ],
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "emissn": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c3"
+   ],
+   "phase": [
+    "1",
+    "1"
+   ],
+   "solar": [
+    "1",
+    "1"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "illum_plid_pl02": {
+  "class": {
+   "abcorr": "char",
+   "dladsc": "int32",
+   "emissn": "double",
+   "et": "double",
+   "handle": "int32",
+   "lit": "logical",
+   "obsrvr": "char",
+   "phase": "double",
+   "plid": "int32",
+   "solar": "double",
+   "spoint": "double",
+   "target": "char",
+   "trgepc": "double",
+   "visibl": "logical"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "target",
+   "et",
+   "abcorr",
+   "obsrvr",
+   "spoint",
+   "plid"
+  ],
+  "outs": [
+   "trgepc",
+   "srfvec",
+   "phase",
+   "solar",
+   "emissn",
+   "visibl",
+   "lit"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c2"
+   ],
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "emissn": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "lit": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c3"
+   ],
+   "phase": [
+    "3",
+    "1"
+   ],
+   "plid": [
+    "1",
+    "1"
+   ],
+   "solar": [
+    "1",
+    "1"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ],
+   "visibl": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "illumf": {
+  "class": {
+   "abcorr": "char",
+   "emissn": "double",
+   "et": "double",
+   "fixref": "char",
+   "ilusrc": "char",
+   "incdnc": "double",
+   "lit": "logical",
+   "method": "char",
+   "obsrvr": "char",
+   "phase": "double",
+   "spoint": "double",
+   "srfvec": "double",
+   "target": "char",
+   "trgepc": "double",
+   "visibl": "logical"
+  },
+  "ins": [
+   "method",
+   "target",
+   "ilusrc",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr",
+   "spoint"
+  ],
+  "outs": [
+   "trgepc",
+   "srfvec",
+   "phase",
+   "incdnc",
+   "emissn",
+   "visibl",
+   "lit"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "emissn": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c4"
+   ],
+   "ilusrc": [
+    "1",
+    "c3"
+   ],
+   "incdnc": [
+    "1",
+    "1"
+   ],
+   "lit": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "phase": [
+    "1",
+    "1"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "srfvec": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ],
+   "visibl": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "illumg": {
+  "class": {
+   "abcorr": "char",
+   "emissn": "double",
+   "et": "double",
+   "fixref": "char",
+   "ilusrc": "char",
+   "incdnc": "double",
+   "method": "char",
+   "obsrvr": "char",
+   "phase": "double",
+   "spoint": "double",
+   "srfvec": "double",
+   "target": "char",
+   "trgepc": "double"
+  },
+  "ins": [
+   "method",
+   "target",
+   "ilusrc",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr",
+   "spoint"
+  ],
+  "outs": [
+   "trgepc",
+   "srfvec",
+   "phase",
+   "incdnc",
+   "emissn"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "emissn": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c4"
+   ],
+   "ilusrc": [
+    "1",
+    "c3"
+   ],
+   "incdnc": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "phase": [
+    "1",
+    "1"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "srfvec": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ilumin": {
+  "class": {
+   "abcorr": "char",
+   "emissn": "double",
+   "et": "double",
+   "fixref": "char",
+   "incdnc": "double",
+   "method": "char",
+   "obsrvr": "char",
+   "phase": "double",
+   "spoint": "double",
+   "srfvec": "double",
+   "target": "char",
+   "trgepc": "double"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr",
+   "spoint"
+  ],
+  "outs": [
+   "trgepc",
+   "srfvec",
+   "phase",
+   "incdnc",
+   "emissn"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "emissn": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c3"
+   ],
+   "incdnc": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c5"
+   ],
+   "phase": [
+    "1",
+    "1"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "srfvec": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "inedpl": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "center": "double",
+   "constant": "double",
+   "ellips": "struct",
+   "found": "logical",
+   "normal": "double",
+   "plane": "struct",
+   "semiMajor": "double"
+  },
+  "ins": [
+   "a",
+   "b",
+   "c",
+   "plane"
+  ],
+  "outs": [
+   "ellips",
+   "found"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "center": [
+    "3",
+    "1"
+   ],
+   "constant": [
+    "1",
+    "1"
+   ],
+   "ellips": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ],
+   "semiMajor": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "inelpl": {
+  "class": {
+   "center": "double",
+   "constant": "double",
+   "ellips": "struct",
+   "normal": "double",
+   "nxpts": "int32",
+   "plane": "struct",
+   "semiMajor": "double",
+   "semiMinor": "double",
+   "xpt1": "double",
+   "xpt2": "double"
+  },
+  "ins": [
+   "ellips",
+   "plane"
+  ],
+  "outs": [
+   "nxpts",
+   "xpt1",
+   "xpt2"
+  ],
+  "size": {
+   "center": [
+    "3",
+    "1"
+   ],
+   "constant": [
+    "1",
+    "1"
+   ],
+   "ellips": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "nxpts": [
+    "1",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ],
+   "semiMajor": [
+    "3",
+    "1"
+   ],
+   "semiMinor": [
+    "3",
+    "1"
+   ],
+   "xpt1": [
+    "3",
+    "1"
+   ],
+   "xpt2": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "inrypl": {
+  "class": {
+   "constant": "double",
+   "normal": "double",
+   "nxpts": "int32",
+   "plane": "struct",
+   "xpt": "double"
+  },
+  "ins": [
+   "vertex",
+   "dir",
+   "plane"
+  ],
+  "outs": [
+   "nxpts",
+   "xpt"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "nxpts": [
+    "1",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ],
+   "xpt": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "intmax": {
+  "class": {
+   "intmax": "int32"
+  },
+  "ins": [],
+  "outs": [
+   "intmax"
+  ],
+  "size": {
+   "intmax": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "intmin": {
+  "class": {
+   "intmin": "int32"
+  },
+  "ins": [],
+  "outs": [
+   "intmin"
+  ],
+  "size": {
+   "intmin": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "invort": {
+  "class": {
+   "m": "double",
+   "mit": "double"
+  },
+  "ins": [
+   "m"
+  ],
+  "outs": [
+   "mit"
+  ],
+  "size": {
+   "m": [
+    "3",
+    "3"
+   ],
+   "mit": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "invstm": {
+  "class": {
+   "invmat": "double",
+   "mat": "double"
+  },
+  "ins": [
+   "mat"
+  ],
+  "outs": [
+   "invmat"
+  ],
+  "size": {
+   "invmat": [
+    "6",
+    "6"
+   ],
+   "mat": [
+    "6",
+    "6"
+   ]
+  }
+ },
+ "j1900": {
+  "class": {
+   "j1900": "double"
+  },
+  "ins": [],
+  "outs": [
+   "j1900"
+  ],
+  "size": {
+   "j1900": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "j1950": {
+  "class": {
+   "j1950": "double"
+  },
+  "ins": [],
+  "outs": [
+   "j1950"
+  ],
+  "size": {
+   "j1950": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "j2000": {
+  "class": {
+   "j2000": "double"
+  },
+  "ins": [],
+  "outs": [
+   "j2000"
+  ],
+  "size": {
+   "j2000": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "j2100": {
+  "class": {
+   "j2100": "double"
+  },
+  "ins": [],
+  "outs": [
+   "j2100"
+  ],
+  "size": {
+   "j2100": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "jyear": {
+  "class": {
+   "jyear": "double"
+  },
+  "ins": [],
+  "outs": [
+   "jyear"
+  ],
+  "size": {
+   "jyear": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "kclear": {
+  "class": {},
+  "ins": [],
+  "outs": [],
+  "size": {}
+ },
+ "kdata": {
+  "class": {
+   "file": "char",
+   "filtyp": "char",
+   "found": "logical",
+   "handle": "int32",
+   "kind": "char",
+   "srcfil": "char",
+   "which": "int32"
+  },
+  "ins": [
+   "which",
+   "kind"
+  ],
+  "outs": [
+   "file",
+   "filtyp",
+   "srcfil",
+   "handle",
+   "found"
+  ],
+  "size": {
+   "file": [
+    "1",
+    "c2"
+   ],
+   "filtyp": [
+    "1",
+    "c3"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "kind": [
+    "1",
+    "c1"
+   ],
+   "srcfil": [
+    "1",
+    "c4"
+   ],
+   "which": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "kinfo": {
+  "class": {
+   "file": "char",
+   "found": "logical",
+   "handle": "int32",
+   "srcfil": "char"
+  },
+  "ins": [
+   "file"
+  ],
+  "outs": [
+   "filtyp",
+   "srcfil",
+   "handle",
+   "found"
+  ],
+  "size": {
+   "file": [
+    "1",
+    "c1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "srcfil": [
+    "1",
+    "c3"
+   ]
+  }
+ },
+ "kplfrm": {
+  "class": {
+   "frmcls": "int32",
+   "idset": "int32",
+   "room": "int32"
+  },
+  "ins": [
+   "frmcls",
+   "room"
+  ],
+  "outs": [
+   "idset"
+  ],
+  "size": {
+   "frmcls": [
+    "1",
+    "1"
+   ],
+   "idset": [
+    "r",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "ktotal": {
+  "class": {
+   "count": "int32",
+   "kind": "char"
+  },
+  "ins": [
+   "kind"
+  ],
+  "outs": [
+   "count"
+  ],
+  "size": {
+   "count": [
+    "1",
+    "1"
+   ],
+   "kind": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "latcyl": {
+  "class": {
+   "clon": "double",
+   "lat": "double",
+   "lon": "double",
+   "r": "double",
+   "radius": "double",
+   "z": "double"
+  },
+  "ins": [
+   "radius",
+   "lon",
+   "lat"
+  ],
+  "outs": [
+   "r",
+   "clon",
+   "z"
+  ],
+  "size": {
+   "clon": [
+    "1",
+    "n"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "latrec": {
+  "class": {
+   "lat": "double",
+   "lon": "double",
+   "radius": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "radius",
+   "lon",
+   "lat"
+  ],
+  "outs": [
+   "rectan"
+  ],
+  "size": {
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "latsph": {
+  "class": {
+   "colat": "double",
+   "lat": "double",
+   "lon": "double",
+   "radius": "double",
+   "rho": "double",
+   "slon": "double"
+  },
+  "ins": [
+   "radius",
+   "lon",
+   "lat"
+  ],
+  "outs": [
+   "rho",
+   "colat",
+   "slon"
+  ],
+  "size": {
+   "colat": [
+    "1",
+    "n"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "rho": [
+    "1",
+    "n"
+   ],
+   "slon": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "latsrf": {
+  "class": {
+   "code": "double",
+   "method": "char",
+   "srfpts": "double"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "fixref",
+   "lonlat"
+  ],
+  "outs": [
+   "srfpts"
+  ],
+  "size": {
+   "lonlat": [
+    "2",
+    "n"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "srfpts": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "ldpool": {
+  "class": {
+   "fname": "char"
+  },
+  "ins": [
+   "fname"
+  ],
+  "outs": [],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "lgresp": {
+  "class": {
+   "first": "double",
+   "lgresp": "double",
+   "n": "int32",
+   "step": "double",
+   "x": "double",
+   "yvals": "double"
+  },
+  "ins": [
+   "n",
+   "first",
+   "step",
+   "yvals",
+   "x"
+  ],
+  "outs": [
+   "lgresp"
+  ],
+  "size": {
+   "first": [
+    "1",
+    "1"
+   ],
+   "lgresp": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ],
+   "step": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "yvals": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "lgrind": {
+  "class": {
+   "dp": "double",
+   "n": "int32",
+   "p": "double",
+   "x": "double",
+   "xvals": "double",
+   "yvals": "double"
+  },
+  "ins": [
+   "n",
+   "xvals",
+   "yvals",
+   "x"
+  ],
+  "outs": [
+   "p",
+   "dp"
+  ],
+  "size": {
+   "dp": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ],
+   "p": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "xvals": [
+    "n",
+    "1"
+   ],
+   "yvals": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "lgrint": {
+  "class": {
+   "lgrint": "double",
+   "n": "int32",
+   "x": "double",
+   "xvals": "double",
+   "yvals": "double"
+  },
+  "ins": [
+   "n",
+   "xvals",
+   "yvals",
+   "x"
+  ],
+  "outs": [
+   "lgrint"
+  ],
+  "size": {
+   "lgrint": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "xvals": [
+    "n",
+    "1"
+   ],
+   "yvals": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "limb_pl02": {
+  "class": {
+   "abcorr": "char",
+   "dladsc": "int32",
+   "et": "double",
+   "fixfrm": "char",
+   "handle": "int32",
+   "lmbpts": "double",
+   "npts": "int32",
+   "obspos": "double",
+   "obsrvr": "char",
+   "pltids": "int32",
+   "target": "char",
+   "trgepc": "double"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr",
+   "npts"
+  ],
+  "outs": [
+   "trgepc",
+   "obspos",
+   "lmbpts",
+   "pltids"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixfrm": [
+    "1",
+    "c2"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "lmbpts": [
+    "3",
+    "npts"
+   ],
+   "npts": [
+    "1",
+    "1"
+   ],
+   "obspos": [
+    "3",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "pltids": [
+    "1",
+    "npts"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "limbpt": {
+  "class": {
+   "abcorr": "char",
+   "corloc": "char",
+   "epochs": "double",
+   "et": "double",
+   "fixref": "char",
+   "maxn": "int32",
+   "method": "char",
+   "ncuts": "int32",
+   "npts": "int32",
+   "obsrvr": "char",
+   "points": "double",
+   "refvec": "double",
+   "rolstp": "double",
+   "schstp": "double",
+   "soltol": "double",
+   "tangts": "double",
+   "target": "char"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "corloc",
+   "obsrvr",
+   "refvec",
+   "rolstp",
+   "ncuts",
+   "schstp",
+   "soltol",
+   "maxn"
+  ],
+  "outs": [
+   "npts",
+   "points",
+   "epochs",
+   "tangts"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "corloc": [
+    "1",
+    "c5"
+   ],
+   "epochs": [
+    "1",
+    "m"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c3"
+   ],
+   "maxn": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "ncuts": [
+    "1",
+    "1"
+   ],
+   "npts": [
+    "1",
+    "n"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "points": [
+    "3",
+    "m"
+   ],
+   "refvec": [
+    "3",
+    "1"
+   ],
+   "rolstp": [
+    "1",
+    "1"
+   ],
+   "schstp": [
+    "1",
+    "1"
+   ],
+   "soltol": [
+    "1",
+    "1"
+   ],
+   "tangts": [
+    "3",
+    "m"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "llgrid_pl02": {
+  "class": {
+   "dladsc": "int32",
+   "grid": "double",
+   "handle": "int32",
+   "pltids": "int32",
+   "srfpts": "double"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "grid"
+  ],
+  "outs": [
+   "srfpts",
+   "pltids"
+  ],
+  "size": {
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "grid": [
+    "2",
+    "n"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "pltids": [
+    "1",
+    "n"
+   ],
+   "srfpts": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "lmpool": {
+  "class": {
+   "cvals": "char"
+  },
+  "ins": [
+   "cvals"
+  ],
+  "outs": [],
+  "size": {
+   "cvals": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "lspcn": {
+  "class": {
+   "abcorr": "char",
+   "body": "char",
+   "et": "double"
+  },
+  "ins": [
+   "body",
+   "et",
+   "abcorr"
+  ],
+  "outs": [
+   "lspcn"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c2"
+   ],
+   "body": [
+    "1",
+    "c1"
+   ],
+   "et": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "ltime": {
+  "class": {
+   "dir": "char",
+   "elapsd": "double",
+   "etobs": "double",
+   "ettarg": "double",
+   "obs": "int32",
+   "targ": "int32"
+  },
+  "ins": [
+   "etobs",
+   "obs",
+   "dir",
+   "targ"
+  ],
+  "outs": [
+   "ettarg",
+   "elapsd"
+  ],
+  "size": {
+   "dir": [
+    "1",
+    "2"
+   ],
+   "elapsd": [
+    "1",
+    "n"
+   ],
+   "etobs": [
+    "1",
+    "n"
+   ],
+   "ettarg": [
+    "1",
+    "n"
+   ],
+   "obs": [
+    "1",
+    "1"
+   ],
+   "targ": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "m2eul": {
+  "class": {
+   "angle1": "double",
+   "angle2": "double",
+   "angle3": "double",
+   "axis1": "int32",
+   "axis2": "int32",
+   "axis3": "int32",
+   "r": "double"
+  },
+  "ins": [
+   "r",
+   "axis3",
+   "axis2",
+   "axis1"
+  ],
+  "outs": [
+   "angle3",
+   "angle2",
+   "angle1"
+  ],
+  "size": {
+   "angle1": [
+    "1",
+    "1"
+   ],
+   "angle2": [
+    "1",
+    "1"
+   ],
+   "angle3": [
+    "1",
+    "1"
+   ],
+   "axis1": [
+    "1",
+    "1"
+   ],
+   "axis2": [
+    "1",
+    "1"
+   ],
+   "axis3": [
+    "1",
+    "1"
+   ],
+   "r": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "m2q": {
+  "class": {
+   "q": "double",
+   "r": "double"
+  },
+  "ins": [
+   "r"
+  ],
+  "outs": [
+   "q"
+  ],
+  "size": {
+   "q": [
+    "4",
+    "1"
+   ],
+   "r": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "mice": {
+  "class": {
+   "item": "char"
+  },
+  "ins": [
+   "item"
+  ],
+  "outs": [
+   "value"
+  ],
+  "size": {
+   "item": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "namfrm": {
+  "class": {
+   "frcode": "int32",
+   "frname": "char"
+  },
+  "ins": [
+   "frname"
+  ],
+  "outs": [
+   "frcode"
+  ],
+  "size": {
+   "frcode": [
+    "1",
+    "n"
+   ],
+   "frname": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "nearpt": {
+  "class": {
+   "a": "double",
+   "alt": "double",
+   "b": "double",
+   "c": "double",
+   "npoint": "double",
+   "positn": "double"
+  },
+  "ins": [
+   "positn",
+   "a",
+   "b",
+   "c"
+  ],
+  "outs": [
+   "npoint",
+   "alt"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "alt": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "npoint": [
+    "3",
+    "n"
+   ],
+   "positn": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "nextwd": {
+  "class": {
+   "next": "char",
+   "rest": "char",
+   "string": "char"
+  },
+  "ins": [
+   "string"
+  ],
+  "outs": [
+   "next",
+   "rest"
+  ],
+  "size": {
+   "next": [
+    "1",
+    "c2"
+   ],
+   "rest": [
+    "1",
+    "c3"
+   ],
+   "string": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "npedln": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "dist": "double",
+   "linedr": "double",
+   "linept": "double",
+   "pnear": "double"
+  },
+  "ins": [
+   "a",
+   "b",
+   "c",
+   "linept",
+   "linedr"
+  ],
+  "outs": [
+   "pnear",
+   "dist"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "dist": [
+    "1",
+    "1"
+   ],
+   "linedr": [
+    "3",
+    "1"
+   ],
+   "linept": [
+    "3",
+    "1"
+   ],
+   "pnear": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "npelpt": {
+  "class": {
+   "center": "double",
+   "dist": "double",
+   "ellips": "struct",
+   "pnear": "double",
+   "point": "double"
+  },
+  "ins": [
+   "point",
+   "ellips"
+  ],
+  "outs": [
+   "pnear",
+   "dist"
+  ],
+  "size": {
+   "center": [
+    "3",
+    "1"
+   ],
+   "dist": [
+    "1",
+    "1"
+   ],
+   "ellips": [
+    "1",
+    "1"
+   ],
+   "pnear": [
+    "3",
+    "1"
+   ],
+   "point": [
+    "3",
+    "1"
+   ],
+   "semiMajor": [
+    "3",
+    "1"
+   ],
+   "semiMinor": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "nplnpt": {
+  "class": {
+   "dist": "double",
+   "lindir": "double",
+   "linpt": "double",
+   "pnear": "double",
+   "point": "double"
+  },
+  "ins": [
+   "linpt",
+   "lindir",
+   "point"
+  ],
+  "outs": [
+   "pnear",
+   "dist"
+  ],
+  "size": {
+   "dist": [
+    "1",
+    "n"
+   ],
+   "lindir": [
+    "3",
+    "1"
+   ],
+   "linpt": [
+    "3",
+    "1"
+   ],
+   "pnear": [
+    "3",
+    "1"
+   ],
+   "point": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "nthwd": {
+  "class": {
+   "loc": "int32",
+   "nth": "int32",
+   "string": "char",
+   "word": "char"
+  },
+  "ins": [
+   "string",
+   "nth"
+  ],
+  "outs": [
+   "word",
+   "loc"
+  ],
+  "size": {
+   "loc": [
+    "1",
+    "1"
+   ],
+   "nth": [
+    "1",
+    "1"
+   ],
+   "string": [
+    "1",
+    "c1"
+   ],
+   "word": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "nvc2pl": {
+  "class": {
+   "constant": "double",
+   "konst": "double",
+   "normal": "double",
+   "plane": "struct"
+  },
+  "ins": [
+   "normal",
+   "konst"
+  ],
+  "outs": [
+   "plane"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "konst": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "nvp2pl": {
+  "class": {
+   "constant": "double",
+   "normal": "double",
+   "plane": "struct",
+   "point": "double"
+  },
+  "ins": [
+   "normal",
+   "point"
+  ],
+  "outs": [
+   "plane"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ],
+   "point": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "occult": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "frame1": "char",
+   "frame2": "char",
+   "obsrvr": "char",
+   "ocltid": "int32",
+   "shape1": "char",
+   "shape2": "char",
+   "targ1": "char",
+   "targ2": "char"
+  },
+  "ins": [
+   "targ1",
+   "shape1",
+   "frame1",
+   "targ2",
+   "shape2",
+   "frame2",
+   "abcorr",
+   "obsrvr",
+   "et"
+  ],
+  "outs": [
+   "ocltid"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c7"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "frame1": [
+    "1",
+    "c3"
+   ],
+   "frame2": [
+    "1",
+    "c6"
+   ],
+   "obsrvr": [
+    "1",
+    "c8"
+   ],
+   "ocltid": [
+    "1",
+    "n"
+   ],
+   "shape1": [
+    "1",
+    "c2"
+   ],
+   "shape2": [
+    "1",
+    "c5"
+   ],
+   "targ1": [
+    "1",
+    "c1"
+   ],
+   "targ2": [
+    "1",
+    "c4"
+   ]
+  }
+ },
+ "oscelt": {
+  "class": {
+   "elts": "double",
+   "et": "double",
+   "mu": "double",
+   "state": "double"
+  },
+  "ins": [
+   "state",
+   "et",
+   "mu"
+  ],
+  "outs": [
+   "elts"
+  ],
+  "size": {
+   "elts": [
+    "8",
+    "n"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "mu": [
+    "1",
+    "1"
+   ],
+   "state": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "oscltx": {
+  "class": {
+   "elts": "double",
+   "et": "double",
+   "mu": "double",
+   "state": "double"
+  },
+  "ins": [
+   "state",
+   "et",
+   "mu"
+  ],
+  "outs": [
+   "elts"
+  ],
+  "size": {
+   "elts": [
+    "SPICE_OSCLTX_NELTS",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "mu": [
+    "1",
+    "1"
+   ],
+   "state": [
+    "6",
+    "1"
+   ]
+  }
+ },
+ "pckcov": {
+  "class": {
+   "cover": "double",
+   "cover_i": "double",
+   "idcode": "int32",
+   "pckfnm": "char",
+   "room": "int32"
+  },
+  "ins": [
+   "pckfnm",
+   "idcode",
+   "room",
+   "cover_i"
+  ],
+  "outs": [
+   "cover"
+  ],
+  "size": {
+   "cover": [
+    "2p",
+    "1"
+   ],
+   "cover_i": [
+    "2m",
+    "1"
+   ],
+   "idcode": [
+    "1",
+    "1"
+   ],
+   "pckfnm": [
+    "n",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "pckfrm": {
+  "class": {
+   "ids": "int32",
+   "ids_i": "int32",
+   "pckfnm": "char",
+   "room": "int32"
+  },
+  "ins": [
+   "pckfnm",
+   "room",
+   "ids_i"
+  ],
+  "outs": [
+   "ids"
+  ],
+  "size": {
+   "cover": [
+    "row",
+    "col"
+   ],
+   "ids": [
+    "p",
+    "1"
+   ],
+   "ids_i": [
+    "m",
+    "1"
+   ],
+   "pckfnm": [
+    "n",
+    "c1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "pcpool": {
+  "class": {
+   "cvals": "char",
+   "name": "char"
+  },
+  "ins": [
+   "name",
+   "cvals"
+  ],
+  "outs": [],
+  "size": {
+   "cvals": [
+    "n",
+    "c2"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "pdpool": {
+  "class": {
+   "name": "char",
+   "values": "double"
+  },
+  "ins": [
+   "name",
+   "values"
+  ],
+  "outs": [],
+  "size": {
+   "name": [
+    "1",
+    "c1"
+   ],
+   "values": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "pgrrec": {
+  "class": {
+   "alt": "double",
+   "body": "char",
+   "f": "double",
+   "lat": "double",
+   "lon": "double",
+   "re": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "body",
+   "lon",
+   "lat",
+   "alt",
+   "re",
+   "f"
+  ],
+  "outs": [
+   "rectan"
+  ],
+  "size": {
+   "alt": [
+    "1",
+    "n"
+   ],
+   "body": [
+    "1",
+    "c1"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "re": [
+    "1",
+    "1"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "phaseq": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "obsrvr": "char",
+   "phaseq": "double",
+   "target": "char"
+  },
+  "ins": [
+   "et",
+   "target",
+   "illmn",
+   "obsrvr",
+   "abcorr"
+  ],
+  "outs": [
+   "phaseq"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "obsrvr": [
+    "1",
+    "c3"
+   ],
+   "phaseq": [
+    "1",
+    "n"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "pi": {
+  "class": {
+   "onepi": "double"
+  },
+  "ins": [],
+  "outs": [
+   "onepi"
+  ],
+  "size": {
+   "onepi": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "pipool": {
+  "class": {
+   "ivals": "int32",
+   "name": "char"
+  },
+  "ins": [
+   "name",
+   "ivals"
+  ],
+  "outs": [],
+  "size": {
+   "ivals": [
+    "n",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "pjelpl": {
+  "class": {
+   "elin": "struct",
+   "elout": "struct",
+   "plane": "struct"
+  },
+  "ins": [
+   "elin",
+   "plane"
+  ],
+  "outs": [
+   "elout"
+  ],
+  "size": {
+   "elin": [
+    "1",
+    "1"
+   ],
+   "elout": [
+    "1",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "pl2nvc": {
+  "class": {
+   "constant": "double",
+   "konst": "double",
+   "normal": "double",
+   "plane": "struct"
+  },
+  "ins": [
+   "plane"
+  ],
+  "outs": [
+   "normal",
+   "konst"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "konst": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "pl2nvp": {
+  "class": {
+   "constant": "double",
+   "normal": "double",
+   "plane": "struct",
+   "point": "double"
+  },
+  "ins": [
+   "plane"
+  ],
+  "outs": [
+   "normal",
+   "point"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ],
+   "point": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "pl2psv": {
+  "class": {
+   "constant": "double",
+   "normal": "double",
+   "plane": "struct",
+   "point": "double",
+   "span1": "double",
+   "span2": "double"
+  },
+  "ins": [
+   "plane"
+  ],
+  "outs": [
+   "point",
+   "span1",
+   "span2"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ],
+   "point": [
+    "3",
+    "1"
+   ],
+   "span1": [
+    "3",
+    "1"
+   ],
+   "span2": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "pltar": {
+  "class": {
+   "plates": "int32",
+   "pltar": "double",
+   "vrtces": "double"
+  },
+  "ins": [
+   "vrtces",
+   "plates"
+  ],
+  "outs": [
+   "pltar"
+  ],
+  "size": {
+   "plates": [
+    "3",
+    "n"
+   ],
+   "pltar": [
+    "1",
+    "1"
+   ],
+   "vrtces": [
+    "3",
+    "m"
+   ]
+  }
+ },
+ "pltexp": {
+  "class": {
+   "delta": "double",
+   "iverts": "double",
+   "overts": "double"
+  },
+  "ins": [
+   "iverts",
+   "delta"
+  ],
+  "outs": [
+   "overts"
+  ],
+  "size": {
+   "delta": [
+    "1",
+    "1"
+   ],
+   "iverts": [
+    "3",
+    "3"
+   ],
+   "overts": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "pltnp": {
+  "class": {
+   "dist": "double",
+   "pnear": "double",
+   "point": "double",
+   "v1": "double",
+   "v2": "double",
+   "v3": "double"
+  },
+  "ins": [
+   "point",
+   "v1",
+   "v2",
+   "v3"
+  ],
+  "outs": [
+   "pnear",
+   "dist"
+  ],
+  "size": {
+   "dist": [
+    "1",
+    "1"
+   ],
+   "pnear": [
+    "3",
+    "1"
+   ],
+   "point": [
+    "3",
+    "1"
+   ],
+   "v1": [
+    "3",
+    "1"
+   ],
+   "v2": [
+    "3",
+    "1"
+   ],
+   "v3": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "pltnrm": {
+  "class": {
+   "normal": "double",
+   "v1": "double",
+   "v2": "double",
+   "v3": "double"
+  },
+  "ins": [
+   "v1",
+   "v2",
+   "v3"
+  ],
+  "outs": [
+   "normal"
+  ],
+  "size": {
+   "normal": [
+    "3",
+    "1"
+   ],
+   "v1": [
+    "3",
+    "1"
+   ],
+   "v2": [
+    "3",
+    "1"
+   ],
+   "v3": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "pltvol": {
+  "class": {
+   "plates": "int32",
+   "pltvol": "double",
+   "vrtces": "double"
+  },
+  "ins": [
+   "vrtces",
+   "plates"
+  ],
+  "outs": [
+   "pltvol"
+  ],
+  "size": {
+   "plates": [
+    "3",
+    "np"
+   ],
+   "pltvol": [
+    "1",
+    "1"
+   ],
+   "vrtces": [
+    "3",
+    "nv"
+   ]
+  }
+ },
+ "polyds": {
+  "class": {
+   "coeffs": "double",
+   "deg": "int32",
+   "nderiv": "int32",
+   "p": "double",
+   "t": "double"
+  },
+  "ins": [
+   "coeffs",
+   "deg",
+   "nderiv",
+   "t"
+  ],
+  "outs": [
+   "p"
+  ],
+  "size": {
+   "coeffs": [
+    "deg+1",
+    "1"
+   ],
+   "deg": [
+    "1",
+    "1"
+   ],
+   "nderiv": [
+    "1",
+    "1"
+   ],
+   "p": [
+    "nderiv+1",
+    "1"
+   ],
+   "t": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "prop2b": {
+  "class": {
+   "dt": "double",
+   "gm": "double",
+   "pvinit": "double",
+   "pvprop": "double"
+  },
+  "ins": [
+   "gm",
+   "pvinit",
+   "dt"
+  ],
+  "outs": [
+   "pvprop"
+  ],
+  "size": {
+   "dt": [
+    "1",
+    "1"
+   ],
+   "gm": [
+    "1",
+    "1"
+   ],
+   "pvinit": [
+    "6",
+    "1"
+   ],
+   "pvprop": [
+    "6",
+    "1"
+   ]
+  }
+ },
+ "psv2pl": {
+  "class": {
+   "constant": "double",
+   "normal": "double",
+   "plane": "struct",
+   "point": "double",
+   "span1": "double",
+   "span2": "double"
+  },
+  "ins": [
+   "point",
+   "span1",
+   "span2"
+  ],
+  "outs": [
+   "plane"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ],
+   "point": [
+    "3",
+    "1"
+   ],
+   "span1": [
+    "3",
+    "1"
+   ],
+   "span2": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "pxform": {
+  "class": {
+   "et": "double",
+   "from": "char",
+   "rotate": "double",
+   "to": "char"
+  },
+  "ins": [
+   "from",
+   "to",
+   "et"
+  ],
+  "outs": [
+   "rotate"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "from": [
+    "1",
+    "c1"
+   ],
+   "rotate": [
+    "3",
+    "3"
+   ],
+   "to": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "pxfrm2": {
+  "class": {
+   "etfrom": "double",
+   "etto": "double",
+   "from": "char",
+   "rotate": "double",
+   "to": "char"
+  },
+  "ins": [
+   "from",
+   "to",
+   "etfrom",
+   "etto"
+  ],
+  "outs": [
+   "rotate"
+  ],
+  "size": {
+   "etfrom": [
+    "1",
+    "n"
+   ],
+   "etto": [
+    "1",
+    "n"
+   ],
+   "from": [
+    "1",
+    "c1"
+   ],
+   "rotate": [
+    "3",
+    "3"
+   ],
+   "to": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "q2m": {
+  "class": {
+   "q": "double",
+   "r": "double"
+  },
+  "ins": [
+   "q"
+  ],
+  "outs": [
+   "r"
+  ],
+  "size": {
+   "q": [
+    "4",
+    "n"
+   ],
+   "r": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "qderiv": {
+  "class": {
+   "delta": "double",
+   "dfdt": "double",
+   "f0": "double",
+   "f2": "double"
+  },
+  "ins": [
+   "f0",
+   "f2",
+   "delta"
+  ],
+  "outs": [
+   "dfdt"
+  ],
+  "size": {
+   "delta": [
+    "1",
+    "1"
+   ],
+   "dfdt": [
+    "ndim",
+    "1"
+   ],
+   "f0": [
+    "ndim",
+    "1"
+   ],
+   "f2": [
+    "ndim",
+    "1"
+   ]
+  }
+ },
+ "qdq2av": {
+  "class": {
+   "av": "double",
+   "dq": "double",
+   "q": "double"
+  },
+  "ins": [
+   "q",
+   "dq"
+  ],
+  "outs": [
+   "av"
+  ],
+  "size": {
+   "av": [
+    "3",
+    "1"
+   ],
+   "dq": [
+    "4",
+    "1"
+   ],
+   "q": [
+    "4",
+    "1"
+   ]
+  }
+ },
+ "qxq": {
+  "class": {
+   "q1": "double",
+   "q2": "double",
+   "qout": "double"
+  },
+  "ins": [
+   "q1",
+   "q2"
+  ],
+  "outs": [
+   "qout"
+  ],
+  "size": {
+   "q1": [
+    "4",
+    "1"
+   ],
+   "q2": [
+    "4",
+    "1"
+   ],
+   "qout": [
+    "4",
+    "1"
+   ]
+  }
+ },
+ "radrec": {
+  "class": {
+   "dec": "double",
+   "ra": "double",
+   "range": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "range",
+   "ra",
+   "dec"
+  ],
+  "outs": [
+   "rectan"
+  ],
+  "size": {
+   "dec": [
+    "1",
+    "n"
+   ],
+   "ra": [
+    "1",
+    "n"
+   ],
+   "range": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "rav2xf": {
+  "class": {
+   "av": "double",
+   "rot": "double",
+   "xform": "double"
+  },
+  "ins": [
+   "rot",
+   "av"
+  ],
+  "outs": [
+   "xform"
+  ],
+  "size": {
+   "av": [
+    "3",
+    "1"
+   ],
+   "rot": [
+    "3",
+    "3"
+   ],
+   "xform": [
+    "6",
+    "6"
+   ]
+  }
+ },
+ "raxisa": {
+  "class": {
+   "angle": "double",
+   "axis": "double",
+   "matrix": "double"
+  },
+  "ins": [
+   "matrix"
+  ],
+  "outs": [
+   "axis",
+   "angle"
+  ],
+  "size": {
+   "angle": [
+    "1",
+    "1"
+   ],
+   "axis": [
+    "3",
+    "1"
+   ],
+   "matrix": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "recazl": {
+  "class": {
+   "az": "double",
+   "azccw": "logical",
+   "el": "double",
+   "elplsz": "logical",
+   "range": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "rectan",
+   "azccw",
+   "elplsz"
+  ],
+  "outs": [
+   "range",
+   "az",
+   "el"
+  ],
+  "size": {
+   "az": [
+    "1",
+    "1"
+   ],
+   "azccw": [
+    "1",
+    "1"
+   ],
+   "el": [
+    "1",
+    "1"
+   ],
+   "elplsz": [
+    "1",
+    "1"
+   ],
+   "range": [
+    "1",
+    "1"
+   ],
+   "rectan": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "reccyl": {
+  "class": {
+   "clon": "double",
+   "r": "double",
+   "rectan": "double",
+   "z": "double"
+  },
+  "ins": [
+   "rectan"
+  ],
+  "outs": [
+   "r",
+   "clon",
+   "z"
+  ],
+  "size": {
+   "clon": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "recgeo": {
+  "class": {
+   "alt": "double",
+   "f": "double",
+   "lat": "double",
+   "lon": "double",
+   "re": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "rectan",
+   "re",
+   "f"
+  ],
+  "outs": [
+   "lon",
+   "lat",
+   "alt"
+  ],
+  "size": {
+   "alt": [
+    "1",
+    "n"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "re": [
+    "1",
+    "1"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "reclat": {
+  "class": {
+   "lat": "double",
+   "lon": "double",
+   "radius": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "rectan"
+  ],
+  "outs": [
+   "radius",
+   "lon",
+   "lat"
+  ],
+  "size": {
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "recpgr": {
+  "class": {
+   "alt": "double",
+   "body": "char",
+   "f": "double",
+   "lat": "double",
+   "lon": "double",
+   "re": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "body",
+   "rectan",
+   "re",
+   "f"
+  ],
+  "outs": [
+   "lon",
+   "lat",
+   "alt"
+  ],
+  "size": {
+   "alt": [
+    "1",
+    "n"
+   ],
+   "body": [
+    "1",
+    "c1"
+   ],
+   "f": [
+    "1",
+    "1"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "re": [
+    "1",
+    "1"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "recrad": {
+  "class": {
+   "dec": "double",
+   "ra": "double",
+   "range": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "rectan"
+  ],
+  "outs": [
+   "range",
+   "ra",
+   "dec"
+  ],
+  "size": {
+   "dec": [
+    "1",
+    "n"
+   ],
+   "ra": [
+    "1",
+    "n"
+   ],
+   "range": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "recsph": {
+  "class": {
+   "colat": "double",
+   "radius": "double",
+   "rectan": "double",
+   "slon": "double"
+  },
+  "ins": [
+   "rectan"
+  ],
+  "outs": [
+   "r",
+   "colat",
+   "slon"
+  ],
+  "size": {
+   "colat": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ],
+   "slon": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "repmc": {
+  "class": {
+   "in": "char",
+   "marker": "char",
+   "out": "char",
+   "value": "char"
+  },
+  "ins": [
+   "in",
+   "marker",
+   "value"
+  ],
+  "outs": [
+   "out"
+  ],
+  "size": {
+   "in": [
+    "1",
+    "c1"
+   ],
+   "marker": [
+    "1",
+    "c2"
+   ],
+   "out": [
+    "1",
+    "c4"
+   ],
+   "value": [
+    "1",
+    "c3"
+   ]
+  }
+ },
+ "repmct": {
+  "class": {
+   "in": "char",
+   "marker": "char",
+   "out": "char",
+   "rtcase": "char",
+   "value": "int32"
+  },
+  "ins": [
+   "in",
+   "marker",
+   "value",
+   "rtcase"
+  ],
+  "outs": [
+   "out"
+  ],
+  "size": {
+   "in": [
+    "1",
+    "c1"
+   ],
+   "marker": [
+    "1",
+    "c2"
+   ],
+   "out": [
+    "1",
+    "c3"
+   ],
+   "rtcase": [
+    "1",
+    "1"
+   ],
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "repmd": {
+  "class": {
+   "in": "char",
+   "marker": "char",
+   "out": "char",
+   "sigdig": "int32",
+   "value": "double"
+  },
+  "ins": [
+   "in",
+   "marker",
+   "value",
+   "sigdig"
+  ],
+  "outs": [
+   "out"
+  ],
+  "size": {
+   "in": [
+    "1",
+    "c1"
+   ],
+   "marker": [
+    "1",
+    "c2"
+   ],
+   "out": [
+    "1",
+    "c3"
+   ],
+   "sigdig": [
+    "1",
+    "1"
+   ],
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "repmf": {
+  "class": {
+   "format": "char",
+   "in": "char",
+   "marker": "char",
+   "out": "char",
+   "sigdig": "int32",
+   "value": "double"
+  },
+  "ins": [
+   "in",
+   "marker",
+   "value",
+   "sigdig",
+   "format"
+  ],
+  "outs": [
+   "out"
+  ],
+  "size": {
+   "format": [
+    "1",
+    "1"
+   ],
+   "in": [
+    "1",
+    "c1"
+   ],
+   "marker": [
+    "1",
+    "c2"
+   ],
+   "out": [
+    "1",
+    "c3"
+   ],
+   "sigdig": [
+    "1",
+    "1"
+   ],
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "repmi": {
+  "class": {
+   "in": "char",
+   "marker": "char",
+   "out": "char",
+   "value": "int32"
+  },
+  "ins": [
+   "in",
+   "marker",
+   "value"
+  ],
+  "outs": [
+   "out"
+  ],
+  "size": {
+   "in": [
+    "1",
+    "c1"
+   ],
+   "marker": [
+    "1",
+    "c2"
+   ],
+   "out": [
+    "1",
+    "c3"
+   ],
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "repml": {
+  "class": {
+   "in": "char",
+   "marker": "char",
+   "out": "char",
+   "rtcase": "char",
+   "value": "logical"
+  },
+  "ins": [
+   "in",
+   "marker",
+   "value",
+   "rtcase"
+  ],
+  "outs": [
+   "out"
+  ],
+  "size": {
+   "in": [
+    "1",
+    "c1"
+   ],
+   "marker": [
+    "1",
+    "c2"
+   ],
+   "out": [
+    "1",
+    "c3"
+   ],
+   "rtcase": [
+    "1",
+    "1"
+   ],
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "repmot": {
+  "class": {
+   "in": "char",
+   "marker": "char",
+   "out": "char",
+   "rtcase": "char",
+   "value": "int32"
+  },
+  "ins": [
+   "in",
+   "marker",
+   "value",
+   "rtcase"
+  ],
+  "outs": [
+   "out"
+  ],
+  "size": {
+   "in": [
+    "1",
+    "c1"
+   ],
+   "marker": [
+    "1",
+    "c2"
+   ],
+   "out": [
+    "1",
+    "c3"
+   ],
+   "rtcase": [
+    "1",
+    "1"
+   ],
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "rotate": {
+  "class": {
+   "angle": "double",
+   "iaxis": "int32",
+   "mout": "double"
+  },
+  "ins": [
+   "angle",
+   "iaxis"
+  ],
+  "outs": [
+   "mout"
+  ],
+  "size": {
+   "angle": [
+    "1",
+    "n"
+   ],
+   "iaxis": [
+    "1",
+    "1"
+   ],
+   "mout": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "rotmat": {
+  "class": {
+   "angle": "double",
+   "iaxis": "int32",
+   "m1": "double",
+   "mout": "double"
+  },
+  "ins": [
+   "m1",
+   "angle",
+   "iaxis"
+  ],
+  "outs": [
+   "mout"
+  ],
+  "size": {
+   "angle": [
+    "1",
+    "1"
+   ],
+   "iaxis": [
+    "1",
+    "1"
+   ],
+   "m1": [
+    "3",
+    "3"
+   ],
+   "mout": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "rotvec": {
+  "class": {
+   "angle": "double",
+   "iaxis": "int32",
+   "v1": "double",
+   "vout": "double"
+  },
+  "ins": [
+   "v1",
+   "angle",
+   "iaxis"
+  ],
+  "outs": [
+   "vout"
+  ],
+  "size": {
+   "angle": [
+    "1",
+    "1"
+   ],
+   "iaxis": [
+    "1",
+    "1"
+   ],
+   "v1": [
+    "3",
+    "1"
+   ],
+   "vout": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "rpd": {
+  "class": {
+   "rpd": "double"
+  },
+  "ins": [],
+  "outs": [
+   "rpd"
+  ],
+  "size": {
+   "rpd": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "saelgv": {
+  "class": {
+   "smajor": "double",
+   "sminor": "double",
+   "vec1": "double",
+   "vec2": "double"
+  },
+  "ins": [
+   "vec1",
+   "vec2"
+  ],
+  "outs": [
+   "smajor",
+   "sminor"
+  ],
+  "size": {
+   "smajor": [
+    "3",
+    "1"
+   ],
+   "sminor": [
+    "3",
+    "1"
+   ],
+   "vec1": [
+    "3",
+    "1"
+   ],
+   "vec2": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "scdecd": {
+  "class": {
+   "sc": "int32",
+   "sclkch": "char",
+   "sclkdp": "double"
+  },
+  "ins": [
+   "sc",
+   "sclkdp"
+  ],
+  "outs": [
+   "sclkch"
+  ],
+  "size": {
+   "sc": [
+    "1",
+    "1"
+   ],
+   "sclkch": [
+    "n",
+    "c1"
+   ],
+   "sclkdp": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "sce2c": {
+  "class": {
+   "et": "double",
+   "sc": "int32",
+   "sclkdp": "double"
+  },
+  "ins": [
+   "sc",
+   "et"
+  ],
+  "outs": [
+   "sclkdp"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "sc": [
+    "1",
+    "1"
+   ],
+   "sclkdp": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "sce2s": {
+  "class": {
+   "et": "double",
+   "sc": "int32",
+   "sclkch": "char"
+  },
+  "ins": [
+   "sc",
+   "et"
+  ],
+  "outs": [
+   "sclkch"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "sc": [
+    "1",
+    "1"
+   ],
+   "sclkch": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "scencd": {
+  "class": {
+   "sc": "int32",
+   "sclkch": "char",
+   "sclkdp": "double"
+  },
+  "ins": [
+   "sc",
+   "sclkch"
+  ],
+  "outs": [
+   "sclkdp"
+  ],
+  "size": {
+   "sc": [
+    "1",
+    "1"
+   ],
+   "sclkch": [
+    "n",
+    "c1"
+   ],
+   "sclkdp": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "scfmt": {
+  "class": {
+   "clkstr": "char",
+   "sc": "int32",
+   "ticks": "double"
+  },
+  "ins": [
+   "sc",
+   "ticks"
+  ],
+  "outs": [
+   "clkstr"
+  ],
+  "size": {
+   "clkstr": [
+    "1",
+    "c1"
+   ],
+   "sc": [
+    "1",
+    "1"
+   ],
+   "ticks": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "scpart": {
+  "class": {
+   "pstart": "double",
+   "pstop": "double",
+   "sc": "int32"
+  },
+  "ins": [
+   "sc"
+  ],
+  "outs": [
+   "pstart",
+   "pstop"
+  ],
+  "size": {
+   "pstart": [
+    "nparts",
+    "1"
+   ],
+   "pstop": [
+    "nparts",
+    "1"
+   ],
+   "sc": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "scs2e": {
+  "class": {
+   "et": "double",
+   "sc": "int32",
+   "sclkch": "char"
+  },
+  "ins": [
+   "sc",
+   "sclkch"
+  ],
+  "outs": [
+   "et"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "sc": [
+    "1",
+    "1"
+   ],
+   "sclkch": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "sct2e": {
+  "class": {
+   "et": "double",
+   "sc": "int32",
+   "sclkdp": "double"
+  },
+  "ins": [
+   "sc",
+   "sclkdp"
+  ],
+  "outs": [
+   "et"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "sc": [
+    "1",
+    "1"
+   ],
+   "sclkdp": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "sctiks": {
+  "class": {
+   "clkstr": "char",
+   "sc": "int32",
+   "ticks": "double"
+  },
+  "ins": [
+   "sc",
+   "clkstr"
+  ],
+  "outs": [
+   "ticks"
+  ],
+  "size": {
+   "clkstr": [
+    "n",
+    "c1"
+   ],
+   "sc": [
+    "1",
+    "1"
+   ],
+   "ticks": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "sincpt": {
+  "class": {
+   "abcorr": "char",
+   "dref": "char",
+   "dvec": "double",
+   "et": "double",
+   "fixref": "char",
+   "found": "logical",
+   "method": "char",
+   "obsrvr": "char",
+   "spoint": "double",
+   "srfvec": "double",
+   "target": "char",
+   "trgepc": "double"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr",
+   "dref",
+   "dvec"
+  ],
+  "outs": [
+   "spoint",
+   "trgepc",
+   "srfvec",
+   "found"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "dref": [
+    "1",
+    "c6"
+   ],
+   "dvec": [
+    "3",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c3"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c5"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "srfvec": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spd": {
+  "class": {
+   "spd": "double"
+  },
+  "ins": [],
+  "outs": [
+   "spd"
+  ],
+  "size": {
+   "spd": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "sphcyl": {
+  "class": {
+   "clon": "double",
+   "colat": "double",
+   "r": "double",
+   "radius": "double",
+   "slon": "double",
+   "z": "double"
+  },
+  "ins": [
+   "radius",
+   "colat",
+   "slon"
+  ],
+  "outs": [
+   "r",
+   "clon",
+   "z"
+  ],
+  "size": {
+   "clon": [
+    "1",
+    "n"
+   ],
+   "colat": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "slon": [
+    "1",
+    "n"
+   ],
+   "z": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "sphlat": {
+  "class": {
+   "colat": "double",
+   "lat": "double",
+   "lon": "double",
+   "r": "double",
+   "radius": "double",
+   "slon": "double"
+  },
+  "ins": [
+   "r",
+   "colat",
+   "slon"
+  ],
+  "outs": [
+   "radius",
+   "lon",
+   "lat"
+  ],
+  "size": {
+   "colat": [
+    "1",
+    "n"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "radius": [
+    "1",
+    "n"
+   ],
+   "slon": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "sphrec": {
+  "class": {
+   "colat": "double",
+   "r": "double",
+   "rectan": "double",
+   "slon": "double"
+  },
+  "ins": [
+   "r",
+   "colat",
+   "slon"
+  ],
+  "outs": [
+   "rectan"
+  ],
+  "size": {
+   "colat": [
+    "1",
+    "n"
+   ],
+   "r": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ],
+   "slon": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "spkapo": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "lt": "double",
+   "ptarg": "double",
+   "ref": "char",
+   "sobs": "double",
+   "targ": "int32"
+  },
+  "ins": [
+   "targ",
+   "et",
+   "ref",
+   "sobs",
+   "abcorr"
+  ],
+  "outs": [
+   "ptarg",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c2"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "lt": [
+    "1",
+    "1"
+   ],
+   "ptarg": [
+    "3",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "sobs": [
+    "6",
+    "1"
+   ],
+   "targ": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spkcls": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spkcov": {
+  "class": {
+   "cover": "double",
+   "cover_i": "double",
+   "idcode": "int32",
+   "room": "int32",
+   "spkfnm": "char"
+  },
+  "ins": [
+   "spkfnm",
+   "idcode",
+   "room",
+   "cover_i"
+  ],
+  "outs": [
+   "cover"
+  ],
+  "size": {
+   "cover": [
+    "2p",
+    "1"
+   ],
+   "cover_i": [
+    "2m",
+    "1"
+   ],
+   "idcode": [
+    "1",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "spkfnm": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "spkcpo": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "lt": "double",
+   "obsctr": "char",
+   "obspos": "double",
+   "obsref": "char",
+   "outref": "char",
+   "refloc": "char",
+   "state": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "et",
+   "outref",
+   "refloc",
+   "abcorr",
+   "obspos",
+   "obsctr",
+   "obsref"
+  ],
+  "outs": [
+   "state",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "lt": [
+    "1",
+    "1"
+   ],
+   "obsctr": [
+    "1",
+    "c5"
+   ],
+   "obspos": [
+    "3",
+    "1"
+   ],
+   "obsref": [
+    "1",
+    "c6"
+   ],
+   "outref": [
+    "1",
+    "c2"
+   ],
+   "refloc": [
+    "1",
+    "c3"
+   ],
+   "state": [
+    "6",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "spkcpt": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "lt": "double",
+   "obsrvr": "char",
+   "outref": "char",
+   "refloc": "char",
+   "state": "double",
+   "trgctr": "char",
+   "trgpos": "double",
+   "trgref": "char"
+  },
+  "ins": [
+   "trgpos",
+   "trgctr",
+   "trgref",
+   "et",
+   "outref",
+   "refloc",
+   "abcorr",
+   "obsrvr"
+  ],
+  "outs": [
+   "state",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "lt": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "outref": [
+    "1",
+    "c3"
+   ],
+   "refloc": [
+    "1",
+    "c4"
+   ],
+   "state": [
+    "6",
+    "1"
+   ],
+   "trgctr": [
+    "1",
+    "c1"
+   ],
+   "trgpos": [
+    "3",
+    "1"
+   ],
+   "trgref": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "spkcvo": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "lt": "double",
+   "obsctr": "char",
+   "obsepc": "double",
+   "obsref": "char",
+   "obssta": "double",
+   "outref": "char",
+   "refloc": "char",
+   "state": "double",
+   "target": "char"
+  },
+  "ins": [
+   "target",
+   "et",
+   "outref",
+   "refloc",
+   "abcorr",
+   "obssta",
+   "obsepc",
+   "obsctr",
+   "obsref"
+  ],
+  "outs": [
+   "state",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "lt": [
+    "1",
+    "1"
+   ],
+   "obsctr": [
+    "1",
+    "c5"
+   ],
+   "obsepc": [
+    "1",
+    "1"
+   ],
+   "obsref": [
+    "1",
+    "1"
+   ],
+   "obssta": [
+    "6",
+    "1"
+   ],
+   "outref": [
+    "1",
+    "c2"
+   ],
+   "refloc": [
+    "1",
+    "c3"
+   ],
+   "state": [
+    "6",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "spkcvt": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "lt": "double",
+   "obsrvr": "char",
+   "outref": "char",
+   "refloc": "char",
+   "state": "double",
+   "trgctr": "char",
+   "trgepc": "double",
+   "trgref": "char",
+   "trgsta": "double"
+  },
+  "ins": [
+   "trgsta",
+   "trgepc",
+   "trgctr",
+   "trgref",
+   "et",
+   "outref",
+   "refloc",
+   "abcorr",
+   "obsrvr"
+  ],
+  "outs": [
+   "state",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "lt": [
+    "1",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "outref": [
+    "1",
+    "c3"
+   ],
+   "refloc": [
+    "1",
+    "c4"
+   ],
+   "state": [
+    "6",
+    "1"
+   ],
+   "trgctr": [
+    "1",
+    "c1"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ],
+   "trgref": [
+    "1",
+    "c2"
+   ],
+   "trgsta": [
+    "6",
+    "1"
+   ]
+  }
+ },
+ "spkez": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "lt": "double",
+   "obs": "int32",
+   "ref": "char",
+   "starg": "double",
+   "targ": "int32"
+  },
+  "ins": [
+   "targ",
+   "et",
+   "ref",
+   "abcorr",
+   "obs"
+  ],
+  "outs": [
+   "starg",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c2"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "lt": [
+    "1",
+    "1"
+   ],
+   "obs": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "starg": [
+    "6",
+    "1"
+   ],
+   "targ": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spkezr": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "lt": "double",
+   "obs": "char",
+   "ref": "char",
+   "starg": "double",
+   "targ": "char"
+  },
+  "ins": [
+   "targ",
+   "et",
+   "ref",
+   "abcorr",
+   "obs"
+  ],
+  "outs": [
+   "starg",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "lt": [
+    "1",
+    "n"
+   ],
+   "obs": [
+    "1",
+    "c4"
+   ],
+   "ref": [
+    "1",
+    "c2"
+   ],
+   "starg": [
+    "6",
+    "n"
+   ],
+   "targ": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "spkgeo": {
+  "class": {
+   "et": "double",
+   "lt": "double",
+   "obs": "int32",
+   "ref": "char",
+   "state": "double",
+   "targ": "int32"
+  },
+  "ins": [
+   "targ",
+   "et",
+   "ref",
+   "obs"
+  ],
+  "outs": [
+   "state",
+   "lt"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "1"
+   ],
+   "lt": [
+    "1",
+    "1"
+   ],
+   "obs": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "state": [
+    "6",
+    "1"
+   ],
+   "targ": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spklef": {
+  "class": {
+   "fname": "char",
+   "handle": "int32"
+  },
+  "ins": [
+   "fname"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spkobj": {
+  "class": {
+   "ids": "int32",
+   "ids_i": "int32",
+   "room": "int32",
+   "spkfnm": "char"
+  },
+  "ins": [
+   "spkfnm",
+   "room",
+   "ids_i"
+  ],
+  "outs": [
+   "ids"
+  ],
+  "size": {
+   "cover": [
+    "row",
+    "col"
+   ],
+   "ids": [
+    "p",
+    "1"
+   ],
+   "ids_i": [
+    "m",
+    "1"
+   ],
+   "room": [
+    "1",
+    "1"
+   ],
+   "spkfnm": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "spkopn": {
+  "class": {
+   "fname": "char",
+   "handle": "int32",
+   "ifname": "char",
+   "ncomch": "int32"
+  },
+  "ins": [
+   "fname",
+   "ifname",
+   "ncomch"
+  ],
+  "outs": [
+   "handle"
+  ],
+  "size": {
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "ifname": [
+    "1",
+    "c2"
+   ],
+   "ncomch": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spkpos": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "lt": "double",
+   "obs": "char",
+   "ptarg": "double",
+   "ref": "char",
+   "targ": "char"
+  },
+  "ins": [
+   "targ",
+   "et",
+   "ref",
+   "abcorr",
+   "obs"
+  ],
+  "outs": [
+   "ptarg",
+   "lt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "lt": [
+    "1",
+    "n"
+   ],
+   "obs": [
+    "1",
+    "c4"
+   ],
+   "ptarg": [
+    "3",
+    "n"
+   ],
+   "ref": [
+    "1",
+    "c2"
+   ],
+   "targ": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "spkpvn": {
+  "class": {
+   "center": "int32",
+   "descr": "double",
+   "et": "double",
+   "handle": "int32",
+   "ref": "int32",
+   "state": "double"
+  },
+  "ins": [
+   "handle",
+   "descr",
+   "et"
+  ],
+  "outs": [
+   "ref",
+   "state",
+   "center"
+  ],
+  "size": {
+   "center": [
+    "1",
+    "1"
+   ],
+   "descr": [
+    "5",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "1"
+   ],
+   "state": [
+    "6",
+    "1"
+   ]
+  }
+ },
+ "spksfs": {
+  "class": {
+   "body": "int32",
+   "descr": "double",
+   "et": "double",
+   "found": "logical",
+   "handle": "int32",
+   "ident": "char"
+  },
+  "ins": [
+   "body",
+   "et"
+  ],
+  "outs": [
+   "handle",
+   "descr",
+   "ident",
+   "found"
+  ],
+  "size": {
+   "dc": [
+    "1",
+    "1"
+   ],
+   "descr": [
+    "5",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "ident": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "spkssb": {
+  "class": {
+   "et": "double",
+   "ref": "char",
+   "starg": "double",
+   "targ": "int32"
+  },
+  "ins": [
+   "targ",
+   "et",
+   "ref"
+  ],
+  "outs": [
+   "starg"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "starg": [
+    "6",
+    "1"
+   ],
+   "targ": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spkuef": {
+  "class": {
+   "handle": "int32"
+  },
+  "ins": [
+   "handle"
+  ],
+  "outs": [],
+  "size": {
+   "handle": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spkw08": {
+  "class": {
+   "begtim": "double",
+   "body": "int32",
+   "center": "int32",
+   "degree": "int32",
+   "first": "double",
+   "fname": "char",
+   "handle": "int32",
+   "last": "double",
+   "states": "double",
+   "step": "double"
+  },
+  "ins": [
+   "handle",
+   "body",
+   "center",
+   "frame",
+   "first",
+   "last",
+   "segid",
+   "degree",
+   "states",
+   "begtim",
+   "step"
+  ],
+  "outs": [],
+  "size": {
+   "begtim": [
+    "1",
+    "1"
+   ],
+   "body": [
+    "1",
+    "1"
+   ],
+   "center": [
+    "1",
+    "1"
+   ],
+   "degree": [
+    "1",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "fname": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ],
+   "states": [
+    "6",
+    "m"
+   ],
+   "step": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "spkw09": {
+  "class": {
+   "body": "int32",
+   "center": "int32",
+   "degree": "int32",
+   "epochs": "double",
+   "frame": "char",
+   "handle": "int32",
+   "last": "double",
+   "segid": "char",
+   "states": "double"
+  },
+  "ins": [
+   "handle",
+   "body",
+   "center",
+   "frame",
+   "first",
+   "last",
+   "segid",
+   "degree",
+   "states",
+   "epochs"
+  ],
+  "outs": [],
+  "size": {
+   "body": [
+    "1",
+    "1"
+   ],
+   "center": [
+    "1",
+    "1"
+   ],
+   "degree": [
+    "1",
+    "1"
+   ],
+   "epochs": [
+    "1",
+    "n"
+   ],
+   "frame": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ],
+   "segid": [
+    "1",
+    "c2"
+   ],
+   "states": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "spkw10": {
+  "class": {
+   "body": "int32",
+   "center": "int32",
+   "consts": "double",
+   "elems": "double",
+   "epochs": "double",
+   "first": "double",
+   "frame": "char",
+   "handle": "int32",
+   "last": "double",
+   "n": "int32",
+   "segid": "char"
+  },
+  "ins": [
+   "handle",
+   "body",
+   "center",
+   "frame",
+   "first",
+   "last",
+   "segid",
+   "consts",
+   "n",
+   "elems",
+   "epochs"
+  ],
+  "outs": [],
+  "size": {
+   "body": [
+    "1",
+    "1"
+   ],
+   "center": [
+    "1",
+    "1"
+   ],
+   "consts": [
+    "8",
+    "1"
+   ],
+   "elems": [
+    "10*n",
+    "1"
+   ],
+   "epochs": [
+    "n",
+    "1"
+   ],
+   "first": [
+    "1",
+    "1"
+   ],
+   "frame": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ],
+   "segid": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "spkw13": {
+  "class": {
+   "body": "int32",
+   "center": "int32",
+   "degree": "int32",
+   "epochs": "double",
+   "frame": "char",
+   "handle": "int32",
+   "last": "double",
+   "segid": "char",
+   "states": "double"
+  },
+  "ins": [
+   "handle",
+   "body",
+   "center",
+   "frame",
+   "first",
+   "last",
+   "segid",
+   "degree",
+   "states",
+   "epochs"
+  ],
+  "outs": [],
+  "size": {
+   "body": [
+    "1",
+    "1"
+   ],
+   "center": [
+    "1",
+    "1"
+   ],
+   "degree": [
+    "1",
+    "1"
+   ],
+   "epochs": [
+    "1",
+    "n"
+   ],
+   "frame": [
+    "1",
+    "c1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "last": [
+    "1",
+    "1"
+   ],
+   "segid": [
+    "1",
+    "c2"
+   ],
+   "states": [
+    "6",
+    "n"
+   ]
+  }
+ },
+ "srfc2s": {
+  "class": {
+   "bodyid": "int32",
+   "code": "int32",
+   "isname": "logical",
+   "srfstr": "char"
+  },
+  "ins": [
+   "code",
+   "bodyid"
+  ],
+  "outs": [
+   "srfstr",
+   "isname"
+  ],
+  "size": {
+   "bodyid": [
+    "1",
+    "1"
+   ],
+   "code": [
+    "1",
+    "1"
+   ],
+   "isname": [
+    "1",
+    "1"
+   ],
+   "srfstr": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "srfcss": {
+  "class": {
+   "bodstr": "char",
+   "code": "int32",
+   "isname": "logical",
+   "srfstr": "char"
+  },
+  "ins": [
+   "code",
+   "bodstr"
+  ],
+  "outs": [
+   "srfstr",
+   "isname"
+  ],
+  "size": {
+   "bodstr": [
+    "1",
+    "c1"
+   ],
+   "code": [
+    "1",
+    "1"
+   ],
+   "isname": [
+    "1",
+    "1"
+   ],
+   "srfstr": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "srfnrm": {
+  "class": {
+   "et": "double",
+   "method": "char",
+   "normls": "double",
+   "srfpts": "double",
+   "target": "char"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "fixref",
+   "srfpts"
+  ],
+  "outs": [
+   "normls"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "normls": [
+    "3",
+    "n"
+   ],
+   "srfpts": [
+    "3",
+    "n"
+   ],
+   "target": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "srfrec": {
+  "class": {
+   "body": "int32",
+   "lat": "double",
+   "lon": "double",
+   "rectan": "double"
+  },
+  "ins": [
+   "body",
+   "lon",
+   "lat"
+  ],
+  "outs": [
+   "rectan"
+  ],
+  "size": {
+   "body": [
+    "1",
+    "1"
+   ],
+   "lat": [
+    "1",
+    "n"
+   ],
+   "lon": [
+    "1",
+    "n"
+   ],
+   "rectan": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "srfs2c": {
+  "class": {
+   "bodstr": "char",
+   "code": "int32",
+   "found": "logical",
+   "srfstr": "char"
+  },
+  "ins": [
+   "srfstr",
+   "bodstr"
+  ],
+  "outs": [
+   "code",
+   "found"
+  ],
+  "size": {
+   "bodstr": [
+    "1",
+    "c2"
+   ],
+   "code": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "srfstr": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "srfscc": {
+  "class": {
+   "bodyid": "int32",
+   "code": "int32",
+   "found": "logical",
+   "srfstr": "char"
+  },
+  "ins": [
+   "srfstr",
+   "bodyid"
+  ],
+  "outs": [
+   "code",
+   "found"
+  ],
+  "size": {
+   "bodyid": [
+    "1",
+    "1"
+   ],
+   "code": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "srfstr": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "srfxpt": {
+  "class": {
+   "abcorr": "char",
+   "dist": "double",
+   "dref": "char",
+   "dvec": "double",
+   "et": "double",
+   "found": "logical",
+   "method": "char",
+   "obspos": "double",
+   "obsrvr": "char",
+   "spoint": "double",
+   "target": "char",
+   "trgepc": "double"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "abcorr",
+   "obsrvr",
+   "dref",
+   "dvec"
+  ],
+  "outs": [
+   "spoint",
+   "dist",
+   "trgepc",
+   "obspos",
+   "found"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "dist": [
+    "1",
+    "1"
+   ],
+   "dref": [
+    "1",
+    "c5"
+   ],
+   "dvec": [
+    "3",
+    "1"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obspos": [
+    "3",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "stelab": {
+  "class": {
+   "appobj": "double",
+   "pobj": "double",
+   "vobs": "double"
+  },
+  "ins": [
+   "pobj",
+   "vobs"
+  ],
+  "outs": [
+   "appobj"
+  ],
+  "size": {
+   "appobj": [
+    "3",
+    "1"
+   ],
+   "pobj": [
+    "3",
+    "1"
+   ],
+   "vobs": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "stlabx": {
+  "class": {
+   "corpos": "double",
+   "pobj": "double",
+   "vobs": "double"
+  },
+  "ins": [
+   "pobj",
+   "vobs"
+  ],
+  "outs": [
+   "corpos"
+  ],
+  "size": {
+   "corpos": [
+    "3",
+    "1"
+   ],
+   "pobj": [
+    "3",
+    "1"
+   ],
+   "vobs": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "stpool": {
+  "class": {
+   "contin": "char",
+   "found": "logical",
+   "item": "char",
+   "nth": "int32",
+   "nthstr": "char"
+  },
+  "ins": [
+   "item",
+   "nth",
+   "contin"
+  ],
+  "outs": [
+   "nthstr",
+   "found"
+  ],
+  "size": {
+   "contin": [
+    "1",
+    "c2"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "item": [
+    "1",
+    "c1"
+   ],
+   "nth": [
+    "1",
+    "1"
+   ],
+   "nthstr": [
+    "1",
+    "c3"
+   ]
+  }
+ },
+ "str2et": {
+  "class": {
+   "et": "double",
+   "timstr": "char"
+  },
+  "ins": [
+   "timstr"
+  ],
+  "outs": [
+   "et"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "timstr": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "subpnt": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "fixref": "char",
+   "method": "char",
+   "obsrvr": "char",
+   "spoint": "double",
+   "target": "char",
+   "trgepc": "double"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr"
+  ],
+  "outs": [
+   "spoint",
+   "trgepc",
+   "srfvec"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "fixref": [
+    "1",
+    "c3"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c5"
+   ],
+   "spoint": [
+    "3",
+    "n"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "trgepc": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "subpt": {
+  "class": {
+   "abcorr": "char",
+   "alt": "double",
+   "et": "double",
+   "method": "char",
+   "obsrvr": "char",
+   "spoint": "double",
+   "target": "char"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "abcorr",
+   "obsrvr"
+  ],
+  "outs": [
+   "spoint",
+   "alt"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "alt": [
+    "1",
+    "n"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "spoint": [
+    "3",
+    "n"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "subpt_pl02": {
+  "class": {
+   "abcorr": "char",
+   "alt": "double",
+   "dladsc": "int32",
+   "et": "double",
+   "handle": "int32",
+   "method": "char",
+   "obsrvr": "char",
+   "pltid": "int32",
+   "spoint": "double",
+   "target": "char"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "method",
+   "target",
+   "et",
+   "abcorr",
+   "obsrvr"
+  ],
+  "outs": [
+   "spoint",
+   "alt",
+   "pltid"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "alt": [
+    "1",
+    "1"
+   ],
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "pltid": [
+    "1",
+    "1"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "subslr": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "fixref": "char",
+   "method": "char",
+   "obsrvr": "char",
+   "spoint": "double",
+   "target": "char",
+   "trgepc": "double"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr"
+  ],
+  "outs": [
+   "spoint",
+   "trgepc",
+   "srfvec"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "et": [
+    "1",
+    "n"
+   ],
+   "fixref": [
+    "1",
+    "c3"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c5"
+   ],
+   "spoint": [
+    "3",
+    "n"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "trgepc": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "subsol": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "method": "char",
+   "obsrvr": "char",
+   "spoint": "double",
+   "target": "char"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "abcorr",
+   "obsrvr"
+  ],
+  "outs": [
+   "spoint"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "spoint": [
+    "3",
+    "n"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "subsol_pl02": {
+  "class": {
+   "abcorr": "char",
+   "dist": "double",
+   "dladsc": "int32",
+   "et": "double",
+   "handle": "int32",
+   "method": "char",
+   "obsrvr": "char",
+   "pltid": "int32",
+   "spoint": "double",
+   "target": "char"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "method",
+   "target",
+   "et",
+   "abcorr",
+   "obsrvr"
+  ],
+  "outs": [
+   "spoint",
+   "dist",
+   "pltid"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c3"
+   ],
+   "dist": [
+    "1",
+    "1"
+   ],
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c4"
+   ],
+   "pltid": [
+    "1",
+    "1"
+   ],
+   "spoint": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "surfnm": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "normal": "double",
+   "point": "double"
+  },
+  "ins": [
+   "a",
+   "b",
+   "c",
+   "point"
+  ],
+  "outs": [
+   "normal"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "3"
+   ],
+   "point": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "surfpt": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "found": "logical",
+   "point": "double",
+   "positn": "double",
+   "u": "double"
+  },
+  "ins": [
+   "positn",
+   "u",
+   "a",
+   "b",
+   "c"
+  ],
+  "outs": [
+   "point",
+   "found"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "point": [
+    "3",
+    "1"
+   ],
+   "positn": [
+    "3",
+    "1"
+   ],
+   "u": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "surfpv": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double",
+   "found": "logical",
+   "stdir": "double",
+   "stvrtx": "double",
+   "stx": "double"
+  },
+  "ins": [
+   "stvrtx",
+   "stdir",
+   "a",
+   "b",
+   "c"
+  ],
+  "outs": [
+   "stx",
+   "found"
+  ],
+  "size": {
+   "a": [
+    "1",
+    "1"
+   ],
+   "b": [
+    "1",
+    "1"
+   ],
+   "c": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "stdir": [
+    "6",
+    "1"
+   ],
+   "stvrtx": [
+    "6",
+    "1"
+   ],
+   "stx": [
+    "6",
+    "1"
+   ]
+  }
+ },
+ "sxform": {
+  "class": {
+   "et": "double",
+   "from": "char",
+   "to": "char",
+   "xform": "double"
+  },
+  "ins": [
+   "from",
+   "to",
+   "et"
+  ],
+  "outs": [
+   "xform"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "from": [
+    "1",
+    "c1"
+   ],
+   "to": [
+    "1",
+    "c2"
+   ],
+   "xform": [
+    "6",
+    "6"
+   ]
+  }
+ },
+ "szpool": {
+  "class": {
+   "found": "logical",
+   "n": "int32",
+   "name": "char"
+  },
+  "ins": [
+   "name"
+  ],
+  "outs": [
+   "n",
+   "found"
+  ],
+  "size": {
+   "found": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ],
+   "name": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "tangpt": {
+  "class": {
+   "abcorr": "char",
+   "alt": "double",
+   "corloc": "char",
+   "dref": "char",
+   "dvec": "double",
+   "et": "double",
+   "fixref": "char",
+   "method": "char",
+   "obsrvr": "char",
+   "range": "double",
+   "srfpt": "double",
+   "srfvec": "double",
+   "tanpt": "double",
+   "target": "char",
+   "trgepc": "double"
+  },
+  "ins": [
+   "method",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "corloc",
+   "obsrvr",
+   "dref",
+   "dvec"
+  ],
+  "outs": [
+   "tanpt",
+   "alt",
+   "range",
+   "srfpt",
+   "trgepc",
+   "srfvec"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c4"
+   ],
+   "alt": [
+    "1",
+    "1"
+   ],
+   "corloc": [
+    "1",
+    "c5"
+   ],
+   "dref": [
+    "1",
+    "c7"
+   ],
+   "dvec": [
+    "3",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixref": [
+    "1",
+    "c3"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "range": [
+    "1",
+    "1"
+   ],
+   "srfpt": [
+    "3",
+    "1"
+   ],
+   "srfvec": [
+    "3",
+    "1"
+   ],
+   "tanpt": [
+    "3",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c2"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "term_pl02": {
+  "class": {
+   "abcorr": "char",
+   "dladsc": "int32",
+   "et": "double",
+   "fixfrm": "char",
+   "handle": "int32",
+   "npts": "int32",
+   "obspos": "double",
+   "obsrvr": "char",
+   "pltids": "int32",
+   "source": "char",
+   "target": "char",
+   "trgepc": "double",
+   "trmpts": "double",
+   "trmtyp": "char"
+  },
+  "ins": [
+   "handle",
+   "dladsc",
+   "trmtyp",
+   "source",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "obsrvr",
+   "npts"
+  ],
+  "outs": [
+   "trgepc",
+   "obspos",
+   "trmpts",
+   "pltids"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "dladsc": [
+    "SPICE_DLA_DSCSIZ",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "fixfrm": [
+    "1",
+    "c4"
+   ],
+   "handle": [
+    "1",
+    "1"
+   ],
+   "npts": [
+    "1",
+    "1"
+   ],
+   "obspos": [
+    "3",
+    "1"
+   ],
+   "obsrvr": [
+    "1",
+    "c6"
+   ],
+   "pltids": [
+    "1",
+    "npts"
+   ],
+   "source": [
+    "1",
+    "c2"
+   ],
+   "target": [
+    "1",
+    "c3"
+   ],
+   "trgepc": [
+    "1",
+    "1"
+   ],
+   "trmpts": [
+    "3",
+    "npts"
+   ],
+   "trmtyp": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "termpt": {
+  "class": {
+   "abcorr": "char",
+   "corloc": "char",
+   "epochs": "double",
+   "fixref": "char",
+   "ilusrc": "char",
+   "maxn": "int32",
+   "method": "char",
+   "ncuts": "int32",
+   "npts": "int32",
+   "obsrvr": "char",
+   "refvec": "double",
+   "rolstp": "double",
+   "schstp": "double",
+   "soltol": "double",
+   "target": "char",
+   "trmvcs": "double"
+  },
+  "ins": [
+   "method",
+   "ilusrc",
+   "target",
+   "et",
+   "fixref",
+   "abcorr",
+   "corloc",
+   "obsrvr",
+   "refvec",
+   "rolstp",
+   "ncuts",
+   "schstp",
+   "soltol",
+   "maxn"
+  ],
+  "outs": [
+   "npts",
+   "points",
+   "epochs",
+   "trmvcs"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c5"
+   ],
+   "corloc": [
+    "1",
+    "c6"
+   ],
+   "epochs": [
+    "1",
+    "n"
+   ],
+   "fixref": [
+    "1",
+    "c4"
+   ],
+   "ilusrc": [
+    "1",
+    "c2"
+   ],
+   "maxn": [
+    "1",
+    "1"
+   ],
+   "method": [
+    "1",
+    "c1"
+   ],
+   "ncuts": [
+    "1",
+    "1"
+   ],
+   "npts": [
+    "1",
+    "n"
+   ],
+   "obsrvr": [
+    "1",
+    "c7"
+   ],
+   "points": [
+    "3",
+    "n"
+   ],
+   "refvec": [
+    "3",
+    "1"
+   ],
+   "rolstp": [
+    "1",
+    "1"
+   ],
+   "schstp": [
+    "1",
+    "1"
+   ],
+   "soltol": [
+    "1",
+    "1"
+   ],
+   "target": [
+    "1",
+    "c3"
+   ],
+   "trmvcs": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "timdef_get": {
+  "class": {
+   "item": "char",
+   "value": "double"
+  },
+  "ins": [
+   "item"
+  ],
+  "outs": [
+   "value"
+  ],
+  "size": {
+   "item": [
+    "1",
+    "c1"
+   ],
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "timdef_set": {
+  "class": {
+   "item": "char",
+   "value": "double"
+  },
+  "ins": [
+   "item",
+   "value"
+  ],
+  "outs": [],
+  "size": {
+   "item": [
+    "1",
+    "c1"
+   ],
+   "value": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "timout": {
+  "class": {
+   "et": "double",
+   "output": "char",
+   "pictur": "char"
+  },
+  "ins": [
+   "et",
+   "pictur"
+  ],
+  "outs": [
+   "output"
+  ],
+  "size": {
+   "et": [
+    "1",
+    "n"
+   ],
+   "output": [
+    "n",
+    "c2"
+   ],
+   "pictur": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "tipbod": {
+  "class": {
+   "body": "int32",
+   "et": "double",
+   "ref": "char",
+   "tipm": "double"
+  },
+  "ins": [
+   "ref",
+   "body",
+   "et"
+  ],
+  "outs": [
+   "tipm"
+  ],
+  "size": {
+   "body": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "tipm": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "tisbod": {
+  "class": {
+   "body": "int32",
+   "et": "double",
+   "ref": "char",
+   "tsipm": "double"
+  },
+  "ins": [
+   "ref",
+   "body",
+   "et"
+  ],
+  "outs": [
+   "tsipm"
+  ],
+  "size": {
+   "body": [
+    "1",
+    "1"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "ref": [
+    "1",
+    "c1"
+   ],
+   "tsipm": [
+    "6",
+    "6"
+   ]
+  }
+ },
+ "tkfram": {
+  "class": {
+   "found": "logical",
+   "frame": "int32",
+   "frcode": "int32",
+   "rot": "double"
+  },
+  "ins": [
+   "frcode"
+  ],
+  "outs": [
+   "rot",
+   "frame",
+   "found"
+  ],
+  "size": {
+   "found": [
+    "1",
+    "1"
+   ],
+   "frame": [
+    "1",
+    "1"
+   ],
+   "frcode": [
+    "1",
+    "1"
+   ],
+   "rot": [
+    "3",
+    "3"
+   ]
+  }
+ },
+ "tkvrsn": {
+  "class": {
+   "item": "char",
+   "verstr": "double"
+  },
+  "ins": [
+   "item"
+  ],
+  "outs": [
+   "verstr"
+  ],
+  "size": {
+   "item": [
+    "1",
+    "c1"
+   ],
+   "verstr": [
+    "1",
+    "c2"
+   ]
+  }
+ },
+ "tparch": {
+  "class": {
+   "type": "char"
+  },
+  "ins": [
+   "type"
+  ],
+  "outs": [],
+  "size": {
+   "type": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "tparse": {
+  "class": {
+   "errmsg": "char",
+   "sp2000": "double",
+   "string": "char"
+  },
+  "ins": [
+   "string"
+  ],
+  "outs": [
+   "sp2000",
+   "errmsg"
+  ],
+  "size": {
+   "errmsg": [
+    "1",
+    "c2"
+   ],
+   "sp2000": [
+    "1",
+    "1"
+   ],
+   "string": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "tpictr": {
+  "class": {
+   "errmsg": "char",
+   "ok": "logical",
+   "pictur": "char",
+   "sample": "char"
+  },
+  "ins": [
+   "sample"
+  ],
+  "outs": [
+   "pictur",
+   "ok",
+   "errmsg"
+  ],
+  "size": {
+   "errmsg": [
+    "1",
+    "c3"
+   ],
+   "ok": [
+    "1",
+    "1"
+   ],
+   "pictur": [
+    "1",
+    "c2"
+   ],
+   "sample": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "trgsep": {
+  "class": {
+   "abcorr": "char",
+   "et": "double",
+   "frame1": "char",
+   "frame2": "char",
+   "obsrvr": "char",
+   "shape1": "char",
+   "shape2": "char",
+   "targ1": "char",
+   "targ2": "char",
+   "trgsep": "double"
+  },
+  "ins": [
+   "et",
+   "targ1",
+   "shape1",
+   "frame1",
+   "targ2",
+   "shape2",
+   "frame2",
+   "obsrvr",
+   "abcorr"
+  ],
+  "outs": [
+   "trgsep"
+  ],
+  "size": {
+   "abcorr": [
+    "1",
+    "c8"
+   ],
+   "et": [
+    "1",
+    "1"
+   ],
+   "frame1": [
+    "1",
+    "c3"
+   ],
+   "frame2": [
+    "1",
+    "c6"
+   ],
+   "obsrvr": [
+    "1",
+    "c7"
+   ],
+   "shape1": [
+    "1",
+    "c2"
+   ],
+   "shape2": [
+    "1",
+    "c5"
+   ],
+   "targ1": [
+    "1",
+    "c1"
+   ],
+   "targ2": [
+    "1",
+    "c4"
+   ],
+   "trgsep": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "tsetyr": {
+  "class": {
+   "year": "int32"
+  },
+  "ins": [
+   "year"
+  ],
+  "outs": [],
+  "size": {
+   "year": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "twopi": {
+  "class": {
+   "twopi": "double"
+  },
+  "ins": [],
+  "outs": [
+   "twopi"
+  ],
+  "size": {
+   "twopi": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "twovec": {
+  "class": {
+   "axdef": "double",
+   "indexa": "int32",
+   "indexp": "int32",
+   "plndef": "double"
+  },
+  "ins": [
+   "axdef",
+   "indexa",
+   "plndef",
+   "indexp"
+  ],
+  "outs": [
+   "mout"
+  ],
+  "size": {
+   "axdef": [
+    "3",
+    "1"
+   ],
+   "indexa": [
+    "1",
+    "1"
+   ],
+   "indexp": [
+    "1",
+    "1"
+   ],
+   "plndef": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "twovxf": {
+  "class": {
+   "axdef": "double",
+   "indexa": "int32",
+   "indexp": "int32",
+   "plndef": "double",
+   "xform": "double"
+  },
+  "ins": [
+   "axdef",
+   "indexa",
+   "plndef",
+   "indexp"
+  ],
+  "outs": [
+   "xform"
+  ],
+  "size": {
+   "axdef": [
+    "6",
+    "1"
+   ],
+   "indexa": [
+    "1",
+    "1"
+   ],
+   "indexp": [
+    "1",
+    "1"
+   ],
+   "plndef": [
+    "6",
+    "1"
+   ],
+   "xform": [
+    "6",
+    "6"
+   ]
+  }
+ },
+ "tyear": {
+  "class": {
+   "tyear": "double"
+  },
+  "ins": [],
+  "outs": [
+   "tyear"
+  ],
+  "size": {
+   "tyear": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "unitim": {
+  "class": {
+   "epoch": "double",
+   "insys": "char",
+   "outsys": "char",
+   "unitim": "double"
+  },
+  "ins": [
+   "epoch",
+   "insys",
+   "outsys"
+  ],
+  "outs": [
+   "unitim"
+  ],
+  "size": {
+   "epoch": [
+    "1",
+    "n"
+   ],
+   "insys": [
+    "1",
+    "c1"
+   ],
+   "outsys": [
+    "1",
+    "c2"
+   ],
+   "unitim": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "unload": {
+  "class": {
+   "file": "char"
+  },
+  "ins": [
+   "file"
+  ],
+  "outs": [],
+  "size": {
+   "file": [
+    "n",
+    "c1"
+   ]
+  }
+ },
+ "unorm": {
+  "class": {
+   "v1": "double",
+   "vmag": "double",
+   "vout": "double"
+  },
+  "ins": [
+   "v1"
+  ],
+  "outs": [
+   "vout",
+   "vmag"
+  ],
+  "size": {
+   "v1": [
+    "3",
+    "n"
+   ],
+   "vmag": [
+    "1",
+    "n"
+   ],
+   "vout": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "vdist": {
+  "class": {
+   "v1": "double",
+   "v2": "double",
+   "vdist": "double"
+  },
+  "ins": [
+   "v1",
+   "v2"
+  ],
+  "outs": [
+   "vdist"
+  ],
+  "size": {
+   "v1": [
+    "3",
+    "n"
+   ],
+   "v2": [
+    "3",
+    "n"
+   ],
+   "vdist": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "vhat": {
+  "class": {
+   "v1": "double",
+   "vout": "double"
+  },
+  "ins": [
+   "v1"
+  ],
+  "outs": [
+   "vout"
+  ],
+  "size": {
+   "v1": [
+    "3",
+    "n"
+   ],
+   "vout": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "vnorm": {
+  "class": {
+   "v1": "double",
+   "vnorm": "double"
+  },
+  "ins": [
+   "v1"
+  ],
+  "outs": [
+   "vnorm"
+  ],
+  "size": {
+   "v1": [
+    "3",
+    "n"
+   ],
+   "vnorm": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "vperp": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "p": "double"
+  },
+  "ins": [
+   "a",
+   "b"
+  ],
+  "outs": [
+   "p"
+  ],
+  "size": {
+   "a": [
+    "3",
+    "n"
+   ],
+   "b": [
+    "3",
+    "n"
+   ],
+   "p": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "vprjp": {
+  "class": {
+   "constant": "double",
+   "normal": "double",
+   "plane": "struct",
+   "vin": "double",
+   "vout": "double"
+  },
+  "ins": [
+   "vin",
+   "plane"
+  ],
+  "outs": [
+   "vout"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "plane": [
+    "1",
+    "1"
+   ],
+   "vin": [
+    "3",
+    "1"
+   ],
+   "vout": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "vprjpi": {
+  "class": {
+   "constant": "double",
+   "found": "logical",
+   "invpl": "struct",
+   "normal": "double",
+   "projpl": "struct",
+   "vin": "double",
+   "vout": "double"
+  },
+  "ins": [
+   "vin",
+   "projpl",
+   "invpl"
+  ],
+  "outs": [
+   "vout",
+   "found"
+  ],
+  "size": {
+   "constant": [
+    "1",
+    "1"
+   ],
+   "found": [
+    "1",
+    "1"
+   ],
+   "invpl": [
+    "1",
+    "1"
+   ],
+   "normal": [
+    "3",
+    "1"
+   ],
+   "projpl": [
+    "1",
+    "1"
+   ],
+   "vin": [
+    "3",
+    "1"
+   ],
+   "vout": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "vproj": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "p": "double"
+  },
+  "ins": [
+   "a",
+   "b"
+  ],
+  "outs": [
+   "p"
+  ],
+  "size": {
+   "a": [
+    "3",
+    "n"
+   ],
+   "b": [
+    "3",
+    "n"
+   ],
+   "p": [
+    "3",
+    "n"
+   ]
+  }
+ },
+ "vprojg": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "p": "double"
+  },
+  "ins": [
+   "a",
+   "b"
+  ],
+  "outs": [
+   "p"
+  ],
+  "size": {
+   "a": [
+    "n",
+    "1"
+   ],
+   "b": [
+    "n",
+    "1"
+   ],
+   "p": [
+    "n",
+    "1"
+   ]
+  }
+ },
+ "vrotv": {
+  "class": {
+   "axis": "double",
+   "r": "double",
+   "theta": "double",
+   "v1": "double"
+  },
+  "ins": [
+   "v",
+   "axis",
+   "theta"
+  ],
+  "outs": [
+   "r"
+  ],
+  "size": {
+   "axis": [
+    "3",
+    "1"
+   ],
+   "r": [
+    "3",
+    "1"
+   ],
+   "theta": [
+    "1",
+    "1"
+   ],
+   "v1": [
+    "3",
+    "1"
+   ]
+  }
+ },
+ "vsep": {
+  "class": {
+   "v1": "double",
+   "v2": "double",
+   "vsep": "double"
+  },
+  "ins": [
+   "v1",
+   "v2"
+  ],
+  "outs": [
+   "vsep"
+  ],
+  "size": {
+   "v1": [
+    "3",
+    "n"
+   ],
+   "v2": [
+    "3",
+    "n"
+   ],
+   "vsep": [
+    "1",
+    "n"
+   ]
+  }
+ },
+ "vupack": {
+  "class": {
+   "v": "double",
+   "x": "double",
+   "y": "double",
+   "z": "double"
+  },
+  "ins": [
+   "v"
+  ],
+  "outs": [
+   "x",
+   "y",
+   "z"
+  ],
+  "size": {
+   "v": [
+    "3",
+    "1"
+   ],
+   "x": [
+    "1",
+    "1"
+   ],
+   "y": [
+    "1",
+    "1"
+   ],
+   "z": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "wncard": {
+  "class": {
+   "window": "double",
+   "wncard": "int32"
+  },
+  "ins": [
+   "window"
+  ],
+  "outs": [
+   "wncard"
+  ],
+  "size": {
+   "window": [
+    "2n",
+    "1"
+   ],
+   "wncard": [
+    "1",
+    "1"
+   ]
+  }
+ },
+ "wncomd": {
+  "class": {
+   "result": "double",
+   "right": "double",
+   "window": "double"
+  },
+  "ins": [
+   "left",
+   "right",
+   "window"
+  ],
+  "outs": [
+   "result"
+  ],
+  "size": {
+   "result": [
+    "2n",
+    "1"
+   ],
+   "right": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2m",
+    "1"
+   ]
+  }
+ },
+ "wncond": {
+  "class": {
+   "left": "double",
+   "right": "double",
+   "window": "double",
+   "window_f": "double"
+  },
+  "ins": [
+   "left",
+   "right",
+   "window"
+  ],
+  "outs": [
+   "window_f"
+  ],
+  "size": {
+   "left": [
+    "1",
+    "1"
+   ],
+   "right": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2m",
+    "1"
+   ],
+   "window_f": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wndifd": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double"
+  },
+  "ins": [
+   "a",
+   "b"
+  ],
+  "outs": [
+   "c"
+  ],
+  "size": {
+   "a": [
+    "2l",
+    "1"
+   ],
+   "b": [
+    "2m",
+    "1"
+   ],
+   "c": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnelmd": {
+  "class": {
+   "point": "double",
+   "window": "double"
+  },
+  "ins": [
+   "point",
+   "window"
+  ],
+  "outs": [
+   "wnelmd"
+  ],
+  "size": {
+   "point": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnexpd": {
+  "class": {
+   "left": "double",
+   "right": "double",
+   "window": "double",
+   "window_f": "double"
+  },
+  "ins": [
+   "left",
+   "right",
+   "window"
+  ],
+  "outs": [
+   "window_f"
+  ],
+  "size": {
+   "left": [
+    "1",
+    "1"
+   ],
+   "right": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2m",
+    "1"
+   ],
+   "window_f": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnextd": {
+  "class": {
+   "side": "char",
+   "window": "double"
+  },
+  "ins": [
+   "side",
+   "window"
+  ],
+  "outs": [
+   "window_f"
+  ],
+  "size": {
+   "side": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnfetd": {
+  "class": {
+   "left": "int32",
+   "n": "int32",
+   "right": "int32",
+   "window": "double"
+  },
+  "ins": [
+   "window",
+   "n"
+  ],
+  "outs": [
+   "left",
+   "right"
+  ],
+  "size": {
+   "left": [
+    "1",
+    "1"
+   ],
+   "n": [
+    "1",
+    "1"
+   ],
+   "right": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnfild": {
+  "class": {
+   "smlgap": "double",
+   "window_f": "double",
+   "window_i": "double"
+  },
+  "ins": [
+   "smlgap",
+   "window_i"
+  ],
+  "outs": [
+   "window_f"
+  ],
+  "size": {
+   "smlgap": [
+    "1",
+    "1"
+   ],
+   "window_f": [
+    "2m",
+    "1"
+   ],
+   "window_i": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnfltd": {
+  "class": {
+   "smlint": "double",
+   "window_f": "double",
+   "window_i": "double"
+  },
+  "ins": [
+   "smlint",
+   "window_i"
+  ],
+  "outs": [
+   "window_f"
+  ],
+  "size": {
+   "smlint": [
+    "1",
+    "1"
+   ],
+   "window_f": [
+    "2n",
+    "1"
+   ],
+   "window_i": [
+    "2m",
+    "1"
+   ]
+  }
+ },
+ "wnincd": {
+  "class": {
+   "right": "double",
+   "window": "double"
+  },
+  "ins": [
+   "left",
+   "right",
+   "window"
+  ],
+  "outs": [
+   "wnincd"
+  ],
+  "size": {
+   "right": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wninsd": {
+  "class": {
+   "right": "double",
+   "window": "double",
+   "window_i": "double"
+  },
+  "ins": [
+   "left",
+   "right",
+   "window_i"
+  ],
+  "outs": [
+   "window_f"
+  ],
+  "size": {
+   "right": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2n",
+    "1"
+   ],
+   "window_i": [
+    "2m",
+    "1"
+   ]
+  }
+ },
+ "wnintd": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double"
+  },
+  "ins": [
+   "a",
+   "b"
+  ],
+  "outs": [
+   "c"
+  ],
+  "size": {
+   "a": [
+    "2l",
+    "1"
+   ],
+   "b": [
+    "2m",
+    "1"
+   ],
+   "c": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnreld": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "op": "char"
+  },
+  "ins": [
+   "a",
+   "op",
+   "b"
+  ],
+  "outs": [
+   "wnreld"
+  ],
+  "size": {
+   "a": [
+    "2l",
+    "1"
+   ],
+   "b": [
+    "2m",
+    "1"
+   ],
+   "op": [
+    "1",
+    "c1"
+   ]
+  }
+ },
+ "wnsumd": {
+  "class": {
+   "avg": "double",
+   "idxlon": "int32",
+   "idxsml": "int32",
+   "meas": "double",
+   "stddev": "double",
+   "window": "double"
+  },
+  "ins": [
+   "window"
+  ],
+  "outs": [
+   "meas",
+   "avg",
+   "stddev",
+   "idxsml",
+   "idxlon"
+  ],
+  "size": {
+   "avg": [
+    "1",
+    "1"
+   ],
+   "idxlon": [
+    "1",
+    "1"
+   ],
+   "idxsml": [
+    "1",
+    "1"
+   ],
+   "meas": [
+    "1",
+    "1"
+   ],
+   "stddev": [
+    "1",
+    "1"
+   ],
+   "window": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnunid": {
+  "class": {
+   "a": "double",
+   "b": "double",
+   "c": "double"
+  },
+  "ins": [
+   "a",
+   "b"
+  ],
+  "outs": [
+   "c"
+  ],
+  "size": {
+   "a": [
+    "2l",
+    "1"
+   ],
+   "b": [
+    "2m",
+    "1"
+   ],
+   "c": [
+    "2n",
+    "1"
+   ]
+  }
+ },
+ "wnvald": {
+  "class": {
+   "window_f": "double",
+   "window_i": "double"
+  },
+  "ins": [
+   "window_i"
+  ],
+  "outs": [
+   "window_f"
+  ],
+  "size": {
+   "window_f": [
+    "2n",
+    "1"
+   ],
+   "window_i": [
+    "2m",
+    "1"
+   ]
+  }
+ },
+ "xf2eul": {
+  "class": {
+   "axisa": "int32",
+   "axisb": "int32",
+   "axisc": "int32",
+   "eulang": "double",
+   "unique": "logical",
+   "xform": "double"
+  },
+  "ins": [
+   "xform",
+   "axisa",
+   "axisb",
+   "axisc"
+  ],
+  "outs": [
+   "eulang",
+   "unique"
+  ],
+  "size": {
+   "axisa": [
+    "1",
+    "1"
+   ],
+   "axisb": [
+    "1",
+    "1"
+   ],
+   "axisc": [
+    "1",
+    "1"
+   ],
+   "eulang": [
+    "6",
+    "1"
+   ],
+   "unique": [
+    "1",
+    "1"
+   ],
+   "xform": [
+    "6",
+    "6"
+   ]
+  }
+ },
+ "xf2rav": {
+  "class": {
+   "av": "double",
+   "rot": "double",
+   "xform": "double"
+  },
+  "ins": [
+   "xform"
+  ],
+  "outs": [
+   "rot",
+   "av"
+  ],
+  "size": {
+   "av": [
+    "3",
+    "1"
+   ],
+   "rot": [
+    "3",
+    "3"
+   ],
+   "xform": [
+    "6",
+    "6"
+   ]
+  }
+ },
+ "xfmsta": {
+  "class": {
+   "body": "char",
+   "icosys": "char",
+   "istate": "double",
+   "ocosys": "char",
+   "ostate": "double"
+  },
+  "ins": [
+   "istate",
+   "icosys",
+   "ocosys",
+   "body"
+  ],
+  "outs": [
+   "ostate"
+  ],
+  "size": {
+   "body": [
+    "1",
+    "c3"
+   ],
+   "icosys": [
+    "1",
+    "c1"
+   ],
+   "istate": [
+    "6",
+    "n"
+   ],
+   "ocosys": [
+    "1",
+    "c2"
+   ],
+   "ostate": [
+    "6",
+    "n"
+   ]
+  }
+ }
+}

@@ -26046,6 +26046,7 @@ contains
       integer(ip) :: numcft ( qavsiz )
       integer(ip) :: displm
       integer(ip) :: dispm
+      real(wp) :: midrad ( 2 )  !! (PEPPER) the packet's midpoint and radius
 
 !
 !     Standard SPICELIB error handling.
@@ -26114,22 +26115,31 @@ contains
          do kk = 1, qavsiz
             numcft( kk ) = int ( pktdat( kk + 2 + displm ) )
          end do
+!
+!        PEPPER: the packet's midpoint and radius are read before the
+!        shift below: for the second and later packets the shift
+!        writes over their original places (SPICELIB copies them after
+!        the shift, so those packets got coefficients as their midpoint
+!        and radius; spicelib_bugs.md).
+!
+         midrad = pktdat( 1 + displm : 2 + displm )
 
          call zzck4i2d ( ctx, numcft, qavsiz, ck4pcd, pktdat( 3 + dispm ) )
 
 !
 !        Shift coefficients sets to the left to overwrite numbers of
-!        packets
+!        packets. (PEPPER: the packet's own coefficients, PKTSIZ - SHFTAD
+!        values in all; SPICELIB shifted SHFTAD more, read from past
+!        the packet.)
 !
-         do kk = 4, pktsiz( k )
+         do kk = 4, pktsiz( k ) - shftad
             pktdat( kk + dispm ) = pktdat( kk + shftad + displm )
          end do
 
 !
 !        Shift middle value and radii of interval
 !
-         pktdat( 1 + dispm ) = pktdat( 1 + displm )
-         pktdat( 2 + dispm ) = pktdat( 2 + displm )
+         pktdat( 1 + dispm : 2 + dispm ) = midrad
 
          displm = displm + pktsiz ( k )
 

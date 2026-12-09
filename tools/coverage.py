@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Test coverage of PEPPER's sources (src/): build with gfortran's
---coverage (a build directory of its own: fpm keys it on the flags), run
-the tests, and write an lcov report.
+--coverage and the debug profile (bounds checks, as `pixi run test` and
+`pixi run tspice`; a build directory of its own: fpm keys it on the flags),
+run the tests, and write an lcov report. The report is written even if a
+test fails; the exit status is then 1 (CI runs the tests only this way on
+Linux).
 
     pixi run -e coverage coverage            # the unit tests (test/core)
     pixi run -e coverage coverage-all        # and NAIF's test suite (tspice)
@@ -57,11 +60,15 @@ def main():
         clear_counters(ROOT / 'tspice')
 
     # unit tests: fpm runs them all (a failing test still leaves its counters)
+    failed = []
     if not args.no_tests and not args.report_only:
-        run(['fpm', 'test', '--flag', COV, '--link-flag', COV], check=False)
+        if run(['fpm', 'test', '--profile', 'debug', '--flag', COV, '--link-flag', COV], check=False).returncode:
+            failed.append('unit tests')
     if args.tspice and not args.report_only:
-        run(['fpm', 'run', '--flag', COV, '--link-flag', COV, '--runner', 'python ../tools/run_tspice.py', '--']
-            + args.families, cwd=ROOT / 'tspice', check=False)
+        if run(['fpm', 'run', '--profile', 'debug', '--flag', COV, '--link-flag', COV,
+                '--runner', 'python ../tools/run_tspice.py', '--'] + args.families,
+               cwd=ROOT / 'tspice', check=False).returncode:
+            failed.append('tspice')
 
     OUT.mkdir(parents=True, exist_ok=True)
     infos = []
@@ -95,14 +102,19 @@ def main():
     for i in infos:
         cmd += ['--add-tracefile', str(i)]
     run(cmd)
-    # PEPPER's sources only (not the tests, not the toolchain's)
-    run(['lcov', '--extract', str(total), f'{ROOT}/src/*', '--output-file', str(OUT / 'coverage.info'),
+    # PEPPER's sources only (not the tests, not the toolchain's), without the
+    # C interface (src/capi: its tests are capi/test_capi.c and PepperyPy's)
+    run(['lcov', '--extract', str(total), f'{ROOT}/src/*', '--output-file', str(OUT / 'src.info'),
+         '--ignore-errors', IGNORE, '--quiet'])
+    run(['lcov', '--remove', str(OUT / 'src.info'), f'{ROOT}/src/capi/*', '--output-file', str(OUT / 'coverage.info'),
          '--ignore-errors', IGNORE, '--quiet'])
     run(['genhtml', str(OUT / 'coverage.info'), '--output-directory', str(OUT / 'html'), '--title',
          'PEPPER' + (' (unit tests and tspice)' if args.tspice else ' (unit tests)'),
          '--prefix', str(ROOT), '--ignore-errors', IGNORE, '--quiet', '--legend'])
     run(['lcov', '--summary', str(OUT / 'coverage.info'), '--ignore-errors', IGNORE])
     print(f'coverage: {OUT / "html" / "index.html"}')
+    if failed:
+        sys.exit(f'coverage: report written, but these failed: {", ".join(failed)}')
 
 
 if __name__ == '__main__':

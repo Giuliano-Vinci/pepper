@@ -16,6 +16,8 @@ Whatever the source, a body is then used the same way: `spkezr`, `spkpos`,
 corrections, frame transformations, GF searches, prepared queries, from any
 number of threads. Sources can be mixed freely; [Priority](#priority-when-sources-overlap)
 explains which one answers when several cover the same body and time.
+Accelerations (`spkacc`, `sxform2`) come from each source too:
+[Accelerations](#accelerations) says what each one gives.
 
 Contents:
 
@@ -26,6 +28,7 @@ Contents:
 - [3. Programmatic kernels: your states, PEPPER interpolates](#3-programmatic-kernels-your-states-pepper-interpolates)
 - [4. Kernel loaders: files in other formats](#4-kernel-loaders-files-in-other-formats)
 - [Reference frames](#reference-frames)
+- [Accelerations](#accelerations)
 - [Body names](#body-names)
 - [Priority when sources overlap](#priority-when-sources-overlap)
 - [Threads](#threads)
@@ -217,6 +220,27 @@ call spice%add_ephemeris(-1001, 10, 'ECLIPJ2000', t0, t1, kepler_orbit(elts))
 A provider is not a kernel: KDATA, SPKCOV and `write_kernel` do not know it.
 For that, put it in a programmatic kernel ([below](#models-in-a-kernel)).
 
+### Accelerations from a provider
+
+`spkacc` and the prepared queries' `acc` ask a provider for the body's
+acceleration as well as its state. PEPPER never differences a provider's
+states to get one: give it, or those queries signal SPICE(NOACCELERATION)
+when they need the body.
+
+```fortran
+orbit%f     => circular_orbit
+orbit%acc_f => circular_orbit_acc     ! subroutine (ctx, body, et, state, acc, found)
+call spice%add_ephemeris(-999, 399, 'J2000', 0.0_wp, 1.0e7_wp, orbit)
+call ctx%spkacc('-999', 1000.0_wp, 'J2000', 'NONE', 'EARTH', state9, lt)   ! state9(7:9): km/s^2
+```
+
+With your own type, override `acceleration(self, ctx, body, et, state, acc,
+found)`. It returns the state and the acceleration together (one call for
+both), relative to the registered center, in the registered frame. The state
+it returns should be `state`'s: `spkacc` uses it, `spkezr` uses `state`. The
+default has none (`found = .false.`), so a provider without one still serves
+every other query. Models in a kernel (`kb%add_ephemeris`) work the same way.
+
 ## 3. Programmatic kernels: your states, PEPPER interpolates
 
 A `kernel_builder` collects SPK segments made from your arrays; loaded, it
@@ -269,6 +293,14 @@ SPICE(TIMESOUTOFORDER), SPICE(BADDESCRTIMES), SPICE(SEGIDTOOLONG),
 SPICE(NONPRINTABLECHARS), plus SPICE(INVALIDSIZE) (states not 6 by n) and
 SPICE(BARYCENTEREPHEM) (a body that is its own center). The frame is checked
 when the builder is loaded (SPICE(INVALIDREFFRAME)).
+
+Accelerations (`spkacc`) come from the interpolation, as for SPK files of
+these types: the derivative of the interpolated velocity for Lagrange
+(type 9), the second derivative of the position polynomial for Hermite
+(type 13). They are as accurate as the fit, which is lower than for the
+states (one more derivative), and they jump where the interpolation window
+moves from one group of states to the next. Hermite, which fits the
+velocities too, gives the better accelerations.
 
 ### Several segments, discontinuities, gaps
 
@@ -662,6 +694,12 @@ The same keywords can be set at run time with `spice%lmpool(lines)`. They
 stay in the kernel pool until `clpool`, `kclear` or `dvpool`. NAIF's Frames
 Required Reading describes every definition style.
 
+For accelerations, fixed (TK) frames, body-fixed PCK frames (text and binary)
+and switch frames have the needed second derivative; dynamic frames (such as
+the two-vector frame above) don't yet, and `spkacc` or `sxform2` through them
+signal SPICE(NOACCELERATION). CK frames have it from their interpolation
+(types 2 to 6; not type 1, discrete pointing).
+
 ### Frames computed by code (2)
 
 ```fortran
@@ -677,6 +715,24 @@ to the frame it is relative to (`relative`, an ID code), as a TK frame's
 rotation does. Optionally, `rotation` gives a faster 3x3 for PXFORM. The
 rules are those of ephemeris providers (thread safety, queries inside,
 `found`). `remove_frame(name)` removes it.
+
+For accelerations (`sxform2`, `spkacc` in or through the frame), the
+provider gives the 9x9 transformation of position, velocity and acceleration
+with `transform2` (or `frame_procedure`'s `transform2_f`, a subroutine like
+`transform` with `xform(9, 9)`):
+
+```
+| R     0     0 |
+| dR    R     0 |
+| d2R   2 dR  R |
+```
+
+R, dR and d2R are the rotation from the frame to `relative` and its first
+and second derivatives. The 6x6 still comes from `transform`, so states are
+the same with and without accelerations, and `transform2` must lead to the
+same `relative` (else SPICE(INCONSISTENTFRAME)). Without it, the queries
+that need this frame's link signal SPICE(NOACCELERATION). They don't need it
+between two frames defined below this one (two TK frames on it, say).
 
 ### Rotations at epochs (3)
 
@@ -730,6 +786,13 @@ call spice%unload('my_frame_data')                ! the frame is gone
   shifted, since they cannot be negative). A kernel with a frame computed
   by code (`kb%add_frame`) cannot be written (SPICE(NOTWRITABLE)).
 
+Accelerations (`sxform2`, `spkacc` in or through the frame) get the frame's
+angular acceleration from the same interpolation: the derivative of the
+interpolated angular velocity with `av` (Lagrange or Hermite), the second
+derivative of the interpolated quaternion without it. Like any second
+derivative of an interpolation, it is less accurate than the rotation, and
+jumps where the interpolation window moves; give `av` when you have it.
+
 Errors: SPICE(INVALIDDEGREE), SPICE(UNSUPPORTEDINTERP) (another method, or
 Hermite without `av`), SPICE(ZEROQUATERNION), SPICE(NOTAROTATION) (a matrix
 that is not a rotation), SPICE(INVALIDSIZE), SPICE(TIMESOUTOFORDER),
@@ -753,6 +816,29 @@ call kb%add_frame(ctx, 'SPIN_MODEL', 1400200, 399, my_spin_model(rate))
 `spice%add_frame` for a frame that a kernel defines is allowed: the
 program's registration is the latest, and `remove_frame` removes only the
 program's.
+
+## Accelerations
+
+`spkacc` (and `spkacci`, and prepared queries with `acc`) give a body's
+acceleration with its state, `state(1:6)` identical to `spkezr`'s; `sxform2`
+gives a frame's 9x9 transformation. They take the acceleration from the
+data, never from differences of states, and signal SPICE(NOACCELERATION)
+where the data has none. Corrections `'NONE'`, `'LT'`, `'CN'`, `'XLT'` and
+`'XCN'` (not stellar aberration, whose second derivative needs the observer's
+jerk). `spkcpoa`, `spkcvoa`, `spkcpta` and `spkcvta` do the same for
+constant-position and constant-velocity observers and targets.
+
+| Source | Bodies | Frames |
+|---|---|---|
+| SPICE kernels | the derivative of each SPK segment's fit (all types but 10) | inertial, TK, PCK (text and binary), CK (types 2 to 6), switch frames; not dynamic frames |
+| Providers | the provider's `acceleration` (`acc_f`) | the provider's `transform2` (`transform2_f`) |
+| Programmatic kernels | the interpolation's (types 9 and 13) | rotation tables: the interpolation's |
+| Kernel loaders | as the segments or models the loader adds | as the frames the loader adds |
+
+The acceleration is only as accurate as the fit it comes from, and it
+jumps at record and segment boundaries, where fits are continuous in
+position but not in acceleration. See the README's "Accelerations" and
+plans/acceleration_plan.md for the details.
 
 ## Body names
 
@@ -816,9 +902,11 @@ search of SPICE decides, with every source taking part as a loaded file:
 |---|---|---|
 | SPICE kernels | `pepper_spice_furnsh(spice, file, in_memory)` | `spice.furnsh(path, in_memory=None)` |
 | Providers | `pepper_spice_add_ephemeris(spice, body, center, frame, tbeg, tend, fn, user)` | `spice.add_ephemeris(body, center, frame, tbeg, tend, provider)` |
+| Providers with accelerations | `pepper_spice_add_ephemeris_acc(..., fn, acc_fn, user)` (`acc_fn` gives 9 values) | the provider's `acceleration(ctx, body, et)` method (9 values) |
 | Programmatic kernels | `pepper_builder_new`, `pepper_builder_spk` (type 9 or 13), `pepper_builder_define_body`, `pepper_spice_load_kernel` | `KernelBuilder` (`spk_hermite`, `spk_lagrange`, `define_body`), `spice.load_kernel(name, kb)` |
-| Models in a kernel | `pepper_builder_add_ephemeris(ctx, kb, body, center, frame, tbeg, tend, fn, user, ident)` | `kb.add_ephemeris(body, center, frame, tbeg, tend, provider)` |
+| Models in a kernel | `pepper_builder_add_ephemeris(ctx, kb, body, center, frame, tbeg, tend, fn, user, ident)`, `pepper_builder_add_ephemeris_acc` | `kb.add_ephemeris(body, center, frame, tbeg, tend, provider)` |
 | Frames: providers | `pepper_spice_add_frame` | `spice.add_frame(...)` |
+| Frames with accelerations | `pepper_spice_add_frame_acc(..., fn, xform2_fn, user)`, `pepper_builder_add_frame_acc` (`xform2_fn`: column-major 9x9) | the provider's `transform2(ctx, frame, et)` method, or `add_frame(..., transform2=f)`: `(xform9, relative)` |
 | Frames: tables in a kernel | `pepper_builder_frame_rotations(ctx, kb, name, code, center, base, n, epochs, quats, rots, degree, av, method, inverse, bounds, tbeg, tend, ident)` | `kb.frame_rotations(name, code, center, base, epochs, rotations, degree, av=None, method='LAGRANGE', ...)` (`rotations`: (n, 4) quaternions or (n, 3, 3) matrices) |
 | Frames: models in a kernel | `pepper_builder_add_frame(ctx, kb, name, code, center, fn, user)` | `kb.add_frame(name, code, center, provider)` |
 | Save as SPICE files | `pepper_spice_write_kernel(spice, name, file, ck_file, text_file)` | `spice.write_kernel(name, file, ck_file=None, text_file=None)` |
@@ -937,6 +1025,9 @@ call furnsh('track.csveph')                ! the legacy FURNSH
 | `kb%frame_rotations(ctx, name, code, center, base, epochs, quats_or_rots, degree, av, method, inverse, tbeg, tend, ident)` | add a table of rotations: a frame defined by the kernel |
 | `kb%add_frame(ctx, name, code, center, provider)` | add a frame provider owned by the kernel |
 | `spice%add_frame(name, code, center, provider)`, `spice%remove_frame(name)` | the program's frame providers |
+| `ephemeris_provider%acceleration`, `ephemeris_procedure%acc_f` | a provider's state and acceleration (optional) |
+| `frame_provider%transform2`, `frame_procedure%transform2_f` | a frame provider's 9x9 transformation (optional) |
+| `ctx%spkacc(targ, et, ref, 'NONE', obs, state9, lt)`, `ctx%sxform2(from, to, et, xform9)` | a body's state and acceleration; a frame's 9x9 |
 | `kb%set_format(text)`, `kb%clear()`, `kb%nsegments()` | describe, empty, count |
 | `spice%load_kernel(name, kb, keep)` | load a builder as a kernel |
 | `spice%write_kernel(name, file, ck_file, text_file)` | write a kernel built in memory to SPICE files: an SPK, a CK of its rotation tables, a text kernel of their clocks and frame definitions and of its body names |
@@ -973,6 +1064,8 @@ the complete rules of how a loader is chosen.
 | SPICE(NOFILEFORKERNEL) | an operation that needs a file (such as reading its comments through a unit) on a kernel built in memory |
 | SPICE(NOEPHEMERISDATA) | a provider returned `found = .false.` |
 | SPICE(RECURSIONTOODEEP) | providers nested more than 50 deep |
+| SPICE(NOACCELERATION) | an acceleration from a source without one: a provider without `acceleration`, a frame provider without `transform2`, a type 1 CK segment, a dynamic frame, SPK type 10, a stellar aberration correction |
+| SPICE(INCONSISTENTFRAME) | a frame provider's `transform2` leads to another frame than its `transform` |
 
 A loader's own errors are its library's (e.g. SPICE(BADCSVFILE) above).
 

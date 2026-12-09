@@ -3242,6 +3242,104 @@ contains
       return
       end subroutine eul2xf
 
+      !> The 9x9 transformation of position, velocity and acceleration for a
+      !> rotation given by Euler angles, their rates and their second
+      !> derivatives (PEPPER): [[eul2xf]] extended with the rotation's second
+      !> derivative (plans/acceleration_plan.md).
+      !>
+      !> With R = [ALPHA]_AXISA [BETA]_AXISB [GAMMA]_AXISC (as for
+      !> [[eul2xf]]), XFORM is
+      !>
+      !>```
+      !>     | R    0    0 |
+      !>     | dR   R    0 |
+      !>     | d2R  2dR  R |
+      !>```
+      !>
+      !> so that (r', v', a') = XFORM (r, v, a). Its leading 6x6 block is
+      !> [[eul2xf]]'s result, to the last bit.
+      module subroutine eul2xf2 ( ctx, eulang, axisa, axisb, axisc, xform )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      real(wp), intent(in) :: eulang ( 9 )  !! The Euler angles ALPHA, BETA, GAMMA, their rates, and their second derivatives.
+      integer(ip), intent(in) :: axisa  !! Axis A of the Euler angle factorization.
+      integer(ip), intent(in) :: axisb  !! Axis B of the Euler angle factorization.
+      integer(ip), intent(in) :: axisc  !! Axis C of the Euler angle factorization.
+      real(wp), intent(out) :: xform  ( 9, 9 )  !! The transformation of position, velocity and acceleration.
+      real(wp) :: xf6(6, 6)
+      real(wp) :: ddr(3, 3)
+      xform = 0.0_wp
+      if ( ctx%failed() ) return
+      call eul2xf ( ctx, eulang(1:6), axisa, axisb, axisc, xf6 )
+      if ( ctx%failed() ) return
+      call euler_rddot ( eulang(1:3), eulang(4:6), eulang(7:9), axisa, axisb, axisc, ddr )
+      call xform9_build ( xf6(1:3,1:3), xf6(4:6,1:3), ddr, xform )
+      xform(1:6,1:6) = xf6
+      end subroutine eul2xf2
+
+      !> The second derivative of R = [A1]_AXISA [A2]_AXISB [A3]_AXISC
+      !> (PEPPER), from the angles, their rates and their second
+      !> derivatives: the product rule on the three axis rotations, each
+      !> M(t) = M(theta(t)) with M' = theta' dM/dtheta and
+      !> M'' = theta'' dM/dtheta + theta'^2 d2M/dtheta2.
+      pure module subroutine euler_rddot ( angles, rates, accs, axisa, axisb, axisc, ddr )
+      use pepper_kinds, only: ip, wp
+      implicit none
+      real(wp), intent(in) :: angles(3)  !! the angles (radians)
+      real(wp), intent(in) :: rates(3)  !! their first derivatives
+      real(wp), intent(in) :: accs(3)  !! their second derivatives
+      integer(ip), intent(in) :: axisa  !! the axis of the first factor (1, 2 or 3)
+      integer(ip), intent(in) :: axisb  !! the axis of the second factor
+      integer(ip), intent(in) :: axisc  !! the axis of the third factor
+      real(wp), intent(out) :: ddr(3, 3)  !! the second derivative of R
+      real(wp) :: m(3, 3, 3), dm(3, 3, 3), d2m(3, 3, 3)
+      integer(ip) :: axes(3)
+      integer(ip) :: k
+      axes = [axisa, axisb, axisc]
+      do k = 1, 3
+         call axis_rotation ( axes(k), angles(k), rates(k), accs(k), m(:,:,k), dm(:,:,k), d2m(:,:,k) )
+      end do
+      ddr =   matmul ( matmul ( d2m(:,:,1), m(:,:,2) ), m(:,:,3) ) &
+            + matmul ( matmul ( m(:,:,1), d2m(:,:,2) ), m(:,:,3) ) &
+            + matmul ( matmul ( m(:,:,1), m(:,:,2) ), d2m(:,:,3) ) &
+            + 2.0_wp * (   matmul ( matmul ( dm(:,:,1), dm(:,:,2) ), m(:,:,3) ) &
+                         + matmul ( matmul ( dm(:,:,1), m(:,:,2) ), dm(:,:,3) ) &
+                         + matmul ( matmul ( m(:,:,1), dm(:,:,2) ), dm(:,:,3) ) )
+      contains
+         !> A rotation about an axis (as ROTATE: a frame rotation) and its
+         !> first and second time derivatives.
+         pure subroutine axis_rotation ( axis, theta, dtheta, d2theta, r, dr, d2r )
+         integer(ip), intent(in) :: axis  !! the axis
+         real(wp), intent(in) :: theta  !! the angle
+         real(wp), intent(in) :: dtheta  !! its rate
+         real(wp), intent(in) :: d2theta  !! its second derivative
+         real(wp), intent(out) :: r(3, 3)  !! the rotation
+         real(wp), intent(out) :: dr(3, 3)  !! its first derivative
+         real(wp), intent(out) :: d2r(3, 3)  !! its second derivative
+         real(wp) :: c, s, dc, ds, d2c, d2s
+         integer(ip) :: i, j
+         c = cos ( theta )
+         s = sin ( theta )
+!
+!        d/dt and d2/dt2 of cos(theta(t)) and sin(theta(t)).
+!
+         dc  = - s * dtheta
+         ds  =   c * dtheta
+         d2c = - c * dtheta**2 - s * d2theta
+         d2s = - s * dtheta**2 + c * d2theta
+         i = mod ( axis, 3_ip ) + 1
+         j = mod ( axis + 1, 3_ip ) + 1
+         r   = 0.0_wp
+         dr  = 0.0_wp
+         d2r = 0.0_wp
+         r(axis, axis) = 1.0_wp
+         r  (i,i) =  c;   r  (j,j) =  c;   r  (i,j) =  s;   r  (j,i) = -s
+         dr (i,i) =  dc;  dr (j,j) =  dc;  dr (i,j) =  ds;  dr (j,i) = -ds
+         d2r(i,i) =  d2c; d2r(j,j) =  d2c; d2r(i,j) =  d2s; d2r(j,i) = -d2s
+         end subroutine axis_rotation
+      end subroutine euler_rddot
+
       !> Find the transformation to the right-handed frame having a
       !> given vector as a specified axis and having a second given
       !> vector lying in a specified coordinate plane.

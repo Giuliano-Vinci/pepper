@@ -6,6 +6,7 @@
 
 [![Language](https://img.shields.io/badge/-Fortran-734f96?logo=fortran&logoColor=white)](https://github.com/topics/fortran)
 [![CI](https://github.com/jacobwilliams/pepper/actions/workflows/ci.yml/badge.svg)](https://github.com/jacobwilliams/pepper/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/jacobwilliams/pepper/branch/master/graph/badge.svg)](https://codecov.io/gh/jacobwilliams/pepper)
 
 ## Overview
 
@@ -37,6 +38,7 @@ The measurements are in [pepper_vs_spicelib.md](pepper_vs_spicelib.md) and [pyth
 - Calculate pointing directions for observational instruments.
 - Identify and analyze astronomical events.
 - Handle rotations and transformations efficiently.
+- Get accelerations from the ephemeris data itself (`spkacc`, `sxform2`), which SPICELIB doesn't offer.
 
 How PEPPER differs from SPICELIB (thread safety, the limits it removes, speed
 comparisons): [pepper_vs_spicelib.md](pepper_vs_spicelib.md).
@@ -346,22 +348,30 @@ exactly).
 
 ## Prepared queries
 
-A state or frame query can be resolved once (names, aberration correction,
-frame) and then evaluated at any number of epochs, one at a time or as a
-batch. The results are SPKEZR's, PXFORM's and SXFORM's, to the last bit, and
-states are 1.5 to 4 times faster (`pepper_vs_spicelib.md`, "Prepared
-queries"):
+A state, position or frame query can be resolved once (names, aberration
+correction, frame) and then evaluated at any number of epochs, one at a
+time or as a batch, with no string handling per epoch. The results are
+SPKEZR's, SPKPOS's, PXFORM's and SXFORM's, to the last bit, and states are
+1.5 to 4 times faster (`pepper_vs_spicelib.md`, "Prepared queries"). A
+position query evaluates no velocities (only the position series of
+Chebyshev segments, 3x3 frame rotations, no observer acceleration for
+stellar aberration): about 1.3 to 2 times faster than a state query.
 
 ```fortran
-use pepper_module, only: state_query, rotation_query
+use pepper_module, only: state_query, position_query, rotation_query
 
 type(state_query) :: q
+type(position_query) :: p
 type(rotation_query) :: r
-real(wp) :: state(6), lt, states(6, 1000), lts(1000), ets(1000), rot(3, 3)
+real(wp) :: state(6), pos(3), lt, states(6, 1000), positions(3, 1000), lts(1000), ets(1000), rot(3, 3)
 
 call ctx%prepare_state(q, 'MOON', 'EARTH', 'J2000', 'LT+S')
 call ctx%query_state(q, et, state, lt)         ! one epoch
 call ctx%query_state(q, ets, states, lts)      ! a batch (lts is optional)
+
+call ctx%prepare_position(p, 'MOON', 'EARTH', 'J2000', 'LT+S')
+call ctx%query_position(p, et, pos, lt)        ! SPKPOS
+call ctx%query_position(p, ets, positions, lts)
 
 call ctx%prepare_rotation(r, 'J2000', 'ITRF93')
 call ctx%query_rotation(r, et, rot)            ! PXFORM; query_transform: SXFORM
@@ -369,6 +379,70 @@ call ctx%query_rotation(r, et, rot)            ! PXFORM; query_transform: SXFORM
 
 A query keeps the segments it used and their current records, so a thread
 uses its own queries (as its own context).
+
+## Accelerations
+
+`spkacc` (names, like SPKEZR) and `spkacci` (ID codes, like SPKEZ) return
+the state and the acceleration of a body from the ephemeris data itself:
+the derivative of each segment's fit, never a difference of velocities.
+
+```fortran
+real(wp) :: state(9), lt
+call ctx%spkacc('MOON', et, 'J2000', 'NONE', 'EARTH', state, lt)
+! state(1:3) km, state(4:6) km/s, state(7:9) km/s^2
+```
+
+- **Same data as the state:** the acceleration comes from the record the
+  state comes from, through the same frame chain. `state(1:6)` is SPKEZR's
+  state, to the last bit, and asking for the acceleration doesn't slow down
+  queries that don't.
+- **What each SPK type gives:**
+  - Types 2, 12, 13 and 19 subtype 2: the second derivative of the position
+    fit.
+  - Types 3, 8, 9, 14, 18, 19 subtypes 0 and 1, and 20: the derivative of
+    the velocity fit.
+  - Types 1 and 21: the integrator's own acceleration.
+  - Type 5: the conics' two-body acceleration.
+  - Types 15 and 17: the derivative of the model's velocity (the precession
+    and secular rates included).
+- **Only as good as the fit.** Each derivative loses accuracy, and the
+  acceleration jumps at record and segment boundaries: fits are made
+  continuous in position, sometimes in velocity, not in acceleration.
+- **Frames:** `sxform2(from, to, et, xform)` extends SXFORM's 6x6 with the
+  frame's second derivative. The 9x9 matrix maps (r, v, a) to (r, v, a); its
+  leading 6x6 is SXFORM's. Inertial, PCK (binary and text), TK, CK (types 2
+  to 6: the derivative of the interpolated angular velocity) and switch
+  frames have one, and programmatic frames whose provider has `transform2`.
+- **Light time:** the corrections `'LT'`, `'CN'`, `'XLT'` and `'XCN'`, as
+  SPKEZR applies them, with the light time's second derivative and the
+  target's acceleration at the corrected epoch (in non-inertial frames, the
+  frame's second derivative at its center's corrected epoch).
+- **Constant-position and constant-velocity observers and targets:**
+  `spkcpoa`, `spkcvoa`, `spkcpta`, `spkcvta` (SPKCPO, SPKCVO, SPKCPT, SPKCVT
+  with `state(9)`): a ground station's view of a body, for example, with the
+  station's centripetal acceleration from its frame's rotation.
+- **Errors, never approximations:** `SPICE(NOACCELERATION)` for SPK type 10
+  (SGP4), type 1 CK segments (discrete pointing), dynamic frames,
+  programmatic frames without `transform2` (unless the result doesn't need
+  their link), stellar aberration corrections (`'+S'`: their second
+  derivative needs the observer's jerk), and programmatic bodies whose
+  provider has no `acceleration` method.
+- **Prepared queries:** `ctx%query_state(q, et, state, lt, acc)`, or
+  `accs(3, n)` for a batch (corrections without stellar aberration), on the queries' fast path
+  (cached Chebyshev records, only the links the result needs): `spkacc`'s
+  results, to the last bit, in about a third of its time for a planetary
+  ephemeris in J2000.
+- **Programmatic bodies:** a provider's optional `acceleration(ctx, body, et,
+  state, acc, found)`, or `ephemeris_procedure`'s `acc_f`.
+- **Rotation tables** (`kb%frame_rotations`): the angular acceleration from
+  the interpolation (of the angular velocities, or of the quaternions).
+- **Programmatic frames:** a provider's optional `transform2(ctx, frame, et,
+  xform9, relative, found)`, the 9x9 `[R 0 0; dR R 0; d2R 2dR R]`, or
+  `frame_procedure`'s `transform2_f` (C: `pepper_spice_add_frame_acc`,
+  `pepper_builder_add_frame_acc`). Its leading 6x6 isn't used: `transform`'s
+  is, so states are the same with and without accelerations.
+
+See [plans/acceleration_plan.md](plans/acceleration_plan.md) for the design.
 
 ## Programmatic ephemerides and frames
 
@@ -572,6 +646,7 @@ state, lt = spice.spkezr('MOON', spice.str2et('2026 NOV 8'), 'J2000', 'LT+S', 'E
 
 ctx = spice.current_context()                       # this thread's
 states, lts = ctx.prepare_state('MOON', 'EARTH', 'J2000', 'LT+S')(ets)   # (n, 6), (n,)
+positions, lts = ctx.prepare_position('MOON', 'EARTH', 'J2000', 'LT+S')(ets)   # (n, 3), (n,)
 ```
 
 It is Cython extension modules over PEPPER's C interface, generated from

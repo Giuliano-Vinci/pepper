@@ -903,6 +903,22 @@ contains
       !>         file, the error is signaled by a routine in the call tree of
       !>         this routine.
       !>
+      !>     PEPPER: SPICELIB did not make the checks of exception 8, nor
+      !>     these, which PEPPER adds (SPICE(BADCOLUMNDECL) unless noted).
+      !>     (A string length is not limited to 1024 characters, as the EK
+      !>     Required Reading says for SPICELIB: PEPPER's queries compare
+      !>     strings whole.)
+      !>
+      !>     -   a size other than 1 for a CHARACTER*(*) column (variable-length
+      !>         strings are allowed only in columns of size 1);
+      !>
+      !>     -   an unknown keyword, or a keyword given twice, in a declaration;
+      !>
+      !>     -   a column name given twice: SPICE(DUPLICATECOLUMN);
+      !>
+      !>     -   a FIXED_COUNT column, which only the fast load (EKIFLD) can
+      !>         write.
+      !>
       !>## Files
       !>
       !>     See the EK Required Reading ek.req for a discussion of the EK file
@@ -1135,6 +1151,27 @@ contains
       !>-    SPICELIB Version 1.0.0, 06-NOV-1995 (NJB)
       module subroutine ekbseg ( ctx, handle, tabnam, ncols, cnames, decls, segno )
       use pepper_kinds, only: ip
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: handle  !! File handle.
+      character(*), intent(in) :: tabnam  !! Table name.
+      integer(ip), intent(in) :: ncols  !! Number of columns in the segment.
+      character(*), intent(in) :: cnames ( * )  !! Names of columns.
+      character(*), intent(in) :: decls  ( * )  !! Declarations of columns.
+      integer(ip), intent(out) :: segno  !! Segment number.
+
+      call ekbseg_begin ( ctx, handle, tabnam, ncols, cnames, decls, .false., segno )
+
+      end subroutine ekbseg
+
+      !> Start a new segment in an EK, as [[ekbseg]] does, for a segment
+      !> written record by record (`fast` false) or by the fast load
+      !> ([[ekifld]], `fast` true; PEPPER). Only the fast load can fill
+      !> fixed-count columns (`FIXED_COUNT = TRUE`), so [[ekbseg]]
+      !> rejects them.
+      subroutine ekbseg_begin ( ctx, handle, tabnam, ncols, cnames, decls, fast, segno )
+      use pepper_kinds, only: ip
+      use pepper_strings, only: eqstr
       use pepper_inc_ekbool
       use pepper_inc_ekcoldsc
       use pepper_inc_ekcnamsz
@@ -1153,11 +1190,13 @@ contains
       integer(ip), intent(in) :: ncols  !! Number of columns in the segment.
       character(*), intent(in) :: cnames ( * )  !! Names of columns.
       character(*), intent(in) :: decls  ( * )  !! Declarations of columns.
+      logical, intent(in) :: fast  !! the segment is begun by the fast load (EKIFLD)
       integer(ip), intent(out) :: segno  !! Segment number.
       integer(ip), parameter :: mxspec = 512
       integer(ip), parameter :: namlim = 32
       integer(ip) :: cdscrs ( cdscsz, mxclsg )
       integer(ip) :: i
+      integer(ip) :: j
       integer(ip) :: idend
       integer(ip) :: nchars
       integer(ip) :: stype
@@ -1251,6 +1290,30 @@ contains
       end do
 
 !
+!     PEPPER: SPICELIB did not check that the column names are
+!     distinct (case is not significant in them).
+!
+      do i = 2, ncols
+
+         do j = 1, i-1
+
+            if ( eqstr ( cnames(i), cnames(j) ) ) then
+
+               call ctx%setmsg ( 'Column name <#> appears more than ' // &
+                                 'once (columns # and #).'           )
+               call ctx%errch  ( '#', cnames(i)                       )
+               call ctx%errint ( '#', j                               )
+               call ctx%errint ( '#', i                               )
+               call ctx%sigerr ( 'SPICE(DUPLICATECOLUMN)'             )
+               return
+
+            end if
+
+         end do
+
+      end do
+
+!
 !     Parse the column declarations before proceeding.
 !
       do i = 1, ncols
@@ -1268,6 +1331,26 @@ contains
 !     Determine the segment type.
 !
       stype  =  zzekstyp ( ctx, ncols, cdscrs )
+
+      if ( ctx%failed() ) return
+
+!
+!     PEPPER: SPICELIB accepted fixed-count columns (a segment of type
+!     2) in a segment begun by EKBSEG, though only the fast load
+!     (EKIFLD, EKACL*, EKFFLD) can write them: EKACE* reject their
+!     classes, so the segment could not be filled.
+!
+      if ( ( stype == 2 ) .and. ( .not. fast ) ) then
+
+         call ctx%setmsg ( 'FIXED_COUNT columns are allowed only in ' // &
+                           'segments written by the fast load '      // &
+                           '(EKIFLD), not in those begun by EKBSEG. ' // &
+                           'Table = #.'                             )
+         call ctx%errch  ( '#', tabnam                               )
+         call ctx%sigerr ( 'SPICE(BADCOLUMNDECL)'                    )
+         return
+
+      end if
 
 !
 !     Create the segment metadata according to the segment's type.
@@ -1291,7 +1374,7 @@ contains
 
       return
       end associate
-      end subroutine ekbseg
+      end subroutine ekbseg_begin
 
       !> Add a new, empty record to a specified E-kernel segment at
       !> a specified index.
@@ -1877,6 +1960,8 @@ contains
 !
       call ekopr ( ctx, catfnm, tmphnd )
 
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on with no file
+
 !
 !     Get the number of segments in the file and check whether it is
 !     greater than 0 (i.e. some data are is present in the file). If
@@ -1887,6 +1972,7 @@ contains
       if ( numseg <= 0 ) then
          errmsg = 'File contains no data.'
          istyp1 = .false.
+         call ekcls ( ctx, tmphnd )  ! PEPPER: SPICELIB left the file open
          return
       end if
 
@@ -1906,6 +1992,7 @@ contains
             if ( tmptnm /= tnmprv ) then
                errmsg = 'File contains more than one data table.'
                istyp1 = .false.
+               call ekcls ( ctx, tmphnd )  ! PEPPER: SPICELIB left the file open
                return
             end if
 
@@ -1924,6 +2011,7 @@ contains
       if ( ncols < cat1nc ) then
          errmsg = 'File contains too few data columns.'
          istyp1 = .false.
+         call ekcls ( ctx, tmphnd )  ! PEPPER: SPICELIB left the file open
          return
       end if
 
@@ -1948,6 +2036,7 @@ contains
                      ' is not found or'                     // &
                      ' improperly declared in the file.'
             istyp1 = .false.
+            call ekcls ( ctx, tmphnd )  ! PEPPER: SPICELIB left the file open
             return
          end if
 
@@ -4957,7 +5046,8 @@ contains
 
          call ctx%setmsg ( 'Column index = #; valid range is 1:#.' )
          call ctx%errint ( '#',  colidx                            )
-         call ctx%errint ( '#',  nrec                              )
+!        PEPPER: SPICELIB gave the record count as the valid range.
+         call ctx%errint ( '#',  ncols                             )
          call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                   )
          return
 
@@ -4987,7 +5077,10 @@ contains
 !     match the declared entry size.  In all cases, NVALS must be
 !     positive.
 !
-      if ( nvals < 1 ) then
+!     PEPPER: NVALS is ignored for a null entry, as EKACE* and EKUCE*
+!     document; SPICELIB checked it before testing ISNULL.
+!
+      if ( ( .not. isnull ) .and. ( nvals < 1 ) ) then
 
          call ctx%setmsg ( 'COLIDX = #;  segment = #; NVALS = #;  '  // &
                        'NVALS must be positive '                   )
@@ -4999,7 +5092,7 @@ contains
 
       end if
 
-      if ( coldsc(sizidx) /= ifalse ) then
+      if ( ( .not. isnull ) .and. ( coldsc(sizidx) /= ifalse ) ) then
 
          if ( nvals /= coldsc(sizidx) ) then
 
@@ -5308,7 +5401,8 @@ contains
 
          call ctx%setmsg ( 'Column index = #; valid range is 1:#.' )
          call ctx%errint ( '#',  colidx                            )
-         call ctx%errint ( '#',  nrec                              )
+!        PEPPER: SPICELIB gave the record count as the valid range.
+         call ctx%errint ( '#',  ncols                             )
          call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                   )
          return
 
@@ -5338,7 +5432,10 @@ contains
 !     match the declared entry size.  In all cases, NVALS must be
 !     positive.
 !
-      if ( nvals < 1 ) then
+!     PEPPER: NVALS is ignored for a null entry, as EKACE* and EKUCE*
+!     document; SPICELIB checked it before testing ISNULL.
+!
+      if ( ( .not. isnull ) .and. ( nvals < 1 ) ) then
 
          call ctx%setmsg ( 'COLIDX = #;  segment = #; NVALS = #;  '  // &
                        'NVALS must be positive '                   )
@@ -5350,7 +5447,7 @@ contains
 
       end if
 
-      if ( coldsc(sizidx) /= ifalse ) then
+      if ( ( .not. isnull ) .and. ( coldsc(sizidx) /= ifalse ) ) then
 
          if ( nvals /= coldsc(sizidx) ) then
 
@@ -5684,7 +5781,8 @@ contains
 
          call ctx%setmsg ( 'Column index = #; valid range is 1:#.' )
          call ctx%errint ( '#',  colidx                            )
-         call ctx%errint ( '#',  nrec                              )
+!        PEPPER: SPICELIB gave the record count as the valid range.
+         call ctx%errint ( '#',  ncols                             )
          call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                   )
          return
 
@@ -5714,7 +5812,10 @@ contains
 !     match the declared entry size.  In all cases, NVALS must be
 !     positive.
 !
-      if ( nvals < 1 ) then
+!     PEPPER: NVALS is ignored for a null entry, as EKACE* and EKUCE*
+!     document; SPICELIB checked it before testing ISNULL.
+!
+      if ( ( .not. isnull ) .and. ( nvals < 1 ) ) then
 
          call ctx%setmsg ( 'COLIDX = #;  segment = #; NVALS = #;  '  // &
                        'NVALS must be positive '                   )
@@ -5726,7 +5827,7 @@ contains
 
       end if
 
-      if ( coldsc(sizidx) /= ifalse ) then
+      if ( ( .not. isnull ) .and. ( coldsc(sizidx) /= ifalse ) ) then
 
          if ( nvals /= coldsc(sizidx) ) then
 
@@ -6881,6 +6982,7 @@ contains
 !     Read in the segment descriptor.
 !
       call zzeksdsc ( ctx,  handle,  segno,  segdsc )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
 
       ncols  =  segdsc(ncidx)
       nrows  =  segdsc(nridx)
@@ -10920,7 +11022,10 @@ contains
 !
 !     Create the segment's metadata.
 !
-      call ekbseg ( ctx, handle, tabnam, ncols, cnames, decls, segno )
+!     PEPPER: EKBSEG rejects fixed-count columns; the fast load allows
+!     them.
+!
+      call ekbseg_begin ( ctx, handle, tabnam, ncols, cnames, decls, .true., segno )
 
       if ( ctx%failed() ) return
 
@@ -10934,6 +11039,7 @@ contains
 !     Read in the segment descriptor, and get the segment's type.
 !
       call zzeksdsc ( ctx,  handle,  segno,  segdsc )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
 
       stype  =  segdsc(ektidx)
 
@@ -11353,6 +11459,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx, handle, segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle, segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -11388,6 +11495,7 @@ contains
 !        Look up the record pointer for the target record.
 !
          call zzektrdp ( ctx,  handle,  segdsc(rtidx),  recno, recptr )
+         if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
 
          call zzekrd03 ( ctx,  handle,  segdsc, coldsc, &
                           recptr,  cvlen,  cvals(1),  isnull  )
@@ -11396,6 +11504,7 @@ contains
       else if ( class == 6 ) then
 
          call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+         if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
 
          nvals  =  zzekesiz ( ctx, handle, segdsc, coldsc, recptr )
 
@@ -11406,6 +11515,21 @@ contains
 !
 !        Records in class 9 columns are identified by a record number
 !        rather than a pointer.
+!
+!        PEPPER: SPICELIB did not check the record number here (the
+!        tree lookup of the other classes does): an out-of-range record
+!        read other data.
+!
+         if (  ( recno < 1 ) .or. ( recno > segdsc(nridx) )  ) then
+            call ctx%setmsg ( 'Record number = #; valid range is 1:#. ' // &
+                              'Segment = #; file = #.' )
+            call ctx%errint ( '#',  recno          )
+            call ctx%errint ( '#',  segdsc(nridx)  )
+            call ctx%errint ( '#',  segdsc(snoidx) )
+            call ctx%errhan ( '#',  handle         )
+            call ctx%sigerr ( 'SPICE(INDEXOUTOFRANGE)' )
+            return
+         end if
 !
          call zzekrd09 ( ctx,  handle,  segdsc, coldsc, &
                           recno,   cvlen,  cvals(1),  isnull  )
@@ -11595,6 +11719,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx, handle, segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle, segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -11630,6 +11755,7 @@ contains
 !        Look up the record pointer for the target record.
 !
          call zzektrdp ( ctx, handle, segdsc(rtidx),  recno,  recptr )
+         if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
 
          call zzekrd02 ( ctx, handle, segdsc, coldsc, recptr, dvals(1), isnull )
          nvals  =  1
@@ -11637,6 +11763,7 @@ contains
       else if ( class == 5 ) then
 
          call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+         if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
 
          nvals  =  zzekesiz ( ctx, handle, segdsc, coldsc, recptr )
 
@@ -11647,6 +11774,21 @@ contains
 !
 !        Records in class 8 columns are identified by a record number
 !        rather than a pointer.
+!
+!        PEPPER: SPICELIB did not check the record number here (the
+!        tree lookup of the other classes does): an out-of-range record
+!        read other data.
+!
+         if (  ( recno < 1 ) .or. ( recno > segdsc(nridx) )  ) then
+            call ctx%setmsg ( 'Record number = #; valid range is 1:#. ' // &
+                              'Segment = #; file = #.' )
+            call ctx%errint ( '#',  recno          )
+            call ctx%errint ( '#',  segdsc(nridx)  )
+            call ctx%errint ( '#',  segdsc(snoidx) )
+            call ctx%errhan ( '#',  handle         )
+            call ctx%sigerr ( 'SPICE(INDEXOUTOFRANGE)' )
+            return
+         end if
 !
          call zzekrd08 ( ctx, handle, segdsc, coldsc, recno, dvals(1), isnull )
          nvals  =  1
@@ -11834,6 +11976,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx, handle, segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle, segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -11869,6 +12012,7 @@ contains
 !        Look up the record pointer for the target record.
 !
          call zzektrdp ( ctx, handle, segdsc(rtidx),  recno,  recptr )
+         if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
 
          call zzekrd01 ( ctx, handle, segdsc, coldsc, recptr, ivals(1), isnull )
          nvals  =  1
@@ -11876,6 +12020,7 @@ contains
       else if ( class == 4 ) then
 
          call zzektrdp ( ctx, handle, segdsc(rtidx),  recno,  recptr )
+         if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
 
          nvals  =  zzekesiz ( ctx, handle, segdsc, coldsc, recptr )
 
@@ -11886,6 +12031,21 @@ contains
 !
 !        Records in class 7 columns are identified by a record number
 !        rather than a pointer.
+!
+!        PEPPER: SPICELIB did not check the record number here (the
+!        tree lookup of the other classes does): an out-of-range record
+!        read other data.
+!
+         if (  ( recno < 1 ) .or. ( recno > segdsc(nridx) )  ) then
+            call ctx%setmsg ( 'Record number = #; valid range is 1:#. ' // &
+                              'Segment = #; file = #.' )
+            call ctx%errint ( '#',  recno          )
+            call ctx%errint ( '#',  segdsc(nridx)  )
+            call ctx%errint ( '#',  segdsc(snoidx) )
+            call ctx%errhan ( '#',  handle         )
+            call ctx%sigerr ( 'SPICE(INDEXOUTOFRANGE)' )
+            return
+         end if
 !
          call zzekrd07 ( ctx, handle, segdsc, coldsc, recno, ivals(1), isnull )
          nvals  =  1
@@ -12010,6 +12170,7 @@ contains
       allocate ( values(0) )
       if ( ctx%failed() ) return
       call zzeksdsc ( ctx, handle, segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle, segdsc, column, coldsc  )
       if ( ctx%failed() ) return
       class = coldsc(clsidx)
@@ -12026,6 +12187,7 @@ contains
 !        A variable-length string: read its length first.
 !
          call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+         if ( ctx%failed() ) return
          call zzekrd03 ( ctx, handle, segdsc, coldsc, recptr, cvlen, one(1), isnull )
          if ( ctx%failed() .or. isnull ) return
          block
@@ -12074,6 +12236,7 @@ contains
       integer(ip) :: recptr
       n = 1
       call zzeksdsc ( ctx, handle, segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle, segdsc, column, coldsc  )
       if ( ctx%failed() ) return
       if ( any ( coldsc(clsidx) == [4, 5, 6] ) ) then
@@ -12082,6 +12245,59 @@ contains
          n = zzekesiz ( ctx, handle, segdsc, coldsc, recptr )
       end if
       end subroutine ek_entry_size
+
+      !> Check a column entry about to be added or updated (PEPPER): a
+      !> null entry needs a column that allows nulls; a non-null entry
+      !> needs a positive NVALS, equal to the entry size of a column of
+      !> fixed-size entries (1 for a scalar column). NVALS is ignored for
+      !> a null entry. The errors are those of ZZEKAD01 and ZZEKAD04.
+      !>
+      !> SPICELIB made these checks only in the ZZEKAD0x routines: not
+      !> for a scalar's NVALS, and in an update (ZZEKUE0x) only when the
+      !> old entry was null or after the old entry was deleted.
+      subroutine ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+      use pepper_kinds, only: ip
+      use pepper_inc_ekbool
+      use pepper_inc_ekcoldsc
+      use pepper_inc_eksegdsc
+      implicit none
+      class(pepper_context), intent(inout) :: ctx  !! the context
+      integer(ip), intent(in) :: handle  !! the handle of the EK file
+      integer(ip), intent(in) :: segdsc ( sdscsz )  !! the segment descriptor
+      integer(ip), intent(in) :: coldsc ( cdscsz )  !! the column descriptor
+      integer(ip), intent(in) :: recptr  !! the record pointer
+      integer(ip), intent(in) :: nvals  !! the number of values of the entry
+      logical, intent(in) :: isnull  !! the entry is null
+      integer(ip) :: recno
+      if ( ctx%failed() ) return
+      if ( isnull ) then
+         if ( coldsc(nflidx) /= itrue ) then
+            recno  =  zzekrp2n ( ctx, handle, segdsc(snoidx), recptr )
+            call ctx%setmsg ( 'Column having index # in segment # does '  // &
+                              'not allow nulls, but a null value was '    // &
+                              'supplied for the element in record #.'     )
+            call ctx%errint ( '#',  coldsc(ordidx)  )
+            call ctx%errint ( '#',  segdsc(snoidx)  )
+            call ctx%errint ( '#',  recno           )
+            call ctx%sigerr ( 'SPICE(BADATTRIBUTE)' )
+         end if
+      else if ( nvals < 1 ) then
+         call ctx%setmsg ( 'COLIDX = #;  segment = #; NVALS = #;  '  // &
+                           'NVALS must be positive '                   )
+         call ctx%errint ( '#',  coldsc(ordidx)  )
+         call ctx%errint ( '#',  segdsc(snoidx)  )
+         call ctx%errint ( '#',  nvals           )
+         call ctx%sigerr ( 'SPICE(INVALIDCOUNT)' )
+      else if ( coldsc(sizidx) /= ifalse .and. nvals /= coldsc(sizidx) ) then
+         call ctx%setmsg ( 'COLIDX = #;  segment = #; NVALS = #; '     // &
+                           'declared entry size = #.  Sizes must match.')
+         call ctx%errint ( '#',  coldsc(ordidx)  )
+         call ctx%errint ( '#',  segdsc(snoidx)  )
+         call ctx%errint ( '#',  nvals           )
+         call ctx%errint ( '#',  coldsc(sizidx)  )
+         call ctx%sigerr ( 'SPICE(INVALIDCOUNT)' )
+      end if
+      end subroutine ek_check_entry
 
       !> Add an entire class 7 column to an EK segment.
       !>
@@ -13738,6 +13954,15 @@ contains
       if ( ctx%failed() ) return
 
 !
+!     PEPPER: check the new entry before changing anything. SPICELIB
+!     checked that nulls are allowed only when the old entry was null
+!     (ZZEKUE01, 02) or after deleting the old entry (ZZEKUE03 to 06).
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
+      if ( ctx%failed() ) return
+
+!
 !     Get rid of the old column entry first.
 !
       call zzekde04 ( ctx, handle, segdsc, coldsc, recptr )
@@ -13847,6 +14072,15 @@ contains
 !
 !     Standard SPICE error handling.
 !
+      if ( ctx%failed() ) return
+
+!
+!     PEPPER: check the new entry before changing anything. SPICELIB
+!     checked that nulls are allowed only when the old entry was null
+!     (ZZEKUE01, 02) or after deleting the old entry (ZZEKUE03 to 06).
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
       if ( ctx%failed() ) return
 
 !
@@ -13965,6 +14199,15 @@ contains
       if ( ctx%failed() ) return
 
 !
+!     PEPPER: check the new entry before changing anything. SPICELIB
+!     checked that nulls are allowed only when the old entry was null
+!     (ZZEKUE01, 02) or after deleting the old entry (ZZEKUE03 to 06).
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
+      if ( ctx%failed() ) return
+
+!
 !     Get rid of the old column entry first.
 !
       call zzekde06 ( ctx, handle, segdsc, coldsc, recptr )
@@ -14012,6 +14255,10 @@ contains
       !>              have their allocated space described correctly by
       !>              the corresponding element of the ENTSZS array
       !>              (described below).
+      !>
+      !>              A string longer than the column's declared string
+      !>              length is truncated to that length, without an
+      !>              error, as in SPICELIB (PEPPER: noted here).
       !>
       !>     ENTSZS   is an array containing sizes of column entries.
       !>              The Ith element of ENTSZS gives the size of the
@@ -14413,6 +14660,7 @@ contains
 !     Find the descriptors for the specified segment and column.
 !
       call zzeksdsc ( ctx, handle,  segno,   segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle,  segdsc,  column,  coldsc )
 
       if ( ctx%failed() ) return
@@ -14905,6 +15153,7 @@ contains
 !     Find the descriptors for the specified segment and column.
 !
       call zzeksdsc ( ctx, handle,  segno,   segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle,  segdsc,  column,  coldsc )
 
       if ( ctx%failed() ) return
@@ -15395,6 +15644,7 @@ contains
 !     Find the descriptors for the specified segment and column.
 !
       call zzeksdsc ( ctx, handle,  segno,   segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle,  segdsc,  column,  coldsc )
 
       if ( ctx%failed() ) return
@@ -20458,8 +20708,20 @@ contains
 
       else if ( coltyp == int ) then
 
+!
+!        PEPPER: SPICELIB rounded a double precision value (NINT), so
+!        that ID < 40.2 missed 40 and ID = 40.2 matched 40. An integer
+!        key is <= DVAL if and only if it is <= FLOOR(DVAL) (clamped to
+!        the integer range).
+!
          if ( dtype == dp ) then
-            inum = nint ( dval )
+            if ( dval >= real ( huge(inum), wp ) ) then
+               inum = huge(inum)
+            else if ( dval <= -real ( huge(inum), wp ) ) then
+               inum = -huge(inum)
+            else
+               inum = floor ( dval, kind=ip )
+            end if
          else
             inum = ival
          end if
@@ -20647,8 +20909,23 @@ contains
 
       else if ( coltyp == int ) then
 
+!
+!        PEPPER: SPICELIB rounded a double precision value (NINT); see
+!        ZZEKILLE. An integer key is < DVAL if and only if it is <
+!        CEILING(DVAL) (clamped to the integer range).
+!
          if ( dtype == dp ) then
-            inum = nint ( dval )
+            if ( dval > real ( huge(inum), wp ) ) then
+!
+!              Every key is less than DVAL.
+!
+               call zzekllei ( ctx, handle, segdsc, coldsc, huge(inum), zzekillt, rec )
+               return
+            else if ( dval <= -real ( huge(inum), wp ) ) then
+               inum = -huge(inum)
+            else
+               inum = ceiling ( dval, kind=ip )
+            end if
          else
             inum = ival
          end if
@@ -23272,6 +23549,14 @@ contains
       call grow ( z%rsdsc, n, sdscsz )
       call grow ( z%lelts, n )
       call grow ( z%relts, n )
+!
+!     PEPPER: SPICELIB never assigned LELTS and RELTS (saved, so zero):
+!     ZZEKVMCH compared the join constraints' columns at element index 0.
+!     Only scalar columns may appear in constraints (ZZEKSEMC): the
+!     element index is 1.
+!
+      z%lelts = 1
+      z%relts = 1
       call grow ( z%lhans, n )
       call grow ( z%rhans, n )
       call grow ( z%lrows, n )
@@ -25037,6 +25322,9 @@ contains
                        'not allow nulls, but a null value was '    // &
                        'supplied for the element in record #.'     )
          call ctx%errint ( '#',  colidx                                )
+!        PEPPER: SPICELIB omitted the segment number (the record
+!        number filled the segment's place).
+         call ctx%errint ( '#',  segdsc(snoidx)                        )
          call ctx%errint ( '#',  recno                                 )
          call ctx%sigerr ( 'SPICE(BADATTRIBUTE)'                       )
          return
@@ -25337,6 +25625,9 @@ contains
                        'not allow nulls, but a null value was '    // &
                        'supplied for the element in record #.'     )
          call ctx%errint ( '#',  colidx                                )
+!        PEPPER: SPICELIB omitted the segment number (the record
+!        number filled the segment's place).
+         call ctx%errint ( '#',  segdsc(snoidx)                        )
          call ctx%errint ( '#',  recno                                 )
          call ctx%sigerr ( 'SPICE(BADATTRIBUTE)'                       )
          return
@@ -26555,6 +26846,16 @@ contains
       !>              If the  column has fixed-size entries, then NVALS
       !>              must equal the entry size for the specified column.
       !>
+      !>              PEPPER: a scalar column has entries of size 1:
+      !>              NVALS must be 1 (SPICELIB ignored NVALS for a
+      !>              scalar column and used the first value).
+      !>
+      !>              A string longer than the column's declared
+      !>              string length is truncated to that length,
+      !>              without an error, as in SPICELIB (and as a
+      !>              Fortran assignment would); trailing blanks are
+      !>              not stored.
+      !>
       !>              Only one value can be added to a virtual column.
       !>
       !>     ISNULL   is a logical flag indicating whether the entry is
@@ -27256,6 +27557,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx,  handle,  segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx,  handle,  segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -27284,6 +27586,15 @@ contains
 !     Look up the record pointer for the target record.
 !
       call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
+!
+!     PEPPER: check the entry first (nulls allowed, NVALS): SPICELIB
+!     did not check NVALS for a scalar column, and in an update checked
+!     only when the old entry was null, or after deleting it.
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
+      if ( ctx%failed() ) return
 
 !
 !     Now it's time to add data to the file.
@@ -27349,6 +27660,10 @@ contains
       !>
       !>              If the  column has fixed-size entries, then NVALS
       !>              must equal the entry size for the specified column.
+      !>
+      !>              PEPPER: a scalar column has entries of size 1:
+      !>              NVALS must be 1 (SPICELIB ignored NVALS for a
+      !>              scalar column and used the first value).
       !>
       !>              Only one value can be added to a virtual column.
       !>
@@ -27990,6 +28305,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx,  handle,  segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx,  handle,  segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -28018,6 +28334,15 @@ contains
 !     Look up the record pointer for the target record.
 !
       call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
+!
+!     PEPPER: check the entry first (nulls allowed, NVALS): SPICELIB
+!     did not check NVALS for a scalar column, and in an update checked
+!     only when the old entry was null, or after deleting it.
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
+      if ( ctx%failed() ) return
 
 !
 !     Now it's time to add data to the file.
@@ -28085,6 +28410,10 @@ contains
       !>
       !>              If the column has fixed-size entries, then NVALS
       !>              must equal the entry size for the specified column.
+      !>
+      !>              PEPPER: a scalar column has entries of size 1:
+      !>              NVALS must be 1 (SPICELIB ignored NVALS for a
+      !>              scalar column and used the first value).
       !>
       !>              Only one value can be added to a virtual column.
       !>
@@ -28730,6 +29059,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx,  handle,  segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx,  handle,  segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -28758,6 +29088,15 @@ contains
 !     Look up the record pointer for the target record.
 !
       call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
+!
+!     PEPPER: check the entry first (nulls allowed, NVALS): SPICELIB
+!     did not check NVALS for a scalar column, and in an update checked
+!     only when the old entry was null, or after deleting it.
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
+      if ( ctx%failed() ) return
 !
 !     Now it's time to add data to the file.
 !
@@ -29178,6 +29517,7 @@ contains
       logical :: indexd
       logical :: nulsok
       integer(ip) :: nseg
+      character(32) :: errnam
       if ( .not. allocated ( ctx%spice%ekqmgr ) ) then
 !
 !        PEPPER: the instance's EK tables are created here (and in
@@ -29363,7 +29703,20 @@ contains
       end associate
       call ekqmgr_room ( ctx, handle, nseg )
       if ( ctx%failed() ) then
-         call ekcls ( ctx, handle )
+!
+!        PEPPER: EKCLS does nothing while an error is signaled: keep the
+!        error, close the file, and signal the error again.
+!
+         block
+            character(1840) :: errsht, errlng
+            call ctx%getmsg ( 'SHORT', errsht )
+            call ctx%getmsg ( 'LONG', errlng )
+            call ctx%reset ( )
+            call ekcls ( ctx, handle )
+            call ctx%reset ( )
+            call ctx%setmsg ( trim ( errlng ) )
+            call ctx%sigerr ( trim ( errsht ) )
+         end block
          return
       end if
       associate ( ftpool => ctx%spice%ekqmgr%ftpool, &
@@ -30097,7 +30450,7 @@ contains
                              'maximum number of distinct tables has ' // &
                              'already been reached.'                   )
                call ctx%errhan ( '#', handle                               )
-               call ctx%sigerr ( 'SPICE(EKTABLELISTFULL)'                  )
+               errnam = 'SPICE(EKTABLELISTFULL)'
 
             else if ( problm == 'DUPLICATE_COLUMN_NAMES' ) then
 
@@ -30107,7 +30460,7 @@ contains
                call ctx%errhan ( '#',      handle                          )
                call ctx%errint ( '#',      seg                             )
                call ctx%errch  ( '#',      tabnam                          )
-               call ctx%sigerr ( 'SPICE(EKCOLNUMMISMATCH)'                 )
+               errnam = 'SPICE(EKCOLNUMMISMATCH)'
 
             else if ( problm == 'COLUMN_NUMBER_MISMATCH' ) then
 
@@ -30120,7 +30473,7 @@ contains
                call ctx%errint ( '#',      seg                             )
                call ctx%errint ( '#',      npcol                           )
                call ctx%errch  ( '#',      tabnam                          )
-               call ctx%sigerr ( 'SPICE(EKCOLNUMMISMATCH)'                 )
+               errnam = 'SPICE(EKCOLNUMMISMATCH)'
 
             else if ( problm == 'MISMATCHED_COLUMN_ATTRIBUTES' ) then
 
@@ -30132,7 +30485,7 @@ contains
                call ctx%errhan ( '#',  handle                              )
                call ctx%errch  ( '#',  colnam                              )
                call ctx%errint ( '*',  seg                                 )
-               call ctx%sigerr ( 'SPICE(BADATTRIBUTES)'                    )
+               errnam = 'SPICE(BADATTRIBUTES)'
 
             else if ( problm == 'DESCRIPTOR_TABLE_FULL' ) then
 
@@ -30140,7 +30493,7 @@ contains
                               'maximum allowed number of loaded '     // &
                               'columns already been reached.'          )
                call ctx%errhan ( '#',      handle                          )
-               call ctx%sigerr ( 'SPICE(COLDESCTABLEFULL)'                 )
+               errnam = 'SPICE(COLDESCTABLEFULL)'
 
             else if ( problm == 'ATTRIBUTE_TABLE_FULL' ) then
 
@@ -30149,7 +30502,7 @@ contains
                              'distinct attributes has already been '  // &
                              'reached.'                                )
                call ctx%errhan ( '#',      handle                          )
-               call ctx%sigerr ( 'SPICE(EKCOLATTRTABLEFULL)'               )
+               errnam = 'SPICE(EKCOLATTRTABLEFULL)'
 
             else if ( problm == 'MISSING_COLUMN' ) then
 
@@ -30160,7 +30513,7 @@ contains
                call ctx%errch  ( '#',      colnam                          )
                call ctx%errch  ( '#',      tabnam                          )
                call ctx%errint ( '#',      seg                             )
-               call ctx%sigerr ( 'SPICE(EKMISSINGCOLUMN)'                  )
+               errnam = 'SPICE(EKMISSINGCOLUMN)'
 
             else
 
@@ -30170,11 +30523,20 @@ contains
                              'bug in EKLEF if you see this message.'   )
                call ctx%errhan ( '#',      handle                          )
                call ctx%errch  ( '#',      problm                          )
-               call ctx%sigerr ( 'SPICE(BUG)'                              )
+               errnam = 'SPICE(BUG)'
 
             end if
 
+!
+!           PEPPER: SPICELIB signaled the error first; EKCLS then
+!           returned at once (an error was signaled), so the file stayed
+!           open and its handle leaked. The message is set while the
+!           file is open (ERRHAN needs it), the file is closed, and then
+!           the error is signaled.
+!
             call ekcls  ( ctx,  handle )
+
+            call ctx%sigerr ( trim ( errnam ) )
 
             return
 
@@ -33569,7 +33931,8 @@ contains
          call ctx%setmsg ( 'The SELECT column index # is out of the ' // &
                        'valid range 1:#'                          )
          call ctx%errint ( '#', selidx                                )
-         call ctx%errint ( '#', ntab                                  )
+         ! PEPPER: SPICELIB gave NTAB (the table count) as the range.
+         call ctx%errint ( '#', nsel                                  )
          call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                      )
          return
       end if
@@ -34359,7 +34722,8 @@ contains
          call ctx%setmsg ( 'The SELECT column index # is out of the ' // &
                        'valid range 1:#'                          )
          call ctx%errint ( '#', selidx                                )
-         call ctx%errint ( '#', ntab                                  )
+         ! PEPPER: SPICELIB gave NTAB (the table count) as the range.
+         call ctx%errint ( '#', nsel                                  )
          call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                      )
          return
       end if
@@ -35342,7 +35706,8 @@ contains
          call ctx%setmsg ( 'The SELECT column index # is out of the ' // &
                        'valid range 1:#'                          )
          call ctx%errint ( '#', selidx                                )
-         call ctx%errint ( '#', ntab                                  )
+         ! PEPPER: SPICELIB gave NTAB (the table count) as the range.
+         call ctx%errint ( '#', nsel                                  )
          call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                      )
          return
       end if
@@ -36152,7 +36517,8 @@ contains
          call ctx%setmsg ( 'The SELECT column index # is out of the ' // &
                        'valid range 1:#'                          )
          call ctx%errint ( '#', selidx                                )
-         call ctx%errint ( '#', ntab                                  )
+         ! PEPPER: SPICELIB gave NTAB (the table count) as the range.
+         call ctx%errint ( '#', nsel                                  )
          call ctx%sigerr ( 'SPICE(INVALIDINDEX)'                      )
          return
       end if
@@ -37078,6 +37444,15 @@ contains
       if ( ctx%failed() ) return
 
 !
+!     PEPPER: check the new entry before changing anything. SPICELIB
+!     checked that nulls are allowed only when the old entry was null
+!     (ZZEKUE01, 02) or after deleting the old entry (ZZEKUE03 to 06).
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, 1_ip, isnull )
+
+      if ( ctx%failed() ) return
+
+!
 !     Is this file handle valid--is the file open for paged write
 !     access?  Signal an error if not.
 !
@@ -37339,6 +37714,15 @@ contains
 !
 !     Standard SPICE error handling.
 !
+      if ( ctx%failed() ) return
+
+!
+!     PEPPER: check the new entry before changing anything. SPICELIB
+!     checked that nulls are allowed only when the old entry was null
+!     (ZZEKUE01, 02) or after deleting the old entry (ZZEKUE03 to 06).
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, 1_ip, isnull )
+
       if ( ctx%failed() ) return
 
 !
@@ -37630,6 +38014,8 @@ contains
       integer(ip) :: nlinks
       integer(ip) :: nrec
       integer(ip) :: p
+      integer(ip) :: pi
+      integer(ip) :: ptr
       integer(ip) :: recptr
       integer(ip) :: segdsc ( sdscsz )
       integer(ip) :: unit
@@ -37772,6 +38158,31 @@ contains
 !
       call zzekglnk ( ctx, handle, int, p, nlinks )
 
+!
+!     PEPPER: SPICELIB's ZZEKFF01 (fast load) left the link counts of
+!     its record pointer pages at 0, and this routine then freed such
+!     a page at each deletion from it (corrupting the free list). A
+!     count below 1 cannot be right for a page holding this record's
+!     pointer: count the segment's record pointers on the page instead
+!     (files written by SPICELIB's fast load).
+!
+      if ( nlinks < 1 ) then
+
+         nlinks = 0
+
+         do i = 1, nrec
+
+            call zzektrdp ( ctx, handle, segdsc(rtidx), i, ptr )
+            call zzekpgpg ( ctx, int, ptr+1, pi, base )
+
+            if ( pi == p ) nlinks = nlinks + 1
+
+         end do
+
+         if ( ctx%failed() ) return
+
+      end if
+
       if ( nlinks > 1 ) then
 
          call zzekslnk ( ctx, handle, int, p, nlinks-1 )
@@ -37829,6 +38240,16 @@ contains
       !>
       !>              If the  column has fixed-size entries, then NVALS
       !>              must equal the entry size for the specified column.
+      !>
+      !>              PEPPER: a scalar column has entries of size 1:
+      !>              NVALS must be 1 (SPICELIB ignored NVALS for a
+      !>              scalar column and used the first value).
+      !>
+      !>              PEPPER: the entry is checked (exceptions 6 to 8)
+      !>              before anything is changed. SPICELIB allowed a
+      !>              null value in a column without nulls when the old
+      !>              entry was not null, and deleted an array entry
+      !>              before finding an error in the new one.
       !>
       !>              For columns with variable-sized entries, the size
       !>              of the new entry need not match the size of the
@@ -37990,6 +38411,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx, handle, segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle, segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -38018,6 +38440,15 @@ contains
 !     Look up the record pointer for the target record.
 !
       call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
+!
+!     PEPPER: check the entry first (nulls allowed, NVALS): SPICELIB
+!     did not check NVALS for a scalar column, and in an update checked
+!     only when the old entry was null, or after deleting it.
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
+      if ( ctx%failed() ) return
 
 !
 !     Determine whether the EK is shadowed.
@@ -38099,6 +38530,16 @@ contains
       !>
       !>              If the  column has fixed-size entries, then NVALS
       !>              must equal the entry size for the specified column.
+      !>
+      !>              PEPPER: a scalar column has entries of size 1:
+      !>              NVALS must be 1 (SPICELIB ignored NVALS for a
+      !>              scalar column and used the first value).
+      !>
+      !>              PEPPER: the entry is checked (exceptions 6 to 8)
+      !>              before anything is changed. SPICELIB allowed a
+      !>              null value in a column without nulls when the old
+      !>              entry was not null, and deleted an array entry
+      !>              before finding an error in the new one.
       !>
       !>              For columns with variable-sized entries, the size
       !>              of the new entry need not match the size of the
@@ -38256,6 +38697,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx, handle, segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle, segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -38284,6 +38726,15 @@ contains
 !     Look up the record pointer for the target record.
 !
       call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
+!
+!     PEPPER: check the entry first (nulls allowed, NVALS): SPICELIB
+!     did not check NVALS for a scalar column, and in an update checked
+!     only when the old entry was null, or after deleting it.
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
+      if ( ctx%failed() ) return
 
 !
 !     Determine whether the EK is shadowed.
@@ -39772,7 +40223,8 @@ contains
             error  =  .true.
             errmsg =  'Non-scalar column <#> having size # found '  // &
                       'in query constraint.'
-            call repmc_inplace ( errmsg, '#', query(lxb(1):lxe(2)) )
+!           PEPPER: SPICELIB used LXE(2), not set yet.
+            call repmc_inplace ( errmsg, '#', query(lxb(1):lxe(1)) )
             call repmi_inplace ( errmsg, '#', lhssiz )
 
             errptr =  lxb(1)
@@ -39840,7 +40292,9 @@ contains
                error  =  .true.
                errmsg =  'Non-scalar column <#> having size # found '// &
                          'in query constraint.'
-               call repmc_inplace ( errmsg, '#', query(lxb(1):lxe(2)) )
+!              PEPPER: SPICELIB named the text from the left-hand
+!              column to the end of this one.
+               call repmc_inplace ( errmsg, '#', query(lxb(2):lxe(2)) )
                call repmi_inplace ( errmsg, '#', rhssiz )
 
                errptr =  lxb(2)
@@ -39883,7 +40337,11 @@ contains
 !           operator is `IS NULL' or `IS NOT NULL', there are no
 !           further semantic checks to be made.
 !
-            if ( nulval ) return
+!           PEPPER: SPICELIB returned here, skipping the checks of
+!           the following constraints and of the ORDER BY columns, and
+!           leaving the query not marked as checked.
+!
+            if ( nulval ) cycle
 
 !
 !           Get the data type of the value on the RHS.
@@ -39956,7 +40414,8 @@ contains
             error  =  .true.
             errmsg =  'Non-scalar column <#> having size # found '  // &
                       'in order-by column.'
-            call repmc_inplace ( errmsg, '#', query(lxb(1):lxe(2)) )
+!           PEPPER: SPICELIB used LXE(2), from a constraint if any.
+            call repmc_inplace ( errmsg, '#', query(lxb(1):lxe(1)) )
             call repmi_inplace ( errmsg, '#', attdsc(4) )
 
             errptr =  lxb(1)
@@ -40358,6 +40817,15 @@ contains
       if ( ctx%failed() ) return
 
 !
+!     PEPPER: check the new entry before changing anything. SPICELIB
+!     checked that nulls are allowed only when the old entry was null
+!     (ZZEKUE01, 02) or after deleting the old entry (ZZEKUE03 to 06).
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, 1_ip, isnull )
+
+      if ( ctx%failed() ) return
+
+!
 !     Get rid of the old column entry first.
 !
       call zzekde03 ( ctx, handle, segdsc, coldsc, recptr )
@@ -40399,6 +40867,22 @@ contains
       !>
       !>              If the  column has fixed-size entries, then NVALS
       !>              must equal the entry size for the specified column.
+      !>
+      !>              PEPPER: a scalar column has entries of size 1:
+      !>              NVALS must be 1 (SPICELIB ignored NVALS for a
+      !>              scalar column and used the first value).
+      !>
+      !>              A string longer than the column's declared
+      !>              string length is truncated to that length,
+      !>              without an error, as in SPICELIB (and as a
+      !>              Fortran assignment would); trailing blanks are
+      !>              not stored.
+      !>
+      !>              PEPPER: the entry is checked (exceptions 6 to 8)
+      !>              before anything is changed. SPICELIB allowed a
+      !>              null value in a column without nulls when the old
+      !>              entry was not null, and deleted an array entry
+      !>              before finding an error in the new one.
       !>
       !>              For columns with variable-sized entries, the size
       !>              of the new entry need not match the size of the
@@ -40797,6 +41281,7 @@ contains
 !     this descriptor, get the column descriptor.
 !
       call zzeksdsc ( ctx, handle, segno,  segdsc          )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
       call zzekcdsc ( ctx, handle, segdsc, column, coldsc  )
 
       if ( ctx%failed() ) return
@@ -40825,6 +41310,15 @@ contains
 !     Look up the record pointer for the target record.
 !
       call zzektrdp ( ctx, handle, segdsc(rtidx), recno, recptr )
+      if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined record pointer)
+!
+!     PEPPER: check the entry first (nulls allowed, NVALS): SPICELIB
+!     did not check NVALS for a scalar column, and in an update checked
+!     only when the old entry was null, or after deleting it.
+!
+      call ek_check_entry ( ctx, handle, segdsc, coldsc, recptr, nvals, isnull )
+
+      if ( ctx%failed() ) return
 
 !
 !     Determine whether the EK is shadowed.
@@ -43110,7 +43604,7 @@ contains
       ncol = 0
       do seg = 1, nseg
          call zzeksdsc ( ctx, handle, seg, segdsc )
-         if ( ctx%failed() ) return
+         if ( ctx%failed() ) return  ! PEPPER: SPICELIB went on (undefined descriptor)
          ncol = ncol + segdsc(ncidx)
       end do
       associate ( q => ctx%spice%ekqmgr )

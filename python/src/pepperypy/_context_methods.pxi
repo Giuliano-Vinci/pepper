@@ -7792,6 +7792,59 @@ cdef class _ContextRoutines(_ContextBase):
             self._leave()
         return np.ascontiguousarray(_o_xform[:_n].reshape(_n, 6, 6).transpose(0, 2, 1))
 
+    def eul2xf2(self, eulang, axisa, axisb, axisc):
+        """The 9x9 transformation of position, velocity and acceleration for a rotation given by Euler angles, their rates and their second derivatives (PEPPER): `eul2xf` extended with the rotation's second derivative (plans/acceleration_plan.md).
+        
+        :param eulang: The Euler angles ALPHA, BETA, GAMMA, their rates, and their second derivatives.
+        :param axisa: Axis A of the Euler angle factorization.
+        :param axisb: Axis B of the Euler angle factorization.
+        :param axisc: Axis C of the Euler angle factorization.
+        :return: The transformation of position, velocity and acceleration."""
+        cdef int _c_axisa = axisa
+        cdef int _c_axisb = axisb
+        cdef int _c_axisc = axisc
+        cdef int _st = 0
+        cdef cnp.ndarray _a_eulang = _input(eulang, NPY_DOUBLE, 9, -1, False)
+        cdef cnp.ndarray _a_xform = _empty(NPY_DOUBLE, 9, 9)
+        self._enter()
+        try:
+            _st = pepper_eul2xf2(self._ptr, <double*>cnp.PyArray_DATA(_a_eulang), _c_axisa, _c_axisb, _c_axisc, <double*>cnp.PyArray_DATA(_a_xform))
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_xform
+
+    def eul2xf2_v(self, eulang, axisa, axisb, axisc):
+        """`eul2xf2` at each element of `eulang` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `eul2xf2`. The results are arrays whose first dimension is the number of elements."""
+        cdef int _c_axisa = axisa
+        cdef int _c_axisb = axisb
+        cdef int _c_axisc = axisc
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef cnp.ndarray _v_eulang = np.ascontiguousarray(eulang, dtype=np.float64)
+        if _v_eulang.ndim == 1: _v_eulang = _v_eulang.reshape(1, -1)
+        if _v_eulang.ndim != 2 or _v_eulang.shape[1] != 9: raise ValueError("eulang: expected vectors of 9 values")
+        cdef const double *_pv_eulang = <const double*>cnp.PyArray_DATA(_v_eulang)
+        cdef Py_ssize_t _s_eulang = 0 if _v_eulang.shape[0] == 1 else 9
+        cdef Py_ssize_t _n = _vlen([_v_eulang.shape[0]])
+        cdef cnp.ndarray _o_xform = np.empty((max(_n, 1), 81), dtype=np.float64)
+        cdef double *_q_xform = <double*>cnp.PyArray_DATA(_o_xform)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_eul2xf2(self._ptr, _pv_eulang + _i * _s_eulang, _c_axisa, _c_axisb, _c_axisc, _q_xform + _i * 81)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return np.ascontiguousarray(_o_xform[:_n].reshape(_n, 9, 9).transpose(0, 2, 1))
+
     def ev2lin(self, et, geophs, elems):
         """**Deprecated:** This routine has been superseded by the SPICELIB routine `evsgp4`. *ALL* TLE evaluations should use that routine. NAIF supports `ev2lin` only for backward compatibility.
         
@@ -15460,6 +15513,134 @@ cdef class _ContextRoutines(_ContextBase):
             self._leave()
         return _copy1(NPY_INT32, _c_ids, _c_ids_n)
 
+    def spkacc(self, targ, et, ref, abcorr, obs):
+        """The state and acceleration of a target body relative to an observing body, by names (PEPPER; plans/acceleration_plan.md): `spkezr` extended with the acceleration, as `spkacci` extends `spkez`.
+        
+        :param targ: Target body name (or ID code).
+        :param et: Observer epoch (TDB seconds past J2000).
+        :param ref: Reference frame of the output state.
+        :param abcorr: Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+        :param obs: Observing body name (or ID code).
+        :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target.; One way light time between observer and target (s)."""
+        cdef double _c_et = et
+        cdef double _c_lt = 0
+        cdef int _st = 0
+        cdef bytes _b_targ = _b(targ)
+        cdef bytes _b_ref = _b(ref)
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef bytes _b_obs = _b(obs)
+        cdef const char *_c_targ = _b_targ
+        cdef const char *_c_ref = _b_ref
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef const char *_c_obs = _b_obs
+        cdef cnp.ndarray _a_state = _empty(NPY_DOUBLE, 9, -1)
+        self._enter()
+        try:
+            _st = pepper_spkacc(self._ptr, _c_targ, _c_et, _c_ref, _c_abcorr, _c_obs, <double*>cnp.PyArray_DATA(_a_state), &_c_lt)
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_state, _c_lt
+
+    def spkacc_v(self, targ, et, ref, abcorr, obs):
+        """`spkacc` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `spkacc`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is spkacc's)")
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef bytes _b_targ = _b(targ)
+        cdef const char *_c_targ = _b_targ
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef bytes _b_ref = _b(ref)
+        cdef const char *_c_ref = _b_ref
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef bytes _b_obs = _b(obs)
+        cdef const char *_c_obs = _b_obs
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_state = np.empty((max(_n, 1), 9), dtype=np.float64)
+        cdef double *_q_state = <double*>cnp.PyArray_DATA(_o_state)
+        cdef cnp.ndarray _o_lt = np.empty(max(_n, 1), dtype=np.float64)
+        cdef double *_q_lt = <double*>cnp.PyArray_DATA(_o_lt)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_spkacc(self._ptr, _c_targ, _pv_et[_i * _s_et], _c_ref, _c_abcorr, _c_obs, _q_state + _i * 9, _q_lt + _i)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _o_state[:_n], _o_lt[:_n]
+
+    def spkacci(self, targ, et, ref, abcorr, obs):
+        """The state and acceleration of a target body relative to an observing body, by ID codes (PEPPER; plans/acceleration_plan.md): `spkez` extended with the acceleration.
+        
+        :param targ: Target body (ID code).
+        :param et: Observer epoch (TDB seconds past J2000).
+        :param ref: Reference frame of the output state.
+        :param abcorr: Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+        :param obs: Observing body (ID code).
+        :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target.; One way light time between observer and target (s)."""
+        cdef int _c_targ = targ
+        cdef double _c_et = et
+        cdef int _c_obs = obs
+        cdef double _c_lt = 0
+        cdef int _st = 0
+        cdef bytes _b_ref = _b(ref)
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_ref = _b_ref
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef cnp.ndarray _a_state = _empty(NPY_DOUBLE, 9, -1)
+        self._enter()
+        try:
+            _st = pepper_spkacci(self._ptr, _c_targ, _c_et, _c_ref, _c_abcorr, _c_obs, <double*>cnp.PyArray_DATA(_a_state), &_c_lt)
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_state, _c_lt
+
+    def spkacci_v(self, targ, et, ref, abcorr, obs):
+        """`spkacci` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `spkacci`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is spkacci's)")
+        cdef int _c_targ = targ
+        cdef int _c_obs = obs
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef bytes _b_ref = _b(ref)
+        cdef const char *_c_ref = _b_ref
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_state = np.empty((max(_n, 1), 9), dtype=np.float64)
+        cdef double *_q_state = <double*>cnp.PyArray_DATA(_o_state)
+        cdef cnp.ndarray _o_lt = np.empty(max(_n, 1), dtype=np.float64)
+        cdef double *_q_lt = <double*>cnp.PyArray_DATA(_o_lt)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_spkacci(self._ptr, _c_targ, _pv_et[_i * _s_et], _c_ref, _c_abcorr, _c_obs, _q_state + _i * 9, _q_lt + _i)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _o_state[:_n], _o_lt[:_n]
+
     def spkacs(self, targ, et, ref, abcorr, obs):
         """Return the state (position and velocity) of a target body relative to an observer, optionally corrected for light time and stellar aberration, expressed relative to an inertial reference frame.
         
@@ -15890,6 +16071,86 @@ cdef class _ContextRoutines(_ContextBase):
             self._leave()
         return _o_state[:_n], _o_lt[:_n]
 
+    def spkcpoa(self, target, et, outref, refloc, abcorr, obspos, obsctr, obsref):
+        """The state and acceleration of a target body relative to an observer at a constant position relative to a center of motion (PEPPER): `spkcpo` extended with the acceleration (`spkcvoa` with zero velocity). A ground station's state and acceleration, for example.
+        
+        :param target: Name of target ephemeris object.
+        :param et: Observation epoch.
+        :param outref: Reference frame of output state.
+        :param refloc: Output reference frame evaluation locus.
+        :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+        :param obspos: Observer position relative to center of motion.
+        :param obsctr: Center of motion of observer.
+        :param obsref: Frame of observer position.
+        :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer."""
+        cdef double _c_et = et
+        cdef double _c_lt = 0
+        cdef int _st = 0
+        cdef bytes _b_target = _b(target)
+        cdef bytes _b_outref = _b(outref)
+        cdef bytes _b_refloc = _b(refloc)
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef bytes _b_obsctr = _b(obsctr)
+        cdef bytes _b_obsref = _b(obsref)
+        cdef const char *_c_target = _b_target
+        cdef const char *_c_outref = _b_outref
+        cdef const char *_c_refloc = _b_refloc
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef const char *_c_obsctr = _b_obsctr
+        cdef const char *_c_obsref = _b_obsref
+        cdef cnp.ndarray _a_obspos = _input(obspos, NPY_DOUBLE, 3, -1, False)
+        cdef cnp.ndarray _a_state = _empty(NPY_DOUBLE, 9, -1)
+        self._enter()
+        try:
+            _st = pepper_spkcpoa(self._ptr, _c_target, _c_et, _c_outref, _c_refloc, _c_abcorr, <double*>cnp.PyArray_DATA(_a_obspos), _c_obsctr, _c_obsref, <double*>cnp.PyArray_DATA(_a_state), &_c_lt)
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_state, _c_lt
+
+    def spkcpoa_v(self, target, et, outref, refloc, abcorr, obspos, obsctr, obsref):
+        """`spkcpoa` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `spkcpoa`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is spkcpoa's)")
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef bytes _b_target = _b(target)
+        cdef const char *_c_target = _b_target
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef bytes _b_outref = _b(outref)
+        cdef const char *_c_outref = _b_outref
+        cdef bytes _b_refloc = _b(refloc)
+        cdef const char *_c_refloc = _b_refloc
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef cnp.ndarray _a_obspos = _input(obspos, NPY_DOUBLE, 3, -1, False)
+        cdef const double *_p_obspos = <const double*>cnp.PyArray_DATA(_a_obspos)
+        cdef bytes _b_obsctr = _b(obsctr)
+        cdef const char *_c_obsctr = _b_obsctr
+        cdef bytes _b_obsref = _b(obsref)
+        cdef const char *_c_obsref = _b_obsref
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_state = np.empty((max(_n, 1), 9), dtype=np.float64)
+        cdef double *_q_state = <double*>cnp.PyArray_DATA(_o_state)
+        cdef cnp.ndarray _o_lt = np.empty(max(_n, 1), dtype=np.float64)
+        cdef double *_q_lt = <double*>cnp.PyArray_DATA(_o_lt)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_spkcpoa(self._ptr, _c_target, _pv_et[_i * _s_et], _c_outref, _c_refloc, _c_abcorr, _p_obspos, _c_obsctr, _c_obsref, _q_state + _i * 9, _q_lt + _i)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _o_state[:_n], _o_lt[:_n]
+
     def spkcpt(self, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
         """Return the state, relative to a specified observer, of a target having constant position in a specified reference frame. The target's position is provided by the calling program rather than by loaded SPK files.
         
@@ -15976,6 +16237,86 @@ cdef class _ContextRoutines(_ContextBase):
             with nogil:
                 for _i in range(_n):
                     _st = pepper_spkcpt(self._ptr, _p_trgpos, _c_trgctr, _c_trgref, _pv_et[_i * _s_et], _c_outref, _c_refloc, _c_abcorr, _c_obsrvr, _q_state + _i * 6, _q_lt + _i)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _o_state[:_n], _o_lt[:_n]
+
+    def spkcpta(self, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+        """The state and acceleration of a target at a constant position relative to a center of motion, relative to an observing body (PEPPER): `spkcpt` extended with the acceleration (`spkcvta` with zero velocity). A landmark's state and acceleration seen from a spacecraft, for example.
+        
+        :param trgpos: Target position relative to center of motion.
+        :param trgctr: Center of motion of target.
+        :param trgref: Frame of target position.
+        :param et: Observation epoch.
+        :param outref: Reference frame of output state.
+        :param refloc: Output reference frame evaluation locus.
+        :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+        :param obsrvr: Name of observing ephemeris object.
+        :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer."""
+        cdef double _c_et = et
+        cdef double _c_lt = 0
+        cdef int _st = 0
+        cdef bytes _b_trgctr = _b(trgctr)
+        cdef bytes _b_trgref = _b(trgref)
+        cdef bytes _b_outref = _b(outref)
+        cdef bytes _b_refloc = _b(refloc)
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef bytes _b_obsrvr = _b(obsrvr)
+        cdef const char *_c_trgctr = _b_trgctr
+        cdef const char *_c_trgref = _b_trgref
+        cdef const char *_c_outref = _b_outref
+        cdef const char *_c_refloc = _b_refloc
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef const char *_c_obsrvr = _b_obsrvr
+        cdef cnp.ndarray _a_trgpos = _input(trgpos, NPY_DOUBLE, 3, -1, False)
+        cdef cnp.ndarray _a_state = _empty(NPY_DOUBLE, 9, -1)
+        self._enter()
+        try:
+            _st = pepper_spkcpta(self._ptr, <double*>cnp.PyArray_DATA(_a_trgpos), _c_trgctr, _c_trgref, _c_et, _c_outref, _c_refloc, _c_abcorr, _c_obsrvr, <double*>cnp.PyArray_DATA(_a_state), &_c_lt)
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_state, _c_lt
+
+    def spkcpta_v(self, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+        """`spkcpta` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `spkcpta`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is spkcpta's)")
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef cnp.ndarray _a_trgpos = _input(trgpos, NPY_DOUBLE, 3, -1, False)
+        cdef const double *_p_trgpos = <const double*>cnp.PyArray_DATA(_a_trgpos)
+        cdef bytes _b_trgctr = _b(trgctr)
+        cdef const char *_c_trgctr = _b_trgctr
+        cdef bytes _b_trgref = _b(trgref)
+        cdef const char *_c_trgref = _b_trgref
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef bytes _b_outref = _b(outref)
+        cdef const char *_c_outref = _b_outref
+        cdef bytes _b_refloc = _b(refloc)
+        cdef const char *_c_refloc = _b_refloc
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef bytes _b_obsrvr = _b(obsrvr)
+        cdef const char *_c_obsrvr = _b_obsrvr
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_state = np.empty((max(_n, 1), 9), dtype=np.float64)
+        cdef double *_q_state = <double*>cnp.PyArray_DATA(_o_state)
+        cdef cnp.ndarray _o_lt = np.empty(max(_n, 1), dtype=np.float64)
+        cdef double *_q_lt = <double*>cnp.PyArray_DATA(_o_lt)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_spkcpta(self._ptr, _p_trgpos, _c_trgctr, _c_trgref, _pv_et[_i * _s_et], _c_outref, _c_refloc, _c_abcorr, _c_obsrvr, _q_state + _i * 9, _q_lt + _i)
                     if _st:
                         break
             if _st:
@@ -16081,6 +16422,89 @@ cdef class _ContextRoutines(_ContextBase):
             self._leave()
         return _o_state[:_n], _o_lt[:_n]
 
+    def spkcvoa(self, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref):
+        """The state and acceleration of a target body relative to an observer moving with a constant velocity relative to a center of motion (PEPPER): `spkcvo` extended with the acceleration, as `spkacci` extends `spkez`.
+        
+        :param target: Name of target ephemeris object.
+        :param et: Observation epoch.
+        :param outref: Reference frame of output state.
+        :param refloc: Output reference frame evaluation locus.
+        :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+        :param obssta: Observer state relative to center of motion.
+        :param obsepc: Epoch of observer state.
+        :param obsctr: Center of motion of observer.
+        :param obsref: Frame of observer state.
+        :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer."""
+        cdef double _c_et = et
+        cdef double _c_obsepc = obsepc
+        cdef double _c_lt = 0
+        cdef int _st = 0
+        cdef bytes _b_target = _b(target)
+        cdef bytes _b_outref = _b(outref)
+        cdef bytes _b_refloc = _b(refloc)
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef bytes _b_obsctr = _b(obsctr)
+        cdef bytes _b_obsref = _b(obsref)
+        cdef const char *_c_target = _b_target
+        cdef const char *_c_outref = _b_outref
+        cdef const char *_c_refloc = _b_refloc
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef const char *_c_obsctr = _b_obsctr
+        cdef const char *_c_obsref = _b_obsref
+        cdef cnp.ndarray _a_obssta = _input(obssta, NPY_DOUBLE, 6, -1, False)
+        cdef cnp.ndarray _a_state = _empty(NPY_DOUBLE, 9, -1)
+        self._enter()
+        try:
+            _st = pepper_spkcvoa(self._ptr, _c_target, _c_et, _c_outref, _c_refloc, _c_abcorr, <double*>cnp.PyArray_DATA(_a_obssta), _c_obsepc, _c_obsctr, _c_obsref, <double*>cnp.PyArray_DATA(_a_state), &_c_lt)
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_state, _c_lt
+
+    def spkcvoa_v(self, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref):
+        """`spkcvoa` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `spkcvoa`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is spkcvoa's)")
+        cdef double _c_obsepc = obsepc
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef bytes _b_target = _b(target)
+        cdef const char *_c_target = _b_target
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef bytes _b_outref = _b(outref)
+        cdef const char *_c_outref = _b_outref
+        cdef bytes _b_refloc = _b(refloc)
+        cdef const char *_c_refloc = _b_refloc
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef cnp.ndarray _a_obssta = _input(obssta, NPY_DOUBLE, 6, -1, False)
+        cdef const double *_p_obssta = <const double*>cnp.PyArray_DATA(_a_obssta)
+        cdef bytes _b_obsctr = _b(obsctr)
+        cdef const char *_c_obsctr = _b_obsctr
+        cdef bytes _b_obsref = _b(obsref)
+        cdef const char *_c_obsref = _b_obsref
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_state = np.empty((max(_n, 1), 9), dtype=np.float64)
+        cdef double *_q_state = <double*>cnp.PyArray_DATA(_o_state)
+        cdef cnp.ndarray _o_lt = np.empty(max(_n, 1), dtype=np.float64)
+        cdef double *_q_lt = <double*>cnp.PyArray_DATA(_o_lt)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_spkcvoa(self._ptr, _c_target, _pv_et[_i * _s_et], _c_outref, _c_refloc, _c_abcorr, _p_obssta, _c_obsepc, _c_obsctr, _c_obsref, _q_state + _i * 9, _q_lt + _i)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _o_state[:_n], _o_lt[:_n]
+
     def spkcvt(self, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
         """Return the state, relative to a specified observer, of a target having constant velocity in a specified reference frame. The target's state is provided by the calling program rather than by loaded SPK files.
         
@@ -16170,6 +16594,89 @@ cdef class _ContextRoutines(_ContextBase):
             with nogil:
                 for _i in range(_n):
                     _st = pepper_spkcvt(self._ptr, _p_trgsta, _c_trgepc, _c_trgctr, _c_trgref, _pv_et[_i * _s_et], _c_outref, _c_refloc, _c_abcorr, _c_obsrvr, _q_state + _i * 6, _q_lt + _i)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _o_state[:_n], _o_lt[:_n]
+
+    def spkcvta(self, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+        """The state and acceleration of a target moving with a constant velocity relative to a center of motion, relative to an observing body (PEPPER): `spkcvt` extended with the acceleration, as `spkcvoa` extends `spkcvo`.
+        
+        :param trgsta: Target state relative to center of motion.
+        :param trgepc: Epoch of target state.
+        :param trgctr: Center of motion of target.
+        :param trgref: Frame of target state.
+        :param et: Observation epoch.
+        :param outref: Reference frame of output state.
+        :param refloc: Output reference frame evaluation locus.
+        :param abcorr: Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+        :param obsrvr: Name of observing ephemeris object.
+        :return: Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.; One way light time between target and observer."""
+        cdef double _c_trgepc = trgepc
+        cdef double _c_et = et
+        cdef double _c_lt = 0
+        cdef int _st = 0
+        cdef bytes _b_trgctr = _b(trgctr)
+        cdef bytes _b_trgref = _b(trgref)
+        cdef bytes _b_outref = _b(outref)
+        cdef bytes _b_refloc = _b(refloc)
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef bytes _b_obsrvr = _b(obsrvr)
+        cdef const char *_c_trgctr = _b_trgctr
+        cdef const char *_c_trgref = _b_trgref
+        cdef const char *_c_outref = _b_outref
+        cdef const char *_c_refloc = _b_refloc
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef const char *_c_obsrvr = _b_obsrvr
+        cdef cnp.ndarray _a_trgsta = _input(trgsta, NPY_DOUBLE, 6, -1, False)
+        cdef cnp.ndarray _a_state = _empty(NPY_DOUBLE, 9, -1)
+        self._enter()
+        try:
+            _st = pepper_spkcvta(self._ptr, <double*>cnp.PyArray_DATA(_a_trgsta), _c_trgepc, _c_trgctr, _c_trgref, _c_et, _c_outref, _c_refloc, _c_abcorr, _c_obsrvr, <double*>cnp.PyArray_DATA(_a_state), &_c_lt)
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_state, _c_lt
+
+    def spkcvta_v(self, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr):
+        """`spkcvta` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `spkcvta`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is spkcvta's)")
+        cdef double _c_trgepc = trgepc
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef cnp.ndarray _a_trgsta = _input(trgsta, NPY_DOUBLE, 6, -1, False)
+        cdef const double *_p_trgsta = <const double*>cnp.PyArray_DATA(_a_trgsta)
+        cdef bytes _b_trgctr = _b(trgctr)
+        cdef const char *_c_trgctr = _b_trgctr
+        cdef bytes _b_trgref = _b(trgref)
+        cdef const char *_c_trgref = _b_trgref
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef bytes _b_outref = _b(outref)
+        cdef const char *_c_outref = _b_outref
+        cdef bytes _b_refloc = _b(refloc)
+        cdef const char *_c_refloc = _b_refloc
+        cdef bytes _b_abcorr = _b(abcorr)
+        cdef const char *_c_abcorr = _b_abcorr
+        cdef bytes _b_obsrvr = _b(obsrvr)
+        cdef const char *_c_obsrvr = _b_obsrvr
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_state = np.empty((max(_n, 1), 9), dtype=np.float64)
+        cdef double *_q_state = <double*>cnp.PyArray_DATA(_o_state)
+        cdef cnp.ndarray _o_lt = np.empty(max(_n, 1), dtype=np.float64)
+        cdef double *_q_lt = <double*>cnp.PyArray_DATA(_o_lt)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_spkcvta(self._ptr, _p_trgsta, _c_trgepc, _c_trgctr, _c_trgref, _pv_et[_i * _s_et], _c_outref, _c_refloc, _c_abcorr, _c_obsrvr, _q_state + _i * 9, _q_lt + _i)
                     if _st:
                         break
             if _st:
@@ -19492,6 +19999,59 @@ cdef class _ContextRoutines(_ContextBase):
         finally:
             self._leave()
         return np.ascontiguousarray(_o_xform[:_n].reshape(_n, 6, 6).transpose(0, 2, 1))
+
+    def sxform2(self, from_, to, et):
+        """The transformation of position, velocity and acceleration from one frame to another at an epoch (PEPPER): `sxform` extended with the frame's angular acceleration (plans/acceleration_plan.md).
+        
+        :param from_: Name of the frame to transform from.
+        :param to: Name of the frame to transform to.
+        :param et: Epoch of the transformation (TDB seconds past J2000).
+        :return: The transformation of position, velocity and acceleration."""
+        cdef double _c_et = et
+        cdef int _st = 0
+        cdef bytes _b_from = _b(from_)
+        cdef bytes _b_to = _b(to)
+        cdef const char *_c_from = _b_from
+        cdef const char *_c_to = _b_to
+        cdef cnp.ndarray _a_xform = _empty(NPY_DOUBLE, 9, 9)
+        self._enter()
+        try:
+            _st = pepper_sxform2(self._ptr, _c_from, _c_to, _c_et, <double*>cnp.PyArray_DATA(_a_xform))
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return _a_xform
+
+    def sxform2_v(self, from_, to, et):
+        """`sxform2` at each element of `et` (arrays), in a C loop with the GIL released (PepperyPy's; SpiceyPy's cyice has none).
+        
+        The other arguments are those of `sxform2`. The results are arrays whose first dimension is the number of elements."""
+        if np.ndim(et) == 0: raise ValueError("expected an array (a scalar is sxform2's)")
+        cdef Py_ssize_t _i
+        cdef int _st = 0
+        cdef bytes _b_from = _b(from_)
+        cdef const char *_c_from = _b_from
+        cdef bytes _b_to = _b(to)
+        cdef const char *_c_to = _b_to
+        cdef cnp.ndarray _v_et = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+        cdef const double *_pv_et = <const double*>cnp.PyArray_DATA(_v_et)
+        cdef Py_ssize_t _s_et = 0 if _v_et.shape[0] == 1 else 1
+        cdef Py_ssize_t _n = _vlen([_v_et.shape[0]])
+        cdef cnp.ndarray _o_xform = np.empty((max(_n, 1), 81), dtype=np.float64)
+        cdef double *_q_xform = <double*>cnp.PyArray_DATA(_o_xform)
+        self._enter()
+        try:
+            with nogil:
+                for _i in range(_n):
+                    _st = pepper_sxform2(self._ptr, _c_from, _c_to, _pv_et[_i * _s_et], _q_xform + _i * 81)
+                    if _st:
+                        break
+            if _st:
+                self._raise()
+        finally:
+            self._leave()
+        return np.ascontiguousarray(_o_xform[:_n].reshape(_n, 9, 9).transpose(0, 2, 1))
 
     def szpool(self, name):
         """Return the kernel pool size limitations.

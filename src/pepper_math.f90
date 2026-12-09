@@ -12,7 +12,7 @@ module pepper_math
 
    private
 
-   public :: approx, axisar, azlrec, brcktd, brckti, chbder, chbint, chbval,&
+   public :: approx, axisar, azlrec, brcktd, brckti, chbder, chbint, chbint2, chbval,&
       cyllat, cylrec, cylsph, dcbrt, det, drdcyl, drdlat, drdsph, ducrss,&
       dvcrss, dvdot, dvhat, dvnorm, el2cgv, even, exact, frame, gcd, ident,&
       insang, invert, latcyl, latrec, latsph, mequ, mequg, mtxm, mtxmg,&
@@ -2258,6 +2258,69 @@ contains
 
       return
       end subroutine chbint
+
+      !> Value, first and second derivatives of a Chebyshev polynomial
+      !> expansion (PEPPER): [[chbint]] extended with the second derivative,
+      !> by one more column of Clenshaw's recurrence (that of [[chbder]] with
+      !> NDERIV = 2).
+      !>
+      !> P and DPDX are computed with [[chbint]]'s statements, in the same
+      !> order, so they are its results to the last bit.
+      pure subroutine chbint2 ( cp, degp, x2s, x, p, dpdx, d2pdx2 )
+      use pepper_kinds, only: ip, wp
+      implicit none
+
+      real(wp), intent(in) :: cp  ( * )  !! DEGP+1 Chebyshev polynomial coefficients.
+      integer(ip), intent(in) :: degp  !! Degree of polynomial.
+      real(wp), intent(in) :: x2s ( 2 )  !! Transformation parameters of polynomial (midpoint, radius).
+      real(wp), intent(in) :: x  !! Value for which the polynomial is to be evaluated
+      real(wp), intent(out) :: p  !! Value of the polynomial at X
+      real(wp), intent(out) :: dpdx  !! Value of the derivative of the polynomial at X
+      real(wp), intent(out) :: d2pdx2  !! Value of the second derivative of the polynomial at X
+
+      integer(ip) :: j
+      real(wp) :: w  (3)
+      real(wp) :: dw (3)
+      real(wp) :: d2w(3)
+      real(wp) :: s
+      real(wp) :: s2
+
+      s     = (x-x2s(1)) / x2s(2)
+      s2    = 2.0_wp * s
+      j     = degp  + 1
+      w  (1) = 0.0_wp
+      w  (2) = 0.0_wp
+      dw (1) = 0.0_wp
+      dw (2) = 0.0_wp
+      d2w(1) = 0.0_wp
+      d2w(2) = 0.0_wp
+
+      do while ( j > 1 )
+
+         w (3) = w (2)
+         w (2) = w (1)
+         w (1) = cp(j)  + ( s2*w(2)  - w(3) )
+
+         dw(3) = dw(2)
+         dw(2) = dw(1)
+         dw(1) = w(2)*2.0_wp + dw(2)*s2 - dw(3)
+
+         d2w(3) = d2w(2)
+         d2w(2) = d2w(1)
+         d2w(1) = dw(2)*4.0_wp + d2w(2)*s2 - d2w(3)
+
+         j     = j - 1
+
+      end do
+
+      p      = cp(1) + ( s*w (1) - w (2) )
+      dpdx   =  w(1) + s*dw(1) - dw(2)
+      d2pdx2 =  dw(1)*2.0_wp + s*d2w(1) - d2w(2)
+
+      dpdx   = dpdx / x2s(2)
+      d2pdx2 = d2pdx2 / ( x2s(2) * x2s(2) )
+
+      end subroutine chbint2
 
       !> Return the value of a polynomial evaluated at the input X using
       !> the coefficients for the Chebyshev expansion of the polynomial.

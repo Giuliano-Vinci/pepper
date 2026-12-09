@@ -8667,11 +8667,14 @@ contains
       found   =  findex > 0
 
       if ( found ) then
-
-         call zzddhhlu ( ctx, handle, 'DAS', .false., number )
-
-         inquire ( unit = number, &
-                   name = fname  )
+!
+!        PEPPER: SPICELIB INQUIREd the name of the file's unit, which
+!        depends on the compiler (gfortran: the name as opened; ifx: the
+!        absolute path) and needs a unit (ZZDDHHLU may reopen the file).
+!        The name is taken from the handle manager's table, the name the
+!        file was opened with, as DAFHFN does.
+!
+         fname = file_name ( ctx%spice, handle )
 
       else
 
@@ -15199,9 +15202,10 @@ contains
 !     the file summary is assumed NOT to take into account the latest
 !     data addition.
 !
-      last    =  lastla( type )
-      dscrec  =  lastrc( type )
-
+!     PEPPER: SPICELIB read LASTLA(TYPE) and LASTRC(TYPE) before
+!     checking TYPE, so an unknown TYPE indexed them out of bounds before
+!     SPICE(DASINVALIDTYPE) was signaled. They are read after the check.
+!
       if ( type == dp ) then
 
          nw      =  nwd
@@ -15225,6 +15229,9 @@ contains
          return
 
       end if
+
+      last    =  lastla( type )
+      dscrec  =  lastrc( type )
 
 !
 !     Make sure that NWORDS is something sensible.
@@ -16164,6 +16171,12 @@ contains
       !>     The association of DAS logical addresses and data within the
       !>     specified file will remain unaffected by use of this routine.
       !>
+      !>     PEPPER: SPICELIB N0067 moved only the first directory record
+      !>     and its clusters, and did not update the moved directory's
+      !>     backward and forward pointers: a file with more than one
+      !>     directory record was corrupted. PEPPER moves every directory
+      !>     and updates the pointers.
+      !>
       !>     Normally, SPICELIB applications will not call this routine
       !>     directly, but will remove comments by calling DASRC.
       !>
@@ -16233,11 +16246,10 @@ contains
 !
       integer(ip), parameter :: char = 1
 
-
 !
-!     Directory pointer location (forward):
+!     PEPPER: SPICELIB declared FWDLOC = 1 here, which is the backward
+!     pointer; the module's FWDLOC (2) and BWDLOC (1) are used.
 !
-      integer(ip), parameter :: fwdloc = 1
 
       character(nwc) :: recc
 
@@ -16257,6 +16269,7 @@ contains
       integer(ip) :: ncomc
       integer(ip) :: ncomr
       integer(ip) :: nrec
+      integer(ip) :: nxtrec
       integer(ip) :: nresvc
       integer(ip) :: nresvr
       integer(ip) :: nshift
@@ -16385,6 +16398,25 @@ contains
 !           Read the current directory record and move it.
 !
             call dasioi ( ctx, 'READ',   unit,  nrec,         dirrec )
+!
+!           PEPPER: SPICELIB wrote the directory unchanged and followed
+!           its word 1 (the backward pointer, 0 for the first directory)
+!           as the next directory: later directories and their clusters
+!           were not moved, and the moved directory kept pointers to the
+!           old record numbers. Now the forward pointer is saved, and the
+!           backward and forward pointers are decreased by NSHIFT (null
+!           pointers unchanged), as DASACR increases them.
+!
+            nxtrec = dirrec ( fwdloc )
+
+            if ( dirrec(fwdloc) > 0 ) then
+               dirrec(fwdloc)  =  dirrec(fwdloc) - nshift
+            end if
+
+            if ( dirrec(bwdloc) > 0 ) then
+               dirrec(bwdloc)  =  dirrec(bwdloc) - nshift
+            end if
+
             call dasioi ( ctx, 'WRITE',  unit,  nrec-nshift,  dirrec )
 
 !
@@ -16473,7 +16505,7 @@ contains
 !
 !           Find the next directory record.
 !
-            nrec = dirrec ( fwdloc )
+            nrec = nxtrec
 
          end do
 

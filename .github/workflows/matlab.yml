@@ -1,0 +1,75 @@
+# The MATLAB interface (matlab/): the MEX file, built by build_pepper with
+# the runner's gfortran 14 and gcc, and its tests (matlab/tests), with MICE
+# as the reference.
+#
+# MATLAB comes from MathWorks' setup-matlab action: in a public repository
+# it is licensed automatically (no account, license or secret needed).
+# MICE (NAIF's MATLAB toolkit) and the test kernels are downloaded from NAIF
+# and cached.
+name: MATLAB
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  matlab:
+    name: MATLAB (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      - uses: fortran-lang/setup-fpm@v10
+        with:
+          fpm-version: v0.13.0
+
+      # build_pepper compiles with the gfortran on the PATH: gfortran 14.
+      - name: gfortran 14
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          ln -s "$(command -v gfortran-14)" "$RUNNER_TEMP/bin/gfortran"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Restore MICE and the kernels
+        id: cache-naif
+        uses: actions/cache@v6.0.0
+        with:
+          path: |
+            ~/mice
+            matlab/tests/kernels
+          key: naif-mice-N0067-kernels-v1
+
+      - name: MICE
+        if: steps.cache-naif.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL https://naif.jpl.nasa.gov/pub/naif/toolkit//MATLAB/PC_Linux_GCC_MATLAB9.x_64bit/packages/mice.tar.Z \
+            | tar -xz -C "$HOME"
+
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2026a
+
+      # MATLAB loads its own libgfortran, older than the one the MEX file was
+      # linked with: the system's is preloaded.
+      - name: Build and test
+        uses: matlab-actions/run-command@v3
+        env:
+          LD_PRELOAD: /usr/lib/x86_64-linux-gnu/libgfortran.so.5
+        with:
+          command: |
+            addpath(fullfile(getenv('HOME'), 'mice', 'lib'), fullfile(getenv('HOME'), 'mice', 'src', 'mice'));
+            cd matlab
+            build_pepper();
+            results = runtests('tests');
+            disp(table(results));
+            assertSuccess(results);

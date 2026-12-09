@@ -16,6 +16,7 @@ Writes:
   python/src/pepperypy/_spice_methods.pxi     methods of Spice
   python/src/pepperypy/_functions.pxi   the module-level functions
   python/COVERAGE.md                    SpiceyPy's functions against PepperyPy's
+  matlab/...                            the MATLAB interface (tools/gen_matlab.py)
 
 A procedure is wrapped when all its arguments are of a kind the generator
 knows: scalars; strings in, out and in/out; arrays of fixed size (also
@@ -51,7 +52,8 @@ EXCLUDE_CTX = {
     'errfnm', 'errhan', 'reset', 'getmsg', 'message', 'erract', 'errdev', 'errprt',
     'return', 'outmsg', 'seterr', 'accept', 'allowd', 'getsms', 'chkin', 'chkout',
     'trcoff', 'trcdep', 'trcmxd', 'trcnam', 'qcktrc', 'getlms', 'putlms', 'putsms',
-    'prepare_state', 'query_state', 'prepare_rotation', 'query_rotation', 'query_transform',
+    'prepare_state', 'query_state', 'prepare_position', 'query_position',
+    'prepare_rotation', 'query_rotation', 'query_transform',
     'gf_user_scalar', 'gf_user_boolean', 'uddc', 'instance',
 }
 # Instance procedures with hand-written wrappers.
@@ -356,6 +358,31 @@ def impl_docs():
     return _IMPL_DOCS
 
 
+def first_paragraph(doc):
+    """The first paragraph of a docstring (its lines up to the first blank
+    line or section heading), as one line."""
+    para = []
+    for l in doc:
+        if not l or l.startswith('#'):
+            if para:
+                break
+            continue
+        para.append(l)
+    return ' '.join(para).strip()
+
+
+def doc_summary(p):
+    """A procedure's one-line summary, for the C header and the Fortran
+    wrappers: the first sentence of its docstring's first paragraph (the
+    NAIF Abstract), or its name if it has no docstring, ending with its
+    period."""
+    para = ' '.join(first_paragraph(p.doc).split())
+    summary = para.split('. ')[0] if para else p.name
+    if not summary.endswith(('.', '."')):
+        summary += '.'
+    return summary
+
+
 def parse_context_interfaces():
     """The context's procedures: binding name -> Proc."""
     lines = join_continuations((ROOT / 'src/pepper_instance_module.f90').read_text().split('\n'))
@@ -422,6 +449,8 @@ def parse_spice_methods():
         while not re.match(r'\s*end\s+subroutine', lines[j]):
             j += 1
         decl = parse_decls(lines[i + 1:j], set(args))
+        if not doc:
+            doc = impl_docs().get('spice_' + name, [])
         p = Proc(name=name, impl='spice_' + name, owner='spice', args=[decl.get(a, Arg(a, 'other', '', [])) for a in args[1:]], doc=doc)
         procs[name] = p
     return procs
@@ -937,10 +966,10 @@ def fortran_shim(p):
     else:
         callstmt = f'call {call}'
     status = {'ctx': 'status_of(c_)', 'spice': 'spice_status(s_)', 'pure': '0_c_int'}[p.owner]
-    summary = ' '.join(p.doc).split('. ')[0].rstrip('.') if p.doc else p.name
+    summary = doc_summary(p)
     fname = 'c_' + p.cname
     out = []
-    out.append(f'   !> C interface of `{p.name}`: {summary}.')
+    out.append(f'   !> C interface of `{p.name}`: {summary}')
     head = f'   integer(c_int) function {fname} ( {", ".join(dummies)} ) bind(c, name=\'{p.cname}\')'
     out.extend(wrap_fortran(head))
     # The scalars that are array bounds are declared before the arrays: a
@@ -1064,21 +1093,13 @@ def c_params(p):
 
 def py_doc(p, params, aligned, outs, found):
     lines = []
-    text = ' '.join(l for l in p.doc if not l.startswith('PEPPER:') or True).strip()
-    if text:
-        # first paragraph
-        para = []
-        for l in p.doc:
-            if not l:
-                if para:
-                    break
-                continue
-            para.append(l)
-        lines.append(' '.join(para).replace('[[', '`').replace(']]', '`').replace('"', "'"))
+    para = first_paragraph(p.doc)
+    if para:
+        lines.append(para.replace('[[', '`').replace(']]', '`').replace('"', "'"))
     else:
         lines.append(p.name)
     lines.append('')
-    if '_' not in p.name:
+    if '_' not in p.name and '(PEPPER' not in lines[0]:     # (PEPPER's own routines: no NAIF page)
         lines.append(f'https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/FORTRAN/spicelib/{p.name}.html')
         lines.append('')
     for pn, a, d in params:
@@ -1402,6 +1423,8 @@ VECTORIZED = {
     'scs2e': ('sclkch',), 'sct2e': ('sclkdp',), 'spkapo': ('et',), 'spkcpo': ('et',), 'spkcpt': ('et',),
     'spkcvo': ('et',), 'spkcvt': ('et',), 'spkez': ('et',), 'spkezp': ('et',), 'spkezr': ('et',),
     'spkgeo': ('et',), 'spkgps': ('et',), 'spkpos': ('et',), 'spkpvn': ('et',), 'spkssb': ('et',),
+    'spkacc': ('et',), 'spkacci': ('et',), 'sxform2': ('et',), 'eul2xf2': ('eulang',),
+    'spkcpoa': ('et',), 'spkcpta': ('et',), 'spkcvoa': ('et',), 'spkcvta': ('et',),
     'str2et': ('timstr',), 'sincpt': ('et',), 'subpnt': ('et',), 'subslr': ('et',), 'sxform': ('et',),
     'timout': ('et',), 'trgsep': ('et',), 'unitim': ('epoch',), 'utc2et': ('utcstr',),
     'azlcpo': ('et', 'obspos'), 'occult': ('et',), 'phaseq': ('et',), 'tangpt': ('et',),
@@ -1440,7 +1463,8 @@ VEC_PEPPER = {'prop2b', 'eqncpv', 'dpspce', 'tipbod', 'tisbod', 'bodeul', 'pxfrm
               'spkacs', 'spkaps', 'spkapp', 'sce2t', 'nearpt', 'surfpt', 'surfnm', 'npedln', 'edpnt', 'drdlat',
               'drdcyl', 'drdsph', 'drdgeo', 'drdpgr', 'drdazl', 'dlatdr', 'dcyldr', 'dsphdr', 'dgeodr', 'dpgrdr',
               'dazldr', 'axisar', 'rotate', 'rotvec', 'eul2m', 'eul2xf', 'stelab', 'stlabx', 'm2eul', 'xf2eul',
-              'm2q', 'q2m', 'xf2rav', 'rav2xf', 'raxisa', 'invstm'}
+              'm2q', 'q2m', 'xf2rav', 'rav2xf', 'raxisa', 'invstm', 'spkacc', 'spkacci', 'sxform2', 'eul2xf2',
+              'spkcpoa', 'spkcpta', 'spkcvoa', 'spkcvta'}
 # Routines evaluated at every pair (epoch, vector) of their two arrays, as
 # cyice does: results (n epochs, m vectors, ...).
 VEC_OUTER = {'azlcpo', 'illumf', 'illumg', 'ilumin'}
@@ -1690,16 +1714,15 @@ def module_function(p, params, where, doc):
 # ----------------------------------------------------------------------
 
 
-def main():
+def wrapped_procs():
+    """The procedures the C interface wraps (name -> Proc, classified), those
+    it does not (name -> why), and the constants (name -> (value, doc))."""
     ctx = parse_context_interfaces()
     spice = parse_spice_methods()
     math_ = {}
     for mod in PURE_MODULES:
         for name, p in parse_math(mod).items():
             math_.setdefault(name, p)
-    consts = parse_constants()
-    spy = spiceypy_info()
-
     wrapped = {}
     skipped = {}
     for group, procs, excl in (('ctx', ctx, EXCLUDE_CTX), ('spice', spice, EXCLUDE_SPICE), ('pure', math_, set())):
@@ -1713,6 +1736,12 @@ def main():
                 skipped[name] = why
                 continue
             wrapped[name] = p
+    return wrapped, skipped, parse_constants()
+
+
+def main():
+    wrapped, skipped, consts = wrapped_procs()
+    spy = spiceypy_info()
 
     # Fortran
     shims = [fortran_shim(p) for p in wrapped.values()]
@@ -1743,8 +1772,8 @@ def main():
     core_h = (ROOT / 'tools/pepper_core.h').read_text()
     h = [core_h.rstrip(), '', '/* ---- The routines (generated) ---- */', '']
     for p in wrapped.values():
-        summary = ' '.join(p.doc).split('. ')[0].rstrip('.') if p.doc else p.name
-        h.append(f'/* {p.name}: {summary.replace("*/", "")}. */')
+        summary = doc_summary(p)
+        h.append(f'/* {p.name}: {summary.replace("*/", "")} */')
         h.append(f'int {p.cname}({", ".join(c_params(p))});')
     h += ['', '#ifdef __cplusplus', '}', '#endif', '', '#endif /* PEPPER_H */', '']
     (ROOT / 'include').mkdir(exist_ok=True)
@@ -1831,10 +1860,20 @@ def main():
         f'VECTORIZED = {sorted(vectorized)!r}\n'
         '#: Not generated, and why.\n'
         f'SKIPPED = {dict(sorted(skipped.items()))!r}\n')
+    undocumented = sorted(p.name for p in wrapped.values() if not first_paragraph(p.doc))
+    if undocumented:
+        # (no summary: the C header, the wrappers and the docstrings get the
+        # routine's name; issue #5 went unnoticed this way)
+        print(f'warning: {len(undocumented)} wrapped routines have no docstring: '
+              f'{", ".join(undocumented)}', file=sys.stderr)
     print(f'{len(wrapped)} wrapped ({sum(1 for p in wrapped.values() if p.owner == "ctx")} context, '
           f'{sum(1 for p in wrapped.values() if p.owner == "spice")} instance, '
           f'{sum(1 for p in wrapped.values() if p.owner == "pure")} math), '
           f'{len(consts)} constants, {len(skipped)} skipped')
+
+    # MATLAB (matlab/): the MEX commands and the M wrappers of the same routines
+    import gen_matlab
+    gen_matlab.generate(wrapped, consts)
 
 
 if __name__ == '__main__':

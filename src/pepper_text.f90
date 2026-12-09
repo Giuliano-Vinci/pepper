@@ -56,6 +56,12 @@ contains
       !>     If the output string is not large enough to contain the input
       !>     string, the cycled string is truncated on the right.
       !>
+      !>     PEPPER: OUTSTR is always set: a cycle by a multiple of the
+      !>     length gives OUTSTR = INSTR, and a longer OUTSTR is padded with
+      !>     blanks. SPICELIB N0067 left OUTSTR unset in the first case (the
+      !>     examples below held only when called in place) and left the
+      !>     extra characters unchanged in the second.
+      !>
       !>## Examples
       !>
       !>     'abcde'   cycled left twice becomes               'cdeab'
@@ -136,12 +142,24 @@ contains
       integer(ip) :: n
       integer(ip) :: limit
 
+!
+!     PEPPER: SPICELIB set OUTSTR only through the cycle: a cycle by a
+!     multiple of the length returned with OUTSTR unset (equal to INSTR
+!     only in place), and the part of a longer OUTSTR past LEN(INSTR) was
+!     never set. OUTSTR is the (blank-padded or truncated) input first;
+!     the cycle then overwrites each of its first LEN(INSTR) characters.
+!     A zero-length INSTR (MOD by zero in SPICELIB) leaves it blank.
+!
+      outstr = instr
+
       if ( ctx%failed() ) return
 !
 !     Get the length of the input string.
 !
       n     = len ( instr  )
       limit = len ( outstr )
+
+      if ( n == 0 ) return
 
 !
 !     A left cycle is the same as a right cycle by the opposite of
@@ -1173,7 +1191,7 @@ contains
       !>     'ABCDEFGHIJ'          3      5        'ABFGHIJ'
       !>     'The best rabbit'     5      8        'The  rabbit'
       !>     'The other woman'     1      4        'other woman'
-      !>     'An Apple a day'      2      2        'A apple a day'
+      !>     'An Apple a day'      2      2        'A Apple a day'
       !>     'An Apple a day'      5      2         An error is signaled.
       !>     'An Apple a day'      0      0         An error is signaled.
       !>     'An Apple a day'     -3      3         An error is signaled.
@@ -3357,7 +3375,7 @@ contains
       !>           25      Twice five syllables
       !>           26      Plus seven isn't much, but
       !>           27      That's haiku for you.
-      !>           28   BEGIN POEM
+      !>           28   END POEM
       !>           29
       !>           30   BEGIN EQUATION
       !>           31            2

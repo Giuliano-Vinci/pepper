@@ -714,6 +714,53 @@ contains
       end do
    end subroutine rotation_table_transform
 
+   !> A rotation table's 9x9 transformation (`frame_provider%transform2`):
+   !> the rotation and angular velocity of [[rotation_table_transform]]
+   !> (CKE05), and the angular acceleration from the same interpolation
+   !> ([[cke05_acc]]). With RAV2XF's dR/dt = -R [w x], the second derivative
+   !> is R ([w x]^2 - [dw/dt x]).
+   recursive module subroutine rotation_table_transform2 ( self, ctx, frame, et, xform, relative, found )
+      use pepper_inc_ckparam, only: ckmrsz
+      use pepper_math, only: rav2xf
+      implicit none
+      class(rotation_table), intent(in) :: self  !! the frame's tables
+      class(pepper_context), intent(inout) :: ctx  !! the context of the query
+      integer(ip), intent(in) :: frame  !! the frame's ID code
+      real(wp), intent(in) :: et  !! the epoch
+      real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from the frame to RELATIVE
+      integer(ip), intent(out) :: relative  !! the base frame
+      logical, intent(out) :: found  !! a table covers ET
+      real(wp) :: record(ckmrsz), cmat(3, 3), av(3), dav(3), clkout, ref2in(6, 6), x9(9, 9)
+      real(wp) :: w(3, 3), dw(3, 3)
+      integer(ip) :: s
+      xform = 0.0_wp
+      relative = 0
+      found = .false.
+      if ( ctx%failed() .or. frame == 0 ) return
+      do s = self%nseg, 1, -1
+         if ( et < self%tbeg(s) .or. et > self%tend(s) ) cycle
+         call ckr05 ( ctx, self%handle, self%descr(:, s), et, 0.0_wp, .true., record, found )
+         if ( ctx%failed() ) return
+         if ( .not. found ) cycle
+         call cke05_acc ( ctx, .true., record, cmat, av, clkout, dav )
+         if ( ctx%failed() ) return
+         call rav2xf ( cmat, av, ref2in )
+         w  = cross_matrix ( av )
+         dw = cross_matrix ( dav )
+         call xform9_build ( cmat, ref2in(4:6, 1:3), matmul ( cmat, matmul ( w, w ) - dw ), x9 )
+         call xform9_invert ( x9, xform )
+         relative = self%bases(s)
+         return
+      end do
+   contains
+      !> The cross-product matrix [v x] (its product with u is v x u).
+      pure function cross_matrix ( v ) result ( m )
+         real(wp), intent(in) :: v(3)  !! the vector
+         real(wp) :: m(3, 3)  !! [v x]
+         m = reshape ( [ 0.0_wp, v(3), -v(2), -v(3), 0.0_wp, v(1), v(2), -v(1), 0.0_wp ], [3, 3] )
+      end function cross_matrix
+   end subroutine rotation_table_transform2
+
    !> Define a body name of the kernel a builder makes (PEPPER): while the
    !> kernel is loaded, `name` translates to `code` and `code` to `name`
    !> (BODN2C, BODC2N, and every query that takes a name), as BODDEF

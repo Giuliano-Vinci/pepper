@@ -2917,7 +2917,7 @@ contains
       c_pepper_dnearp = status_of(c_)
    end function c_pepper_dnearp
 
-   !> C interface of `dp2hx`: Convert a double precision number to an equivalent character string using a base 16 "scientific notation."  ## Detailed Input  NUMBER   is the double precision number to be converted to a character string representation.
+   !> C interface of `dp2hx`: Convert a double precision number to an equivalent character string using a base 16 "scientific notation."
    integer(c_int) function c_pepper_dp2hx ( ctx, number, hxstr_size, hxstr, hxssiz ) bind(c, name='pepper_dp2hx')
       type(c_ptr), value :: ctx  !! the context
       real(c_double), value :: number  !! D.p. number to be converted.
@@ -4546,6 +4546,20 @@ contains
       c_pepper_eul2xf = status_of(c_)
    end function c_pepper_eul2xf
 
+   !> C interface of `eul2xf2`: The 9x9 transformation of position, velocity and acceleration for a rotation given by Euler angles, their rates and their second derivatives (PEPPER): [[eul2xf]] extended with the rotation's second derivative (plans/acceleration_plan.md).
+   integer(c_int) function c_pepper_eul2xf2 ( ctx, eulang, axisa, axisb, axisc, xform ) bind(c, name='pepper_eul2xf2')
+      type(c_ptr), value :: ctx  !! the context
+      real(c_double), intent(in) :: eulang(9)  !! The Euler angles ALPHA, BETA, GAMMA, their rates, and their second derivatives.
+      integer(c_int), value :: axisa  !! Axis A of the Euler angle factorization.
+      integer(c_int), value :: axisb  !! Axis B of the Euler angle factorization.
+      integer(c_int), value :: axisc  !! Axis C of the Euler angle factorization.
+      real(c_double), intent(out) :: xform(9,9)  !! The transformation of position, velocity and acceleration.
+      type(capi_context), pointer :: c_
+      c_ => context_of(ctx)
+      call c_%eul2xf2(eulang, axisa, axisb, axisc, xform)
+      c_pepper_eul2xf2 = status_of(c_)
+   end function c_pepper_eul2xf2
+
    !> C interface of `ev2lin`: **Deprecated:** This routine has been superseded by the SPICELIB routine [[evsgp4]].
    integer(c_int) function c_pepper_ev2lin ( ctx, et, geophs, elems, state ) bind(c, name='pepper_ev2lin')
       type(c_ptr), value :: ctx  !! the context
@@ -5769,7 +5783,7 @@ contains
       c_pepper_gftfov = status_of(c_)
    end function c_pepper_gftfov
 
-   !> C interface of `gr2jul`: Convert Year Month and Day on the  Gregorian Calendar to the Julian Calendar  ## Detailed Input  YEAR     is an integer representing the year of an epoch, E, in the Gregorian calendar.
+   !> C interface of `gr2jul`: Convert Year Month and Day on the Gregorian Calendar to the Julian Calendar.
    integer(c_int) function c_pepper_gr2jul ( ctx, year, month, day, doy ) bind(c, name='pepper_gr2jul')
       type(c_ptr), value :: ctx  !! the context
       integer(c_int), intent(inout) :: year  !! Year  of Gregorian Calendar/Julian Calendar
@@ -6389,7 +6403,7 @@ contains
       c_pepper_isrot = status_of(c_)
    end function c_pepper_isrot
 
-   !> C interface of `jul2gr`: Convert Year Month and Day on the Julian Calendar to the Gregorian Calendar  ## Detailed Input  YEAR     is an integer representing the year of an epoch, E, in the Julian proleptic calendar.
+   !> C interface of `jul2gr`: Convert Year Month and Day on the Julian Calendar to the Gregorian Calendar.
    integer(c_int) function c_pepper_jul2gr ( ctx, year, month, day, doy ) bind(c, name='pepper_jul2gr')
       type(c_ptr), value :: ctx  !! the context
       integer(c_int), intent(inout) :: year  !! Year  of Julian Calendar/Gregorian Calendar
@@ -6536,7 +6550,7 @@ contains
       c_pepper_kernel_info = status_of(c_)
    end function c_pepper_kernel_info
 
-   !> C interface of `kinfo`: Return information about a specific kernel  ## Detailed Input  FILE     is the name of a kernel file for which KEEPER information is desired.
+   !> C interface of `kinfo`: Return information about a specific kernel.
    integer(c_int) function c_pepper_kinfo ( ctx, file, filtyp_size, filtyp, srcfil_size, srcfil, handle, &
          found ) bind(c, name='pepper_kinfo')
       type(c_ptr), value :: ctx  !! the context
@@ -6574,7 +6588,7 @@ contains
       c_pepper_kplfrm = status_of(c_)
    end function c_pepper_kplfrm
 
-   !> C interface of `kpsolv`: Solve the equation X = < EVEC, U(X) > where U(X) is the unit vector [ COS(X), SIN(X) ] and  < , > denotes the two-dimensional dot product.
+   !> C interface of `kpsolv`: Solve the equation X = < EVEC, U(X) > where U(X) is the unit vector [ COS(X), SIN(X) ] and < , > denotes the two-dimensional dot product.
    integer(c_int) function c_pepper_kpsolv ( ctx, evec, fresult ) bind(c, name='pepper_kpsolv')
       type(c_ptr), value :: ctx  !! the context
       real(c_double), intent(in) :: evec(2)  !! A 2-vector whose magnitude is less than 1.
@@ -7368,7 +7382,7 @@ contains
       c_pepper_pckopn = status_of(c_)
    end function c_pepper_pckopn
 
-   !> C interface of `pckuds`: Unpack the contents of a PCK segment descriptor  ## Detailed Input  DESCR    is a PCK segment descriptor.
+   !> C interface of `pckuds`: Unpack the contents of a PCK segment descriptor.
    integer(c_int) function c_pepper_pckuds ( ctx, descr, body, frame, type, first, last, begin, end ) bind(c, &
          name='pepper_pckuds')
       type(c_ptr), value :: ctx  !! the context
@@ -9218,6 +9232,51 @@ contains
       c_pepper_spk_objects = status_of(c_)
    end function c_pepper_spk_objects
 
+   !> C interface of `spkacc`: The state and acceleration of a target body relative to an observing body, by names (PEPPER; plans/acceleration_plan.md): [[spkezr]] extended with the acceleration, as [[spkacci]] extends [[spkez]].
+   integer(c_int) function c_pepper_spkacc ( ctx, targ, et, ref, abcorr, obs, state, lt ) bind(c, name='pepper_spkacc')
+      type(c_ptr), value :: ctx  !! the context
+      character(kind=c_char), intent(in) :: targ(*)  !! Target body name (or ID code).
+      real(c_double), value :: et  !! Observer epoch (TDB seconds past J2000).
+      character(kind=c_char), intent(in) :: ref(*)  !! Reference frame of the output state.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      character(kind=c_char), intent(in) :: obs(*)  !! Observing body name (or ID code).
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
+      real(c_double), intent(out) :: lt  !! One way light time between observer and target (s).
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_targ
+      character(:), allocatable :: f_ref
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obs
+      c_ => context_of(ctx)
+      call c_to_f(targ, f_targ)
+      call c_to_f(ref, f_ref)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obs, f_obs)
+      call c_%spkacc(f_targ, et, f_ref, f_abcorr, f_obs, state, lt)
+      c_pepper_spkacc = status_of(c_)
+   end function c_pepper_spkacc
+
+   !> C interface of `spkacci`: The state and acceleration of a target body relative to an observing body, by ID codes (PEPPER; plans/acceleration_plan.md): [[spkez]] extended with the acceleration.
+   integer(c_int) function c_pepper_spkacci ( ctx, targ, et, ref, abcorr, obs, state, lt ) bind(c, &
+         name='pepper_spkacci')
+      type(c_ptr), value :: ctx  !! the context
+      integer(c_int), value :: targ  !! Target body (ID code).
+      real(c_double), value :: et  !! Observer epoch (TDB seconds past J2000).
+      character(kind=c_char), intent(in) :: ref(*)  !! Reference frame of the output state.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      integer(c_int), value :: obs  !! Observing body (ID code).
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
+      real(c_double), intent(out) :: lt  !! One way light time between observer and target (s).
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_ref
+      character(:), allocatable :: f_abcorr
+      c_ => context_of(ctx)
+      call c_to_f(ref, f_ref)
+      call c_to_f(abcorr, f_abcorr)
+      call c_%spkacci(targ, et, f_ref, f_abcorr, obs, state, lt)
+      c_pepper_spkacci = status_of(c_)
+   end function c_pepper_spkacci
+
    !> C interface of `spkacs`: Return the state (position and velocity) of a target body relative to an observer, optionally corrected for light time and stellar aberration, expressed relative to an inertial reference frame.
    integer(c_int) function c_pepper_spkacs ( ctx, targ, et, ref, abcorr, obs, starg, lt, dlt ) bind(c, &
          name='pepper_spkacs')
@@ -9359,6 +9418,38 @@ contains
       c_pepper_spkcpo = status_of(c_)
    end function c_pepper_spkcpo
 
+   !> C interface of `spkcpoa`: The state and acceleration of a target body relative to an observer at a constant position relative to a center of motion (PEPPER): [[spkcpo]] extended with the acceleration ([[spkcvoa]] with zero velocity).
+   integer(c_int) function c_pepper_spkcpoa ( ctx, target, et, outref, refloc, abcorr, obspos, obsctr, obsref, state, &
+         lt ) bind(c, name='pepper_spkcpoa')
+      type(c_ptr), value :: ctx  !! the context
+      character(kind=c_char), intent(in) :: target(*)  !! Name of target ephemeris object.
+      real(c_double), value :: et  !! Observation epoch.
+      character(kind=c_char), intent(in) :: outref(*)  !! Reference frame of output state.
+      character(kind=c_char), intent(in) :: refloc(*)  !! Output reference frame evaluation locus.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      real(c_double), intent(in) :: obspos(3)  !! Observer position relative to center of motion.
+      character(kind=c_char), intent(in) :: obsctr(*)  !! Center of motion of observer.
+      character(kind=c_char), intent(in) :: obsref(*)  !! Frame of observer position.
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(c_double), intent(out) :: lt  !! One way light time between target and observer.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_target
+      character(:), allocatable :: f_outref
+      character(:), allocatable :: f_refloc
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obsctr
+      character(:), allocatable :: f_obsref
+      c_ => context_of(ctx)
+      call c_to_f(target, f_target)
+      call c_to_f(outref, f_outref)
+      call c_to_f(refloc, f_refloc)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obsctr, f_obsctr)
+      call c_to_f(obsref, f_obsref)
+      call c_%spkcpoa(f_target, et, f_outref, f_refloc, f_abcorr, obspos, f_obsctr, f_obsref, state, lt)
+      c_pepper_spkcpoa = status_of(c_)
+   end function c_pepper_spkcpoa
+
    !> C interface of `spkcpt`: Return the state, relative to a specified observer, of a target having constant position in a specified reference frame.
    integer(c_int) function c_pepper_spkcpt ( ctx, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, state, &
          lt ) bind(c, name='pepper_spkcpt')
@@ -9390,6 +9481,38 @@ contains
       call c_%spkcpt(trgpos, f_trgctr, f_trgref, et, f_outref, f_refloc, f_abcorr, f_obsrvr, state, lt)
       c_pepper_spkcpt = status_of(c_)
    end function c_pepper_spkcpt
+
+   !> C interface of `spkcpta`: The state and acceleration of a target at a constant position relative to a center of motion, relative to an observing body (PEPPER): [[spkcpt]] extended with the acceleration ([[spkcvta]] with zero velocity).
+   integer(c_int) function c_pepper_spkcpta ( ctx, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, state, &
+         lt ) bind(c, name='pepper_spkcpta')
+      type(c_ptr), value :: ctx  !! the context
+      real(c_double), intent(in) :: trgpos(3)  !! Target position relative to center of motion.
+      character(kind=c_char), intent(in) :: trgctr(*)  !! Center of motion of target.
+      character(kind=c_char), intent(in) :: trgref(*)  !! Frame of target position.
+      real(c_double), value :: et  !! Observation epoch.
+      character(kind=c_char), intent(in) :: outref(*)  !! Reference frame of output state.
+      character(kind=c_char), intent(in) :: refloc(*)  !! Output reference frame evaluation locus.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      character(kind=c_char), intent(in) :: obsrvr(*)  !! Name of observing ephemeris object.
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(c_double), intent(out) :: lt  !! One way light time between target and observer.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_trgctr
+      character(:), allocatable :: f_trgref
+      character(:), allocatable :: f_outref
+      character(:), allocatable :: f_refloc
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obsrvr
+      c_ => context_of(ctx)
+      call c_to_f(trgctr, f_trgctr)
+      call c_to_f(trgref, f_trgref)
+      call c_to_f(outref, f_outref)
+      call c_to_f(refloc, f_refloc)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obsrvr, f_obsrvr)
+      call c_%spkcpta(trgpos, f_trgctr, f_trgref, et, f_outref, f_refloc, f_abcorr, f_obsrvr, state, lt)
+      c_pepper_spkcpta = status_of(c_)
+   end function c_pepper_spkcpta
 
    !> C interface of `spkcvo`: Return the state of a specified target relative to an "observer," where the observer has constant velocity in a specified reference frame.
    integer(c_int) function c_pepper_spkcvo ( ctx, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, obsref, &
@@ -9424,6 +9547,39 @@ contains
       c_pepper_spkcvo = status_of(c_)
    end function c_pepper_spkcvo
 
+   !> C interface of `spkcvoa`: The state and acceleration of a target body relative to an observer moving with a constant velocity relative to a center of motion (PEPPER): [[spkcvo]] extended with the acceleration, as [[spkacci]] extends [[spkez]].
+   integer(c_int) function c_pepper_spkcvoa ( ctx, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, &
+         obsref, state, lt ) bind(c, name='pepper_spkcvoa')
+      type(c_ptr), value :: ctx  !! the context
+      character(kind=c_char), intent(in) :: target(*)  !! Name of target ephemeris object.
+      real(c_double), value :: et  !! Observation epoch.
+      character(kind=c_char), intent(in) :: outref(*)  !! Reference frame of output state.
+      character(kind=c_char), intent(in) :: refloc(*)  !! Output reference frame evaluation locus.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      real(c_double), intent(in) :: obssta(6)  !! Observer state relative to center of motion.
+      real(c_double), value :: obsepc  !! Epoch of observer state.
+      character(kind=c_char), intent(in) :: obsctr(*)  !! Center of motion of observer.
+      character(kind=c_char), intent(in) :: obsref(*)  !! Frame of observer state.
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(c_double), intent(out) :: lt  !! One way light time between target and observer.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_target
+      character(:), allocatable :: f_outref
+      character(:), allocatable :: f_refloc
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obsctr
+      character(:), allocatable :: f_obsref
+      c_ => context_of(ctx)
+      call c_to_f(target, f_target)
+      call c_to_f(outref, f_outref)
+      call c_to_f(refloc, f_refloc)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obsctr, f_obsctr)
+      call c_to_f(obsref, f_obsref)
+      call c_%spkcvoa(f_target, et, f_outref, f_refloc, f_abcorr, obssta, obsepc, f_obsctr, f_obsref, state, lt)
+      c_pepper_spkcvoa = status_of(c_)
+   end function c_pepper_spkcvoa
+
    !> C interface of `spkcvt`: Return the state, relative to a specified observer, of a target having constant velocity in a specified reference frame.
    integer(c_int) function c_pepper_spkcvt ( ctx, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, &
          state, lt ) bind(c, name='pepper_spkcvt')
@@ -9456,6 +9612,39 @@ contains
       call c_%spkcvt(trgsta, trgepc, f_trgctr, f_trgref, et, f_outref, f_refloc, f_abcorr, f_obsrvr, state, lt)
       c_pepper_spkcvt = status_of(c_)
    end function c_pepper_spkcvt
+
+   !> C interface of `spkcvta`: The state and acceleration of a target moving with a constant velocity relative to a center of motion, relative to an observing body (PEPPER): [[spkcvt]] extended with the acceleration, as [[spkcvoa]] extends [[spkcvo]].
+   integer(c_int) function c_pepper_spkcvta ( ctx, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, &
+         obsrvr, state, lt ) bind(c, name='pepper_spkcvta')
+      type(c_ptr), value :: ctx  !! the context
+      real(c_double), intent(in) :: trgsta(6)  !! Target state relative to center of motion.
+      real(c_double), value :: trgepc  !! Epoch of target state.
+      character(kind=c_char), intent(in) :: trgctr(*)  !! Center of motion of target.
+      character(kind=c_char), intent(in) :: trgref(*)  !! Frame of target state.
+      real(c_double), value :: et  !! Observation epoch.
+      character(kind=c_char), intent(in) :: outref(*)  !! Reference frame of output state.
+      character(kind=c_char), intent(in) :: refloc(*)  !! Output reference frame evaluation locus.
+      character(kind=c_char), intent(in) :: abcorr(*)  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+      character(kind=c_char), intent(in) :: obsrvr(*)  !! Name of observing ephemeris object.
+      real(c_double), intent(out) :: state(9)  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+      real(c_double), intent(out) :: lt  !! One way light time between target and observer.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_trgctr
+      character(:), allocatable :: f_trgref
+      character(:), allocatable :: f_outref
+      character(:), allocatable :: f_refloc
+      character(:), allocatable :: f_abcorr
+      character(:), allocatable :: f_obsrvr
+      c_ => context_of(ctx)
+      call c_to_f(trgctr, f_trgctr)
+      call c_to_f(trgref, f_trgref)
+      call c_to_f(outref, f_outref)
+      call c_to_f(refloc, f_refloc)
+      call c_to_f(abcorr, f_abcorr)
+      call c_to_f(obsrvr, f_obsrvr)
+      call c_%spkcvta(trgsta, trgepc, f_trgctr, f_trgref, et, f_outref, f_refloc, f_abcorr, f_obsrvr, state, lt)
+      c_pepper_spkcvta = status_of(c_)
+   end function c_pepper_spkcvta
 
    !> C interface of `spke01`: Evaluate a single SPK data record from a segment of type 1 (Difference Lines).
    integer(c_int) function c_pepper_spke01 ( ctx, et, record, state ) bind(c, name='pepper_spke01')
@@ -9812,7 +10001,7 @@ contains
       c_pepper_spkopn = status_of(c_)
    end function c_pepper_spkopn
 
-   !> C interface of `spkpds`: Perform routine error checks and if all check pass, pack the descriptor for an SPK segment  ## Detailed Input  BODY     is the NAIF ID code for the body of the segment.
+   !> C interface of `spkpds`: Perform routine error checks and if all check pass, pack the descriptor for an SPK segment.
    integer(c_int) function c_pepper_spkpds ( ctx, body, center, frame, type, first, last, descr ) bind(c, &
          name='pepper_spkpds')
       type(c_ptr), value :: ctx  !! the context
@@ -11131,6 +11320,23 @@ contains
       c_pepper_sxform = status_of(c_)
    end function c_pepper_sxform
 
+   !> C interface of `sxform2`: The transformation of position, velocity and acceleration from one frame to another at an epoch (PEPPER): [[sxform]] extended with the frame's angular acceleration (plans/acceleration_plan.md).
+   integer(c_int) function c_pepper_sxform2 ( ctx, from, to, et, xform ) bind(c, name='pepper_sxform2')
+      type(c_ptr), value :: ctx  !! the context
+      character(kind=c_char), intent(in) :: from(*)  !! Name of the frame to transform from.
+      character(kind=c_char), intent(in) :: to(*)  !! Name of the frame to transform to.
+      real(c_double), value :: et  !! Epoch of the transformation (TDB seconds past J2000).
+      real(c_double), intent(out) :: xform(9,9)  !! The transformation of position, velocity and acceleration.
+      type(capi_context), pointer :: c_
+      character(:), allocatable :: f_from
+      character(:), allocatable :: f_to
+      c_ => context_of(ctx)
+      call c_to_f(from, f_from)
+      call c_to_f(to, f_to)
+      call c_%sxform2(f_from, f_to, et, xform)
+      c_pepper_sxform2 = status_of(c_)
+   end function c_pepper_sxform2
+
    !> C interface of `szpool`: Return the kernel pool size limitations.
    integer(c_int) function c_pepper_szpool ( ctx, name, n, found ) bind(c, name='pepper_szpool')
       type(c_ptr), value :: ctx  !! the context
@@ -12260,7 +12466,7 @@ contains
       c_pepper_spice_pckuof = spice_status(s_)
    end function c_pepper_spice_pckuof
 
-   !> C interface of `remove_ephemeris`: remove_ephemeris.
+   !> C interface of `remove_ephemeris`: Remove a programmatic ephemeris (PEPPER): the body's other segments (files) apply again.
    integer(c_int) function c_pepper_spice_remove_ephemeris ( spice, body ) bind(c, name='pepper_spice_remove_ephemeris')
       type(c_ptr), value :: spice  !! the instance
       integer(c_int), value :: body  !! the body's ID code
@@ -12270,7 +12476,7 @@ contains
       c_pepper_spice_remove_ephemeris = spice_status(s_)
    end function c_pepper_spice_remove_ephemeris
 
-   !> C interface of `remove_frame`: remove_frame.
+   !> C interface of `remove_frame`: Remove a programmatic frame and its definition from the kernel pool (PEPPER).
    integer(c_int) function c_pepper_spice_remove_frame ( spice, name ) bind(c, name='pepper_spice_remove_frame')
       type(c_ptr), value :: spice  !! the instance
       character(kind=c_char), intent(in) :: name(*)  !! the frame's name
@@ -12576,6 +12782,19 @@ contains
       call chbint(cp, degp, x2s, x, p, dpdx)
       c_pepper_chbint = 0_c_int
    end function c_pepper_chbint
+
+   !> C interface of `chbint2`: Value, first and second derivatives of a Chebyshev polynomial expansion (PEPPER): [[chbint]] extended with the second derivative, by one more column of Clenshaw's recurrence (that of [[chbder]] with NDERIV = 2).
+   integer(c_int) function c_pepper_chbint2 ( cp, degp, x2s, x, p, dpdx, d2pdx2 ) bind(c, name='pepper_chbint2')
+      real(c_double), intent(in) :: cp(*)  !! DEGP+1 Chebyshev polynomial coefficients.
+      integer(c_int), value :: degp  !! Degree of polynomial.
+      real(c_double), intent(in) :: x2s(2)  !! Transformation parameters of polynomial (midpoint, radius).
+      real(c_double), value :: x  !! Value for which the polynomial is to be evaluated
+      real(c_double), intent(out) :: p  !! Value of the polynomial at X
+      real(c_double), intent(out) :: dpdx  !! Value of the derivative of the polynomial at X
+      real(c_double), intent(out) :: d2pdx2  !! Value of the second derivative of the polynomial at X
+      call chbint2(cp, degp, x2s, x, p, dpdx, d2pdx2)
+      c_pepper_chbint2 = 0_c_int
+   end function c_pepper_chbint2
 
    !> C interface of `chbval`: Return the value of a polynomial evaluated at the input X using the coefficients for the Chebyshev expansion of the polynomial.
    integer(c_int) function c_pepper_chbval ( cp, degp, x2s, x, p ) bind(c, name='pepper_chbval')
@@ -14355,7 +14574,7 @@ contains
       c_pepper_samsbi = 0_c_int
    end function c_pepper_samsbi
 
-   !> C interface of `samsub`: Determine whether or not two substrings are the same  The function returns .TRUE.
+   !> C interface of `samsub`: Determine whether or not two substrings are the same.
    integer(c_int) function c_pepper_samsub ( str1, b1, e1, str2, b2, e2, fresult ) bind(c, name='pepper_samsub')
       character(kind=c_char), intent(in) :: str1(*)  !! A string
       integer(c_int), value :: b1  !! Beginning of a substring in STR1
@@ -14628,7 +14847,7 @@ contains
       c_pepper_touchd = 0_c_int
    end function c_pepper_touchd
 
-   !> C interface of `touchi`: Return the value of the input integer  The function returns the value of INT.
+   !> C interface of `touchi`: Return the value of the input integer.
    integer(c_int) function c_pepper_touchi ( int, fresult ) bind(c, name='pepper_touchi')
       integer(c_int), value :: int  !! any integer
       integer(c_int), intent(out) :: fresult  !! the result
@@ -14638,7 +14857,7 @@ contains
       c_pepper_touchi = 0_c_int
    end function c_pepper_touchi
 
-   !> C interface of `touchl`: Return the value of the input logical  The function returns the value of LOG.
+   !> C interface of `touchl`: Return the value of the input logical.
    integer(c_int) function c_pepper_touchl ( log, fresult ) bind(c, name='pepper_touchl')
       integer(c_int), value :: log  !! any logical
       integer(c_int), intent(out) :: fresult  !! the result

@@ -38,7 +38,7 @@ program test_parallel
    character(*), parameter :: sim = 'test_parallel.sim'  !! a file read by a kernel loader
    integer, parameter :: nrow = 300  !! rows of the kernels built in memory
    integer, parameter :: nepoch = 2000  !! number of query epochs
-   integer, parameter :: nres = 6 + 1 + 3 + 1 + 9 + 9 + 1 + 6 + 9 + 6  !! results per epoch
+   integer, parameter :: nres = 6 + 1 + 3 + 1 + 9 + 9 + 1 + 6 + 9 + 6 + 9  !! results per epoch
    integer, parameter :: nthreads = 4
    type(pepper_instance), target :: spice
    type(pepper_instance), target :: memspice  !! the same kernels, the SPK in memory
@@ -413,7 +413,7 @@ contains
 
    !> The queries for one epoch, through one context: states and positions
    !> with aberration corrections, in J2000 and in the TK frame, rotations,
-   !> and a round trip through UTC strings. obsalt chooses the observer of
+   !> a round trip through UTC strings, and a state with its acceleration. obsalt chooses the observer of
    !> the first query (so that consecutive queries differ).
    subroutine queries(ctx, t, obsalt, res, utc)
       type(pepper_context), intent(inout) :: ctx  !! the context
@@ -437,6 +437,7 @@ contains
       call ctx%pxform('PEPPER_SPIN', 'PEPPER_TK', t, rot)
       res(37:45) = reshape(rot, [9])
       call ctx%spkezr('9101', t, 'PEPPER_SPIN', 'CN+S', 'PEPPER_A', res(46:51), lt)
+      call ctx%spkacc('PEPPER_B', t, 'PEPPER_TK', 'NONE', 'PEPPER_A', res(52:60), lt)
    end subroutine queries
 
    !> A programmatic body whose provider queries programmatic body 9100:

@@ -43,7 +43,7 @@ module pepper_instance_module
    use pepper_output, only: wrline, byebye
    use pepper_containers, only: string, string_map
    use pepper_windows, only: interval_list
-   use pepper_query_types, only: state_query, rotation_query, spk_segment_cache
+   use pepper_query_types, only: state_query, position_query, rotation_query, spk_segment_cache
    ! The state types of the subsystems, and the routines that set the
    ! initial values of the large ones.
    use pepper_states
@@ -67,7 +67,19 @@ module pepper_instance_module
    private
 
    public :: pepper_instance, pepper_context
-   public :: state_query, rotation_query
+   public :: state_query, position_query, rotation_query
+
+   ! The module's own procedures that its submodules call. They are not part
+   ! of the interface (pepper_module does not export them), but gfortran 14
+   ! and 15 give private module procedures local linkage, so the submodules'
+   ! objects (compiled separately) do not link; it appears to be GCC PR
+   ! 104630. gfortran 16.2 and ifx link them. They are public for that.
+   ! (gfortran 14.2 is the compiler of MATLAB's MinGW-w64 for MEX files.)
+   public :: body_item_size, cvpool_context, daf_image_chars, daf_image_file_record, &
+             daf_image_slot, daf_load_image, daf_synthetic_slot, dwpool_context, file_closed, &
+             file_name, file_name_length, files_check, files_written, long_text, &
+             opened_by_pepper, pool_changed, sclk_partition_count, short_text, swpool_context, &
+             synthetic_named, text_length, units_check, upper, was_closed
 
    !> Number of entries the kernel pool's change log keeps; when it is full,
    !> the log is emptied and every variable counts as changed.
@@ -1033,6 +1045,7 @@ module pepper_instance_module
       procedure, non_overridable :: eul2m
       procedure, non_overridable :: xf2eul
       procedure, non_overridable :: eul2xf
+      procedure, non_overridable :: eul2xf2
       procedure, non_overridable :: twovec
       procedure, non_overridable :: irfrot
       procedure, non_overridable :: irfnum
@@ -1133,6 +1146,7 @@ module pepper_instance_module
       procedure, non_overridable :: refchg
       procedure, non_overridable :: pxform
       procedure, non_overridable :: sxform
+      procedure, non_overridable :: sxform2
       ! --- end pepper_transforms
       ! --- pepper_time_api
       procedure, non_overridable :: deltet
@@ -1219,10 +1233,20 @@ module pepper_instance_module
       procedure, non_overridable :: spkez
       procedure, non_overridable :: spkcvo
       procedure, non_overridable :: spkezr
+      procedure, non_overridable :: spkacc
+      procedure, non_overridable :: spkacci
+      procedure, non_overridable :: spkcvoa
+      procedure, non_overridable :: spkcpoa
+      procedure, non_overridable :: spkcvta
+      procedure, non_overridable :: spkcpta
       procedure, non_overridable :: prepare_state
       procedure, non_overridable :: query_state_one
       procedure, non_overridable :: query_state_batch
       generic :: query_state => query_state_one, query_state_batch
+      procedure, non_overridable :: prepare_position
+      procedure, non_overridable :: query_position_one
+      procedure, non_overridable :: query_position_batch
+      generic :: query_position => query_position_one, query_position_batch
       procedure, non_overridable :: prepare_rotation
       procedure, non_overridable :: query_rotation_one
       procedure, non_overridable :: query_rotation_batch
@@ -1784,9 +1808,15 @@ module pepper_instance_module
    !>
    !> Providers are called from any context, so from several threads at
    !> once: `state` must not change shared data (`self` is `intent(in)`).
+   !>
+   !> `acceleration` (optional) gives the state and the acceleration at
+   !> once, for the queries that ask for accelerations ([[spkacc]]). Its
+   !> default has none (`found = .false.`): those queries then signal
+   !> SPICE(NOACCELERATION).
    type, abstract, public :: ephemeris_provider
    contains
       procedure(ephemeris_provider_state), deferred :: state
+      procedure :: acceleration => ephemeris_provider_acceleration
    end type ephemeris_provider
 
    !> The source of a programmatic frame ([[spice_add_frame]]): extend this type
@@ -1797,12 +1827,21 @@ module pepper_instance_module
    !> transformation's rotation block unless a provider overrides it with a
    !> faster one.
    !>
+   !> `transform2` (optional) gives the 9x9 transformation of position,
+   !> velocity and acceleration, `[R 0 0; dR R 0; d2R 2dR R]`, for the
+   !> queries that ask for accelerations ([[sxform2]], [[spkacc]]). Its
+   !> default has none (`found = .false.`): those queries then signal
+   !> SPICE(NOACCELERATION) when they need this frame's link. Its leading
+   !> 6x6 block is not used (`transform`'s is, so states are the same with
+   !> and without accelerations): it should be `transform`'s.
+   !>
    !> Providers are called from any context, so from several threads at
    !> once: they must not change shared data (`self` is `intent(in)`).
    type, abstract, public :: frame_provider
    contains
       procedure(frame_provider_transform), deferred :: transform
       procedure :: rotation => frame_provider_rotation
+      procedure :: transform2 => frame_provider_transform2
    end type frame_provider
 
    abstract interface
@@ -1843,6 +1882,32 @@ module pepper_instance_module
          logical, intent(out) :: found  !! a state is available at ET
       end subroutine ephemeris_function
 
+      !> A plain procedure giving a programmatic body's state and
+      !> acceleration ([[ephemeris_procedure]]'s optional `acc_f`).
+      subroutine ephemeris_acceleration_function ( ctx, body, et, state, acc, found )
+         import :: pepper_context, ip, wp
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: body  !! the body's ID code
+         real(wp), intent(in) :: et  !! the epoch (TDB seconds past J2000)
+         real(wp), intent(out) :: state(6)  !! the state relative to the registered center, in the registered frame
+         real(wp), intent(out) :: acc(3)  !! the acceleration (km/s^2), in the same frame
+         logical, intent(out) :: found  !! a state and an acceleration are available at ET
+      end subroutine ephemeris_acceleration_function
+
+      !> A plain procedure giving a programmatic frame's 9x9 transformation
+      !> ([[frame_procedure]]'s optional `transform2_f`).
+      subroutine frame_function2 ( ctx, frame, et, xform, relative, found )
+         import :: pepper_context, ip, wp
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch (TDB seconds past J2000)
+         real(wp), intent(out) :: xform(9, 9)  !! the transformation of position, velocity and acceleration from this frame to RELATIVE
+         integer(ip), intent(out) :: relative  !! the ID code of the frame transformed to
+         logical, intent(out) :: found  !! the transformation is available at ET
+      end subroutine frame_function2
+
       !> A plain procedure as the source of a programmatic frame
       !> ([[frame_procedure]]).
       subroutine frame_function ( ctx, frame, et, xform, relative, found )
@@ -1861,15 +1926,21 @@ module pepper_instance_module
    !> need no data of their own in the provider).
    type, extends(ephemeris_provider), public :: ephemeris_procedure
       procedure(ephemeris_function), pointer, nopass :: f => null()  !! the procedure
+      !> the procedure giving the state and the acceleration (optional)
+      procedure(ephemeris_acceleration_function), pointer, nopass :: acc_f => null()
    contains
       procedure :: state => ephemeris_procedure_state
+      procedure :: acceleration => ephemeris_procedure_acceleration
    end type ephemeris_procedure
 
    !> A plain procedure as a [[frame_provider]].
    type, extends(frame_provider), public :: frame_procedure
       procedure(frame_function), pointer, nopass :: f => null()  !! the procedure
+      !> the procedure giving the 9x9 transformation (optional)
+      procedure(frame_function2), pointer, nopass :: transform2_f => null()
    contains
       procedure :: transform => frame_procedure_transform
+      procedure :: transform2 => frame_procedure_transform2
    end type frame_procedure
 
    !> A programmatic ephemeris: a body's registration and its virtual SPK
@@ -1917,6 +1988,7 @@ module pepper_instance_module
    contains
       procedure :: transform => rotation_table_transform
       procedure :: rotation => rotation_table_rotation
+      procedure :: transform2 => rotation_table_transform2
    end type rotation_table
 
    interface
@@ -1974,6 +2046,28 @@ module pepper_instance_module
          logical, intent(out) :: found  !! the transformation is available at ET
       end subroutine frame_procedure_transform
 
+      recursive module subroutine frame_procedure_transform2 ( self, ctx, frame, et, xform, relative, found )
+         implicit none
+         class(frame_procedure), intent(in) :: self  !! the provider
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+         integer(ip), intent(out) :: relative  !! the frame transformed to
+         logical, intent(out) :: found  !! the transformation is available at ET
+      end subroutine frame_procedure_transform2
+
+      recursive module subroutine frame_provider_transform2 ( self, ctx, frame, et, xform, relative, found )
+         implicit none
+         class(frame_provider), intent(in) :: self  !! the provider
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from this frame to RELATIVE
+         integer(ip), intent(out) :: relative  !! the frame transformed to
+         logical, intent(out) :: found  !! the transformation is available at ET
+      end subroutine frame_provider_transform2
+
       recursive module subroutine frame_provider_rotation ( self, ctx, frame, et, rotate, relative, found )
          implicit none
          class(frame_provider), intent(in) :: self  !! the provider
@@ -1985,13 +2079,36 @@ module pepper_instance_module
          logical, intent(out) :: found  !! the rotation is available at ET
       end subroutine frame_provider_rotation
 
-      recursive module subroutine provided_state ( ctx, handle, et, state )
+      recursive module subroutine provided_state ( ctx, handle, et, state, acc )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
          integer(ip), intent(in) :: handle  !! the virtual file's handle
          real(wp), intent(in) :: et  !! the epoch
          real(wp), intent(out) :: state(6)  !! the state relative to the registered center
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (present: from the provider's `acceleration`)
       end subroutine provided_state
+
+      recursive module subroutine ephemeris_provider_acceleration ( self, ctx, body, et, state, acc, found )
+         implicit none
+         class(ephemeris_provider), intent(in) :: self  !! the provider
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: body  !! the body's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: state(6)  !! the state
+         real(wp), intent(out) :: acc(3)  !! the acceleration
+         logical, intent(out) :: found  !! a state and an acceleration are available at ET
+      end subroutine ephemeris_provider_acceleration
+
+      recursive module subroutine ephemeris_procedure_acceleration ( self, ctx, body, et, state, acc, found )
+         implicit none
+         class(ephemeris_procedure), intent(in) :: self  !! the provider
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: body  !! the body's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: state(6)  !! the state
+         real(wp), intent(out) :: acc(3)  !! the acceleration
+         logical, intent(out) :: found  !! a state and an acceleration are available at ET
+      end subroutine ephemeris_procedure_acceleration
 
       recursive module subroutine provided_rotation ( ctx, frame, et, rotate, outfrm, found )
          implicit none
@@ -2012,6 +2129,16 @@ module pepper_instance_module
          integer(ip), intent(out) :: outfrm  !! the frame transformed to
          logical, intent(out) :: found  !! a transformation is available
       end subroutine provided_transform
+
+      recursive module subroutine provided_transform2 ( ctx, frame, et, xform, outfrm, found )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from FRAME to OUTFRM
+         integer(ip), intent(out) :: outfrm  !! the frame transformed to
+         logical, intent(out) :: found  !! a transformation is available
+      end subroutine provided_transform2
 
       module subroutine clear_provided_ephemerides ( ctx )
          implicit none
@@ -2312,6 +2439,17 @@ module pepper_instance_module
          integer(ip), intent(out) :: relative  !! the base frame
          logical, intent(out) :: found  !! a table covers ET
       end subroutine rotation_table_transform
+
+      recursive module subroutine rotation_table_transform2 ( self, ctx, frame, et, xform, relative, found )
+         implicit none
+         class(rotation_table), intent(in) :: self  !! the frame's tables
+         class(pepper_context), intent(inout) :: ctx  !! the context of the query
+         integer(ip), intent(in) :: frame  !! the frame's ID code
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the 9x9 transformation from the frame to RELATIVE
+         integer(ip), intent(out) :: relative  !! the base frame
+         logical, intent(out) :: found  !! a table covers ET
+      end subroutine rotation_table_transform2
 
       recursive module subroutine rotation_table_rotation ( self, ctx, frame, et, rotate, relative, found )
          implicit none
@@ -3137,6 +3275,18 @@ module pepper_instance_module
          real(wp), intent(out) :: state ( 6 )  !! State of the object described by EQEL.
       end subroutine eqncpv
 
+      module subroutine eqncpv_acc ( ctx, et, epoch, eqel, rapol, decpol, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Epoch in seconds past J2000 to find state
+         real(wp), intent(in) :: epoch  !! Epoch of elements in seconds past J2000
+         real(wp), intent(in) :: eqel ( 9 )  !! Array of equinoctial elements
+         real(wp), intent(in) :: rapol  !! Right Ascension of the pole of the reference plane
+         real(wp), intent(in) :: decpol  !! Declination of the pole of the reference plane
+         real(wp), intent(out) :: state ( 6 )  !! State of the object described by EQEL.
+         real(wp), intent(out), optional :: acc ( 3 )  !! (PEPPER) the acceleration: the derivative of STATE's velocity
+      end subroutine eqncpv_acc
+
       module subroutine edpnt ( ctx, p, a, b, c, ep )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -3178,6 +3328,33 @@ module pepper_instance_module
          real(wp), intent(out) :: df  !! Interpolated function's derivative at X.
       end subroutine hrmesp
 
+      module subroutine hrmint2 ( ctx, n, xvals, yvals, x, work, f, df, d2f )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: n  !! Number of points defining the polynomial.
+         real(wp), intent(in) :: xvals (   n )  !! Abscissa values.
+         real(wp), intent(in) :: yvals ( 2*n )  !! Ordinate and derivative values.
+         real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
+         real(wp), intent(inout) :: work  ( 2*n, 3 )  !! Work space array.
+         real(wp), intent(out) :: f  !! Interpolated function value at X.
+         real(wp), intent(out) :: df  !! Interpolated function's derivative at X.
+         real(wp), intent(out) :: d2f  !! Interpolated function's second derivative at X.
+      end subroutine hrmint2
+
+      module subroutine hrmesp2 ( ctx, n, first, step, yvals, x, work, f, df, d2f )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: n  !! Number of points defining the polynomial.
+         real(wp), intent(in) :: first  !! First abscissa value.
+         real(wp), intent(in) :: step  !! Step size.
+         real(wp), intent(in) :: yvals ( 2*n )  !! Ordinate and derivative values.
+         real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
+         real(wp), intent(inout) :: work  ( 2*n, 3 )  !! Work space array.
+         real(wp), intent(out) :: f  !! Interpolated function value at X.
+         real(wp), intent(out) :: df  !! Interpolated function's derivative at X.
+         real(wp), intent(out) :: d2f  !! Interpolated function's second derivative at X.
+      end subroutine hrmesp2
+
       module subroutine hrmint ( ctx, n, xvals, yvals, x, work, f, df )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -3200,6 +3377,19 @@ module pepper_instance_module
          real(wp), intent(inout) :: work  ( * )  !! Work space array.
          real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
       end function lgresp
+
+      module subroutine lgrind2 ( ctx, n, xvals, yvals, work, x, p, dp, d2p )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: n  !! Number of points defining the polynomial.
+         real(wp), intent(in) :: xvals ( n )  !! Abscissa values.
+         real(wp), intent(in) :: yvals ( n )  !! Ordinate values.
+         real(wp), intent(inout) :: work  ( n, 3 )  !! Work space array.
+         real(wp), intent(in) :: x  !! Point at which to interpolate the polynomial.
+         real(wp), intent(out) :: p  !! Polynomial value at X.
+         real(wp), intent(out) :: dp  !! Polynomial derivative at X.
+         real(wp), intent(out) :: d2p  !! Polynomial second derivative at X.
+      end subroutine lgrind2
 
       module subroutine lgrind ( ctx, n, xvals, yvals, work, x, p, dp )
          implicit none
@@ -7108,6 +7298,15 @@ module pepper_instance_module
          real(wp), intent(in) :: et  !! Ephemeris time, seconds past J2000.
       end subroutine scec01
 
+      module subroutine scec01_acc ( ctx, sc, et, sclkdp, dsclk )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: sc  !! NAIF spacecraft ID code.
+         real(wp), intent(out) :: sclkdp  !! Type 1 SCLK, encoded as continuous ticks since clock start.
+         real(wp), intent(in) :: et  !! Ephemeris time, seconds past J2000.
+         real(wp), intent(out), optional :: dsclk  !! (PEPPER) d(SCLKDP)/d(ET): ticks per TDB second
+      end subroutine scec01_acc
+
       module subroutine scty01 ( ctx, sc, clktyp )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7182,6 +7381,69 @@ module pepper_instance_module
          real(wp), intent(out) :: eulang ( 6 )  !! An array of Euler angles and their derivatives.
          logical, intent(out) :: unique  !! Indicates if EULANG is a unique representation.
       end subroutine xf2eul
+
+      module subroutine eul2xf2 ( ctx, eulang, axisa, axisb, axisc, xform )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: eulang ( 9 )  !! The Euler angles ALPHA, BETA, GAMMA, their rates, and their second derivatives.
+         integer(ip), intent(in) :: axisa  !! Axis A of the Euler angle factorization.
+         integer(ip), intent(in) :: axisb  !! Axis B of the Euler angle factorization.
+         integer(ip), intent(in) :: axisc  !! Axis C of the Euler angle factorization.
+         real(wp), intent(out) :: xform  ( 9, 9 )  !! The transformation of position, velocity and acceleration.
+      end subroutine eul2xf2
+
+      pure module subroutine euler_rddot ( angles, rates, accs, axisa, axisb, axisc, ddr )
+         implicit none
+         real(wp), intent(in) :: angles(3)  !! the angles (radians)
+         real(wp), intent(in) :: rates(3)  !! their first derivatives
+         real(wp), intent(in) :: accs(3)  !! their second derivatives
+         integer(ip), intent(in) :: axisa  !! the axis of the first factor (1, 2 or 3)
+         integer(ip), intent(in) :: axisb  !! the axis of the second factor
+         integer(ip), intent(in) :: axisc  !! the axis of the third factor
+         real(wp), intent(out) :: ddr(3, 3)  !! the second derivative of R
+      end subroutine euler_rddot
+
+      pure module subroutine xform9_build ( r, dr, ddr, xform )
+         implicit none
+         real(wp), intent(in) :: r(:, :)  !! the rotation (3x3)
+         real(wp), intent(in) :: dr(:, :)  !! its first derivative (3x3)
+         real(wp), intent(in) :: ddr(:, :)  !! its second derivative (3x3)
+         real(wp), intent(out) :: xform(9, 9)  !! the transformation of position, velocity and acceleration
+      end subroutine xform9_build
+
+      pure module subroutine xform9_invert ( xform, inverse )
+         implicit none
+         real(wp), intent(in) :: xform(9, 9)  !! a transformation of position, velocity and acceleration
+         real(wp), intent(out) :: inverse(9, 9)  !! its inverse
+      end subroutine xform9_invert
+
+      recursive module subroutine frmget2 ( ctx, infrm, et, xform, outfrm, found )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: infrm  !! the frame
+         real(wp), intent(in) :: et  !! the epoch
+         real(wp), intent(out) :: xform(9, 9)  !! the transformation from INFRM to OUTFRM
+         integer(ip), intent(out) :: outfrm  !! the frame it transforms to
+         logical, intent(out) :: found  !! a transformation is available at ET
+      end subroutine frmget2
+
+      recursive module subroutine frmchg2 ( ctx, frame1, frame2, et, xform )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: frame1  !! the frame transformed from
+         integer(ip), intent(in) :: frame2  !! the frame transformed to
+         real(wp), intent(in) :: et  !! the epoch (TDB seconds past J2000)
+         real(wp), intent(out) :: xform(9, 9)  !! the transformation of position, velocity and acceleration
+      end subroutine frmchg2
+
+      recursive module subroutine sxform2 ( ctx, from, to, et, xform )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: from  !! Name of the frame to transform from.
+         character(*), intent(in) :: to  !! Name of the frame to transform to.
+         real(wp), intent(in) :: et  !! Epoch of the transformation (TDB seconds past J2000).
+         real(wp), intent(out) :: xform  ( 9, 9 )  !! The transformation of position, velocity and acceleration.
+      end subroutine sxform2
 
       module subroutine eul2xf ( ctx, eulang, axisa, axisb, axisc, xform )
          implicit none
@@ -7363,6 +7625,17 @@ module pepper_instance_module
          real(wp), intent(out) :: clkout  !! SCLK associated with C-matrix.
       end subroutine cke05
 
+      module subroutine cke05_acc ( ctx, needav, record, cmat, av, clkout, dav )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         logical, intent(in) :: needav  !! .TRUE. if angular velocity is requested.
+         real(wp), intent(inout) :: record   ( * )  !! Data type 5 record.
+         real(wp), intent(out) :: cmat     ( 3, 3 )  !! C-matrix.
+         real(wp), intent(out) :: av       ( 3 )  !! Angular velocity vector.
+         real(wp), intent(out) :: clkout  !! SCLK associated with C-matrix.
+         real(wp), intent(out), optional :: dav ( 3 )  !! (PEPPER) The angular acceleration (rad/s^2), the derivative of AV (needs NEEDAV).
+      end subroutine cke05_acc
+
       module subroutine ckr01 ( ctx, handle, descr, sclkdp, tol, needav, record, found )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7457,6 +7730,15 @@ module pepper_instance_module
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
       end subroutine spke01
 
+      module subroutine spke01_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Target epoch.
+         real(wp), intent(in) :: record   ( * )  !! Data record.
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke01_acc
+
       module subroutine spke02 ( ctx, et, record, xyzdot )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7464,6 +7746,15 @@ module pepper_instance_module
          real(wp), intent(in) :: record   ( * )  !! Data record.
          real(wp), intent(out) :: xyzdot   ( 6 )  !! Three function components and their derivatives.
       end subroutine spke02
+
+      module subroutine spke02_acc ( ctx, et, record, xyzdot, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Evaluation epoch.
+         real(wp), intent(in) :: record   ( * )  !! Data record.
+         real(wp), intent(out) :: xyzdot   ( 6 )  !! Three function components and their derivatives.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke02_acc
 
       module subroutine spke03 ( ctx, et, record, state )
          implicit none
@@ -7473,6 +7764,15 @@ module pepper_instance_module
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
       end subroutine spke03
 
+      module subroutine spke03_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Evaluation epoch.
+         real(wp), intent(in) :: record   ( * )  !! Data record.
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke03_acc
+
       module subroutine spke08 ( ctx, et, record, state )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7480,6 +7780,15 @@ module pepper_instance_module
          real(wp), intent(in) :: record ( * )  !! Data record.
          real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
       end subroutine spke08
+
+      module subroutine spke08_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Target epoch.
+         real(wp), intent(in) :: record ( * )  !! Data record.
+         real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke08_acc
 
       module subroutine spke09 ( ctx, et, record, state )
          implicit none
@@ -7489,6 +7798,15 @@ module pepper_instance_module
          real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
       end subroutine spke09
 
+      module subroutine spke09_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Target epoch.
+         real(wp), intent(inout) :: record ( * )  !! Data record.
+         real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke09_acc
+
       module subroutine spke12 ( ctx, et, record, state )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7496,6 +7814,15 @@ module pepper_instance_module
          real(wp), intent(in) :: record   ( * )  !! Record from a type 12 SPK segment valid for ET.
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
       end subroutine spke12
+
+      module subroutine spke12_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+         real(wp), intent(in) :: record   ( * )  !! Record from a type 12 SPK segment valid for ET.
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke12_acc
 
       module subroutine spke13 ( ctx, et, record, state )
          implicit none
@@ -7505,6 +7832,15 @@ module pepper_instance_module
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
       end subroutine spke13
 
+      module subroutine spke13_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+         real(wp), intent(in) :: record   ( * )  !! Record from a type 13 SPK segment valid for ET.
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke13_acc
+
       module subroutine spke14 ( ctx, et, record, state )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7512,6 +7848,15 @@ module pepper_instance_module
          real(wp), intent(in) :: record   ( * )  !! Record from a type 14 SPK segment valid for ET.
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
       end subroutine spke14
+
+      module subroutine spke14_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+         real(wp), intent(in) :: record   ( * )  !! Record from a type 14 SPK segment valid for ET.
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke14_acc
 
       module subroutine spke17 ( ctx, et, recin, state )
          implicit none
@@ -7521,6 +7866,15 @@ module pepper_instance_module
          real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
       end subroutine spke17
 
+      module subroutine spke17_acc ( ctx, et, recin, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Target epoch.
+         real(wp), intent(in) :: recin  ( * )  !! Data record.
+         real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke17_acc
+
       module subroutine spke18 ( ctx, et, record, state )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7528,6 +7882,15 @@ module pepper_instance_module
          real(wp), intent(inout) :: record   ( * )  !! Record from a type 18 SPK segment valid for ET. (PEPPER: its packets are transposed in place.)
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
       end subroutine spke18
+
+      module subroutine spke18_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+         real(wp), intent(inout) :: record   ( * )  !! Record from a type 18 SPK segment valid for ET. (PEPPER: its packets are transposed in place.)
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke18_acc
 
       module subroutine spke19 ( ctx, et, record, state )
          implicit none
@@ -7537,6 +7900,15 @@ module pepper_instance_module
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
       end subroutine spke19
 
+      module subroutine spke19_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Epoch for which a state is desired.
+         real(wp), intent(inout) :: record   ( * )  !! Record from a type 19 SPK segment valid for ET. (PEPPER: its packets are transposed in place.)
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity) at epoch ET.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke19_acc
+
       module subroutine spke20 ( ctx, et, record, xyzdot )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7545,6 +7917,15 @@ module pepper_instance_module
          real(wp), intent(out) :: xyzdot   ( 6 )  !! Three function components and their derivatives.
       end subroutine spke20
 
+      module subroutine spke20_acc ( ctx, et, record, xyzdot, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Evaluation epoch.
+         real(wp), intent(in) :: record   ( * )  !! Data record.
+         real(wp), intent(out) :: xyzdot   ( 6 )  !! Three function components and their derivatives.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke20_acc
+
       module subroutine spke21 ( ctx, et, record, state )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -7552,6 +7933,15 @@ module pepper_instance_module
          real(wp), intent(in) :: record   ( * )  !! Data record.
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
       end subroutine spke21
+
+      module subroutine spke21_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Evaluation epoch.
+         real(wp), intent(in) :: record   ( * )  !! Data record.
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke21_acc
 
       module subroutine spkr01 ( ctx, handle, descr, et, record )
          implicit none
@@ -8106,6 +8496,15 @@ module pepper_instance_module
          real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
       end subroutine spke05
 
+      module subroutine spke05_acc ( ctx, et, record, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Target epoch.
+         real(wp), intent(in) :: record   ( * )  !! Data record.
+         real(wp), intent(out) :: state    ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke05_acc
+
       module subroutine spke15 ( ctx, et, recin, state )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -8113,6 +8512,15 @@ module pepper_instance_module
          real(wp), intent(in) :: recin  ( * )  !! Data record.
          real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
       end subroutine spke15
+
+      module subroutine spke15_acc ( ctx, et, recin, state, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: et  !! Target epoch.
+         real(wp), intent(in) :: recin  ( * )  !! Data record.
+         real(wp), intent(out) :: state  ( 6 )  !! State (position and velocity).
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spke15_acc
 
       module subroutine spkr10 ( ctx, handle, descr, et, record )
          implicit none
@@ -8146,6 +8554,22 @@ module pepper_instance_module
          logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
       end subroutine ckpfs
 
+      module subroutine ckpfs_acc ( ctx, handle, descr, sclkdp, tol, needav, cmat, av, clkout, found, davtk, hasdav )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: handle  !! CK file handle.
+         real(wp), intent(in) :: descr  ( *    )  !! Segment descriptor.
+         real(wp), intent(in) :: sclkdp  !! Spacecraft clock time.
+         real(wp), intent(in) :: tol  !! Time tolerance.
+         logical, intent(in) :: needav  !! .TRUE. when angular velocity data is requested.
+         real(wp), intent(out) :: cmat   ( 3, 3 )  !! C-matrix.
+         real(wp), intent(out) :: av     ( 3    )  !! Angular velocity vector.
+         real(wp), intent(out) :: clkout  !! Output spacecraft clock time.
+         logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
+         real(wp), intent(out) :: davtk  ( 3    )  !! the derivative of AV per tick (rad/s/tick)
+         logical, intent(out) :: hasdav  !! DAVTK is available
+      end subroutine ckpfs_acc
+
       module subroutine pckmat ( ctx, body, et, ref, tsipm, found )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -8155,6 +8579,17 @@ module pepper_instance_module
          real(wp), intent(out) :: tsipm ( 6, 6 )  !! Transformation from Inertial to PM for BODY at ET.
          logical, intent(out) :: found  !! .TRUE. if data for BODY and ET are found.
       end subroutine pckmat
+
+      module subroutine pckmat_acc ( ctx, body, et, ref, tsipm, found, ddr )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: body  !! ID code of some body.
+         real(wp), intent(in) :: et  !! Epoch of transformation.
+         integer(ip), intent(out) :: ref  !! Integer code for inertial reference frame.
+         real(wp), intent(out) :: tsipm ( 6, 6 )  !! Transformation from Inertial to PM for BODY at ET.
+         logical, intent(out) :: found  !! .TRUE. if data for BODY and ET are found.
+         real(wp), intent(out), optional :: ddr(3,3)  !! (PEPPER) the second derivative of the rotation from REF to the body-fixed frame (present: computed)
+      end subroutine pckmat_acc
 
       module subroutine xxsgp4i ( ctx, geophs, elems, opmode )
          implicit none
@@ -8423,6 +8858,16 @@ module pepper_instance_module
          real(wp), intent(out) :: tsipm   ( 6,6 )  !! Transformation (state), inertial to prime meridian
       end subroutine tisbod
 
+      module subroutine tisbod_acc ( ctx, ref, body, et, tsipm, ddr )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: ref  !! ID of inertial reference frame to transform from
+         integer(ip), intent(in) :: body  !! ID code of body
+         real(wp), intent(in) :: et  !! Epoch of transformation
+         real(wp), intent(out) :: tsipm   ( 6,6 )  !! Transformation (state), inertial to prime meridian
+         real(wp), intent(out), optional :: ddr(3,3)  !! (PEPPER) the second derivative of the rotation from REF to the body-fixed frame (present: computed)
+      end subroutine tisbod_acc
+
       module subroutine tkfram ( ctx, frcode, rot, frame, found )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -8536,6 +8981,16 @@ module pepper_instance_module
          logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
       end subroutine ckfxfm
 
+      module subroutine ckfxfm_acc ( ctx, inst, et, xform, ref, found )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: inst  !! Frame class ID (CK ID) of a CK frame.
+         real(wp), intent(in) :: et  !! Epoch measured in seconds past J2000 TDB.
+         real(wp), intent(out) :: xform  ( 9, 9 )  !! The 9x9 transformation from the CK frame to frame REF.
+         integer(ip), intent(out) :: ref  !! Frame ID of the base reference.
+         logical, intent(out) :: found  !! .TRUE. when requested pointing is available.
+      end subroutine ckfxfm_acc
+
       recursive module subroutine spkpvn ( ctx, handle, descr, et, ref, state, center )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -8547,12 +9002,24 @@ module pepper_instance_module
          integer(ip), intent(out) :: center  !! Center of state.
       end subroutine spkpvn
 
+      recursive module subroutine spkpvn_acc ( ctx, handle, descr, et, ref, state, center, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: handle  !! File handle.
+         real(wp), intent(in) :: descr    ( 5 )  !! Segment descriptor.
+         real(wp), intent(in) :: et  !! Target epoch.
+         integer(ip), intent(out) :: ref  !! Target reference frame.
+         real(wp), intent(out) :: state    ( 6 )  !! Position, velocity.
+         integer(ip), intent(out) :: center  !! Center of state.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spkpvn_acc
+
       module subroutine zzswfxfm ( ctx, infrm, et, ndim, xform, outfrm, found )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
          integer(ip), intent(in) :: infrm  !! Frame ID code of switch frame.
          real(wp), intent(in) :: et  !! Time, expressed as seconds past J2000 TDB.
-         integer(ip), intent(in) :: ndim  !! Dimension: 3 or 6.
+         integer(ip), intent(in) :: ndim  !! Dimension: 3 or 6 (PEPPER: or 9, with the second derivative).
          real(wp), intent(out) :: xform ( ndim, ndim )  !! Transformation from switch to selected base frame.
          integer(ip), intent(out) :: outfrm  !! ID code of selected base frame.
          logical, intent(out) :: found  !! Flag indicating whether transformation was found.
@@ -8618,6 +9085,16 @@ module pepper_instance_module
          real(wp), intent(in) :: et  !! an epoch in TDB seconds past J2000.
          real(wp), intent(out) :: xform ( 6, 6 )  !! a state transformation matrix
       end subroutine frmchg
+
+      recursive module subroutine frmchg_acc ( ctx, frame1, frame2, et, xform, xform9 )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: frame1  !! the frame id-code for some reference frame
+         integer(ip), intent(in) :: frame2  !! the frame id-code for some reference frame
+         real(wp), intent(in) :: et  !! an epoch in TDB seconds past J2000.
+         real(wp), intent(out) :: xform ( 6, 6 )  !! a state transformation matrix
+         real(wp), intent(out), optional :: xform9 ( 9, 9 )  !! (PEPPER) the 9x9 transformation ([[frmchg2]])
+      end subroutine frmchg_acc
 
       recursive module subroutine refchg ( ctx, frame1, frame2, et, rotate )
          implicit none
@@ -9120,6 +9597,18 @@ module pepper_instance_module
          real(wp), intent(out) :: lt  !! Light time.
       end subroutine spkgeo
 
+      recursive module subroutine spkgeo_acc ( ctx, targ, et, ref, obs, state, lt, acc )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: targ  !! Target body.
+         real(wp), intent(in) :: et  !! Target epoch.
+         character(*), intent(in) :: ref  !! Target reference frame.
+         integer(ip), intent(in) :: obs  !! Observing body.
+         real(wp), intent(out) :: state    ( 6 )  !! State of target.
+         real(wp), intent(out) :: lt  !! Light time.
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2) (PEPPER: present, it is computed)
+      end subroutine spkgeo_acc
+
       recursive module subroutine spkgps ( ctx, targ, et, ref, obs, pos, lt )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -9371,6 +9860,124 @@ module pepper_instance_module
          real(wp), intent(out) :: dlt  !! Derivative of light time with respect to time.
       end subroutine spkltc
 
+      recursive module subroutine spkltc_acc ( ctx, targ, et, ref, abcorr, stobs, starg, lt, dlt, aobs, acc, ddlt, ltdot, pdot )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: targ  !! Target body.
+         real(wp), intent(in) :: et  !! Observer epoch.
+         character(*), intent(in) :: ref  !! Inertial reference frame of output state.
+         character(*), intent(in) :: abcorr  !! Aberration correction flag.
+         real(wp), intent(in) :: stobs  ( 6 )  !! State of the observer relative to the SSB.
+         real(wp), intent(out) :: starg  ( 6 )  !! State of target.
+         real(wp), intent(out) :: lt  !! One way light time between observer and target.
+         real(wp), intent(out) :: dlt  !! Derivative of light time with respect to time.
+         real(wp), intent(in), optional :: aobs ( 3 )  !! (PEPPER) the observer's acceleration relative to the SSB
+         real(wp), intent(out), optional :: acc ( 3 )  !! (PEPPER) the derivative of STARG's velocity
+         real(wp), intent(out), optional :: ddlt  !! (PEPPER) the derivative of DLT
+         real(wp), intent(out), optional :: ltdot  !! (PEPPER) the derivative of LT (as computed)
+         real(wp), intent(out), optional :: pdot ( 3 )  !! (PEPPER) the derivative of STARG's position (as computed)
+      end subroutine spkltc_acc
+
+      pure module subroutine ltc_acceleration ( s, p, vt, vo, at, ao, taud, dlt, acc, ddlt, pdot )
+         implicit none
+         real(wp), intent(in) :: s  !! +1 (transmission) or -1 (reception)
+         real(wp), intent(in) :: p(3)  !! the target's position relative to the observer
+         real(wp), intent(in) :: vt(3)  !! the target's velocity relative to the SSB, at tau
+         real(wp), intent(in) :: vo(3)  !! the observer's velocity relative to the SSB
+         real(wp), intent(in) :: at(3)  !! the target's acceleration relative to the SSB, at tau
+         real(wp), intent(in) :: ao(3)  !! the observer's acceleration relative to the SSB
+         real(wp), intent(in) :: taud  !! the rate of tau
+         real(wp), intent(in) :: dlt  !! SPKLTC's DLT
+         real(wp), intent(out) :: acc(3)  !! the derivative of the velocity
+         real(wp), intent(out) :: ddlt  !! the derivative of DLT
+         real(wp), intent(out) :: pdot(3)  !! the derivative of P
+      end subroutine ltc_acceleration
+
+      pure module subroutine lt_frame_acceleration ( x9, s, dltctr, ddltc, taud, st, a, pdot, acc )
+         implicit none
+         real(wp), intent(in) :: x9(9, 9)  !! the 9x9 transformation from J2000 at T
+         real(wp), intent(in) :: s  !! +1 (transmission) or -1 (reception)
+         real(wp), intent(in) :: dltctr  !! the derivative of the center's light time (SPKLTC's)
+         real(wp), intent(in) :: ddltc  !! its derivative
+         real(wp), intent(in) :: taud  !! dT/dt
+         real(wp), intent(in) :: st(6)  !! the J2000 state
+         real(wp), intent(in) :: a(3)  !! the derivative of its velocity
+         real(wp), intent(in) :: pdot(3)  !! the derivative of its position
+         real(wp), intent(out) :: acc(3)  !! the acceleration in the frame
+      end subroutine lt_frame_acceleration
+
+      recursive module subroutine no_stellar_acceleration ( ctx, abcorr )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: abcorr  !! the aberration correction
+      end subroutine no_stellar_acceleration
+
+      recursive module subroutine spkcvoa ( ctx, target, et, outref, refloc, abcorr, obssta, obsepc, obsctr, &
+                                            obsref, state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: target  !! Name of target ephemeris object.
+         real(wp), intent(in) :: et  !! Observation epoch.
+         character(*), intent(in) :: outref  !! Reference frame of output state.
+         character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+         character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         real(wp), intent(in) :: obssta ( 6 )  !! Observer state relative to center of motion.
+         real(wp), intent(in) :: obsepc  !! Epoch of observer state.
+         character(*), intent(in) :: obsctr  !! Center of motion of observer.
+         character(*), intent(in) :: obsref  !! Frame of observer state.
+         real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+         real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      end subroutine spkcvoa
+
+      recursive module subroutine spkcpoa ( ctx, target, et, outref, refloc, abcorr, obspos, obsctr, obsref, &
+                                            state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: target  !! Name of target ephemeris object.
+         real(wp), intent(in) :: et  !! Observation epoch.
+         character(*), intent(in) :: outref  !! Reference frame of output state.
+         character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+         character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         real(wp), intent(in) :: obspos ( 3 )  !! Observer position relative to center of motion.
+         character(*), intent(in) :: obsctr  !! Center of motion of observer.
+         character(*), intent(in) :: obsref  !! Frame of observer position.
+         real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+         real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      end subroutine spkcpoa
+
+      recursive module subroutine spkcvta ( ctx, trgsta, trgepc, trgctr, trgref, et, outref, refloc, abcorr, &
+                                            obsrvr, state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: trgsta ( 6 )  !! Target state relative to center of motion.
+         real(wp), intent(in) :: trgepc  !! Epoch of target state.
+         character(*), intent(in) :: trgctr  !! Center of motion of target.
+         character(*), intent(in) :: trgref  !! Frame of target state.
+         real(wp), intent(in) :: et  !! Observation epoch.
+         character(*), intent(in) :: outref  !! Reference frame of output state.
+         character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+         character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         character(*), intent(in) :: obsrvr  !! Name of observing ephemeris object.
+         real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+         real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      end subroutine spkcvta
+
+      recursive module subroutine spkcpta ( ctx, trgpos, trgctr, trgref, et, outref, refloc, abcorr, obsrvr, &
+                                            state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         real(wp), intent(in) :: trgpos ( 3 )  !! Target position relative to center of motion.
+         character(*), intent(in) :: trgctr  !! Center of motion of target.
+         character(*), intent(in) :: trgref  !! Frame of target position.
+         real(wp), intent(in) :: et  !! Observation epoch.
+         character(*), intent(in) :: outref  !! Reference frame of output state.
+         character(*), intent(in) :: refloc  !! Output reference frame evaluation locus.
+         character(*), intent(in) :: abcorr  !! Aberration correction ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         character(*), intent(in) :: obsrvr  !! Name of observing ephemeris object.
+         real(wp), intent(out) :: state  ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target relative to the observer.
+         real(wp), intent(out) :: lt  !! One way light time between target and observer.
+      end subroutine spkcpta
+
       module subroutine spks10 ( ctx, srchan, srcdsc, dsthan, dstdsc, dstsid )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -9599,6 +10206,30 @@ module pepper_instance_module
          real(wp), intent(out) :: lt  !! One way light time between observer and target.
       end subroutine spkezr
 
+      recursive module subroutine spkacci ( ctx, targ, et, ref, abcorr, obs, state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         integer(ip), intent(in) :: targ  !! Target body (ID code).
+         real(wp), intent(in) :: et  !! Observer epoch (TDB seconds past J2000).
+         character(*), intent(in) :: ref  !! Reference frame of the output state.
+         character(*), intent(in) :: abcorr  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         integer(ip), intent(in) :: obs  !! Observing body (ID code).
+         real(wp), intent(out) :: state ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
+         real(wp), intent(out) :: lt  !! One way light time between observer and target (s).
+      end subroutine spkacci
+
+      recursive module subroutine spkacc ( ctx, targ, et, ref, abcorr, obs, state, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         character(*), intent(in) :: targ  !! Target body name (or ID code).
+         real(wp), intent(in) :: et  !! Observer epoch (TDB seconds past J2000).
+         character(*), intent(in) :: ref  !! Reference frame of the output state.
+         character(*), intent(in) :: abcorr  !! Aberration correction flag ('NONE', 'LT', 'CN', 'XLT', 'XCN').
+         character(*), intent(in) :: obs  !! Observing body name (or ID code).
+         real(wp), intent(out) :: state ( 9 )  !! Position (km), velocity (km/s) and acceleration (km/s^2) of the target.
+         real(wp), intent(out) :: lt  !! One way light time between observer and target (s).
+      end subroutine spkacc
+
       module subroutine prepare_state ( ctx, q, target, observer, frame, abcorr )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
@@ -9609,23 +10240,53 @@ module pepper_instance_module
          character(*), intent(in) :: abcorr  !! the aberration correction, as for [[spkezr]]
       end subroutine prepare_state
 
-      recursive module subroutine query_state_one ( ctx, q, et, state, lt )
+      recursive module subroutine query_state_one ( ctx, q, et, state, lt, acc )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
          type(state_query), intent(inout) :: q  !! the query (its segment cache is updated)
          real(wp), intent(in) :: et  !! the epoch (TDB seconds past J2000)
          real(wp), intent(out) :: state(6)  !! the state of the target relative to the observer
          real(wp), intent(out) :: lt  !! the one-way light time between them
+         real(wp), intent(out), optional :: acc(3)  !! the acceleration (km/s^2)
       end subroutine query_state_one
 
-      recursive module subroutine query_state_batch ( ctx, q, ets, states, lts )
+      recursive module subroutine query_state_batch ( ctx, q, ets, states, lts, accs )
          implicit none
          class(pepper_context), intent(inout) :: ctx  !! the context
          type(state_query), intent(inout) :: q  !! the query (its segment cache is updated)
          real(wp), intent(in) :: ets(:)  !! the epochs (TDB seconds past J2000)
          real(wp), intent(out) :: states(:,:)  !! the states, shape (6, size(ets)) at least
          real(wp), intent(out), optional :: lts(:)  !! the light times
+         real(wp), intent(out), optional :: accs(:,:)  !! the accelerations, shape (3, size(ets)) at least (correction 'NONE' only)
       end subroutine query_state_batch
+
+      module subroutine prepare_position ( ctx, q, target, observer, frame, abcorr )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         type(position_query), intent(out) :: q  !! the query
+         character(*), intent(in) :: target  !! the target's name or ID code
+         character(*), intent(in) :: observer  !! the observer's name or ID code
+         character(*), intent(in) :: frame  !! the frame of the position
+         character(*), intent(in) :: abcorr  !! the aberration correction, as for [[spkpos]]
+      end subroutine prepare_position
+
+      recursive module subroutine query_position_one ( ctx, q, et, pos, lt )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         type(position_query), intent(inout) :: q  !! the query (its segment cache is updated)
+         real(wp), intent(in) :: et  !! the epoch (TDB seconds past J2000)
+         real(wp), intent(out) :: pos(3)  !! the position of the target relative to the observer
+         real(wp), intent(out) :: lt  !! the one-way light time between them
+      end subroutine query_position_one
+
+      recursive module subroutine query_position_batch ( ctx, q, ets, positions, lts )
+         implicit none
+         class(pepper_context), intent(inout) :: ctx  !! the context
+         type(position_query), intent(inout) :: q  !! the query (its segment cache is updated)
+         real(wp), intent(in) :: ets(:)  !! the epochs (TDB seconds past J2000)
+         real(wp), intent(out) :: positions(:,:)  !! the positions, shape (3, size(ets)) at least
+         real(wp), intent(out), optional :: lts(:)  !! the light times
+      end subroutine query_position_batch
 
       module subroutine prepare_rotation ( ctx, q, from, to )
          implicit none

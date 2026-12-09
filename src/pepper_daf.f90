@@ -3224,6 +3224,11 @@ contains
       !>         will be set, and the routine will exit. The value of
       !>         NUMBER will be unchanged.
       !>
+      !>         PEPPER: the limit is HUGE(1.0D0), so every finite number
+      !>         DP2HX writes is accepted. SPICELIB N0067 used DPMAX()
+      !>         (1.79769313486231D308, below HUGE) and refused, e.g., the
+      !>         hexadecimal form of HUGE.
+      !>
       !>     3)  If the input string is blank, an appropriate error message
       !>         will be set, and the routine will exit. The value of
       !>         NUMBER will be unchanged.
@@ -3436,7 +3441,6 @@ contains
       !>-    SPICELIB Version 1.0.0, 26-OCT-1992 (KRG)
       module subroutine hx2dp ( ctx, string, number, error, errmsg )
       use pepper_kinds, only: ip, wp
-      use pepper_constants, only: dpmax, dpmin
       use pepper_strings, only: repmc_inplace, repmi_inplace
       implicit none
       class(pepper_context), intent(inout) :: ctx  !! the context
@@ -3523,8 +3527,15 @@ contains
 !        is imminent due to the overly large magnitude of a positive
 !        or negative number.
 !
-         mindp = dpmin * invbas
-         maxdp = dpmax * invbas
+!        PEPPER: SPICELIB used DPMIN() and DPMAX() (+/-1.79769313486231D308,
+!        below HUGE), so HX2DP refused numbers that DP2HX encodes, e.g.
+!        HUGE, and HUGE did not survive a DAF or DAS transfer file. The
+!        bounds are now -HUGE/BASE and HUGE/BASE: BASE is a power of
+!        two, so these are exact, a number within them times BASE does
+!        not overflow, and every finite double is accepted.
+!
+         mindp = -huge(1.0_wp) * invbas
+         maxdp =  huge(1.0_wp) * invbas
 
       end if
 !
@@ -11239,7 +11250,7 @@ contains
       integer(ip) :: findex
       character(acclen) :: acc
       character(crlen) :: crec
-      character(1) :: dafnam  ! PEPPER: the name is not used (ZZDDHNFO cuts it)
+      character(1) :: dafnam  ! PEPPER: not used (ZZDDHNFO cuts it); the message takes the name whole
       character(fmtlen) :: format
       character(idlen) :: idword
       character(ifnlen) :: ifn
@@ -11309,7 +11320,12 @@ contains
          call ctx%setmsg ( 'DAF not open for write.  Handle = #, ' // &
                           'file = ''#'''                         )
          call ctx%errint ( '#', handle                               )
-         call ctx%errch  ( '#', dafnam                               )
+!
+!        PEPPER: the name was DAFNAM, CHARACTER(1) in PEPPER, so the
+!        message showed only its first letter; it is taken whole from
+!        the handle manager's table.
+!
+         call ctx%errch  ( '#', file_name ( ctx%spice, handle )      )
          call ctx%sigerr ( 'SPICE(DAFINVALIDACCESS)'                 )
          return
 

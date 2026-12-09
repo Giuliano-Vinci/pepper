@@ -203,6 +203,9 @@ results without an error:
   WHERE clause has more than 1000 relations.
 - FRAMEX's cache of kernel frames signals SPICE(HASHISFULL) after 5209
   distinct frames, instead of evicting.
+- DASRCR (removing comment records from a DAS) moves only the first
+  directory record and leaves its pointers unchanged: a DAS with more than
+  one directory record is corrupted.
 - ZZEKJSRT fails (SPICE(STRINGTRUNCATED)) to order EK rows by a fixed-count
   string column longer than 32 characters.
 - NPARSD, which reads the numbers of text kernels, is not correctly rounded.

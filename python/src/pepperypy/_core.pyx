@@ -488,23 +488,26 @@ cdef class KernelBuilder:
         self._refs.append(provider)
         c._enter()
         try:
-            if pepper_builder_add_ephemeris(c._ptr, self._ptr, body, center, bf, tbeg, tend, _state_cb,
-                                            <void*>provider, bi):
+            if pepper_builder_add_ephemeris_acc(c._ptr, self._ptr, body, center, bf, tbeg, tend, _state_cb,
+                                                _acc_cb, <void*>provider, bi):
                 c._raise()
         finally:
             c._leave()
 
-    def add_frame(self, name, int code, int center, provider, ctx=None):
+    def add_frame(self, name, int code, int center, provider, ctx=None, transform2=None):
         """Add a programmatic frame to the kernel: `provider(ctx, frame, et)`
-        returns `(xform, relative)` or None (as for Spice.add_frame). Owned by
-        the kernel once loaded."""
+        returns `(xform, relative)` or None, and `transform2` the 9x9
+        transformation (as for Spice.add_frame). Owned by the kernel once
+        loaded."""
         self._valid()
         cdef _ContextBase c = self._ctx(ctx)
         cdef bytes bn = _b(name)
-        self._refs.append(provider)
+        holder = _FrameProvider(provider, transform2)
+        self._refs.append(holder)
         c._enter()
         try:
-            if pepper_builder_add_frame(c._ptr, self._ptr, bn, code, center, _xform_cb, <void*>provider):
+            if pepper_builder_add_frame_acc(c._ptr, self._ptr, bn, code, center, _xform_cb, _xform2_cb,
+                                            <void*>holder):
                 c._raise()
         finally:
             c._leave()
@@ -930,7 +933,10 @@ cdef class Spice(_SpiceRoutines):
         """Add a programmatic body: `provider(ctx, body, et)` returns its state
         (6 values: km, km/s) relative to `center` in `frame` at `et`, or None
         if it has none. `ctx` is the Context of the query (to make queries of
-        its own), or None.
+        its own), or None. A provider with an `acceleration(ctx, body, et)`
+        method (9 values: the state and the acceleration, km/s^2, or None)
+        gives accelerations (`spkacc`); without one, `spkacc` raises
+        SpiceNOACCELERATION for the body.
 
         The body takes part in the search for SPK segments as a file loaded
         now (it overrides files loaded before, within [tbeg, tend]).
@@ -938,7 +944,8 @@ cdef class Spice(_SpiceRoutines):
         self._check()
         cdef bytes b = _b(frame)
         with self._lock:
-            st = pepper_spice_add_ephemeris(self._ptr, body, center, b, tbeg, tend, _state_cb, <void*>provider)
+            st = pepper_spice_add_ephemeris_acc(self._ptr, body, center, b, tbeg, tend, _state_cb, _acc_cb,
+                                                <void*>provider)
             if st:
                 self._raise()
             self._bodies[body] = provider
@@ -951,18 +958,25 @@ cdef class Spice(_SpiceRoutines):
                 self._raise()
             self._bodies.pop(body, None)
 
-    def add_frame(self, name, int code, int center, provider):
+    def add_frame(self, name, int code, int center, provider, transform2=None):
         """Add a programmatic frame (no frame kernel needed):
         `provider(ctx, frame, et)` returns `(xform, relative)`, the 6x6 state
         transformation from this frame to the frame `relative` (a name or ID
-        code), or None if it has none at `et`."""
+        code), or None if it has none at `et`.
+
+        For accelerations (`spkacc`, `sxform2`), `transform2(ctx, frame, et)`
+        (or the provider's `transform2` method) returns `(xform9, relative)`,
+        the 9x9 transformation of position, velocity and acceleration
+        `[[R, 0, 0], [dR, R, 0], [d2R, 2 dR, R]]`, or None; without it, those
+        raise SpiceNOACCELERATION when they need this frame."""
         self._check()
         cdef bytes b = _b(name)
+        holder = _FrameProvider(provider, transform2)
         with self._lock:
-            st = pepper_spice_add_frame(self._ptr, b, code, center, _xform_cb, <void*>provider)
+            st = pepper_spice_add_frame_acc(self._ptr, b, code, center, _xform_cb, _xform2_cb, <void*>holder)
             if st:
                 self._raise()
-            self._frames[code] = provider
+            self._frames[code] = holder
             self._frames[str(name).upper()] = code
 
     def remove_frame(self, name):
@@ -1042,6 +1056,20 @@ cdef class Context(_ContextRoutines):
         finally:
             self._leave()
         return StateQuery._make(self, q)
+
+    def prepare_position(self, target, observer, frame, abcorr):
+        """A prepared position query: SPKPOS's arguments but the epoch,
+        resolved once. Call it with an epoch or an array of epochs. Faster
+        than a state query when velocities are not needed."""
+        self._enter()
+        cdef bytes bt = _b(target), bo = _b(observer), bf = _b(frame), ba = _b(abcorr)
+        cdef void *q = NULL
+        try:
+            if pepper_prepare_position(self._ptr, bt, bo, bf, ba, &q):
+                self._raise()
+        finally:
+            self._leave()
+        return PositionQuery._make(self, q)
 
     def prepare_rotation(self, from_, to):
         """A prepared frame transformation query: PXFORM's and SXFORM's
@@ -1436,21 +1464,70 @@ cdef int _state_cb(void *ctx, void *user, int body, double et, double *state) no
         return 1     # the error, not a missing state, is reported
 
 
+cdef int _acc_cb(void *ctx, void *user, int body, double et, double *state) noexcept with gil:
+    # A provider's state and acceleration: its `acceleration(ctx, body, et)`
+    # method (9 values), if it has one.
+    cdef int i
+    if ctx != NULL and pepper_failed(ctx):
+        return 0
+    try:
+        f = getattr(<object>user, 'acceleration', None)
+        if f is None:
+            return 0
+        r = f(_context_object(ctx), body, et)
+        if r is None:
+            return 0
+        a = np.asarray(r, dtype=np.float64).reshape(-1)
+        if a.shape[0] != 9:
+            raise ValueError(f'a provider returned {a.shape[0]} values for a state and acceleration (9 expected)')
+        for i in range(9):
+            state[i] = a[i]
+        return 1
+    except BaseException as e:
+        _callback_failed(ctx, e)
+        return 1     # the error, not a missing acceleration, is reported
+
+
+class _FrameProvider:
+    """A programmatic frame's provider and its 9x9 transformation (the
+    `transform2` argument, or the provider's `transform2` method)."""
+
+    def __init__(self, provider, transform2=None):
+        self.provider = provider
+        self.transform2 = transform2 if transform2 is not None else getattr(provider, 'transform2', None)
+
+    def __call__(self, ctx, frame, et):
+        return self.provider(ctx, frame, et)
+
+
 cdef int _xform_cb(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept with gil:
+    return _frame_cb(ctx, (<object>user), frame, et, xform, relative, 6)
+
+
+cdef int _xform2_cb(void *ctx, void *user, int frame, double et, double *xform, int *relative) noexcept with gil:
+    f = (<object>user).transform2
+    if f is None:
+        return 0
+    return _frame_cb(ctx, f, frame, et, xform, relative, 9)
+
+
+cdef int _frame_cb(void *ctx, f, int frame, double et, double *xform, int *relative, int n) noexcept with gil:
+    # A frame provider's n x n transformation (6: `transform`, 9:
+    # `transform2`), column-major.
     cdef int i, j
     if ctx != NULL and pepper_failed(ctx):
         return 0
     try:
-        r = (<object>user)(_context_object(ctx), frame, et)
+        r = f(_context_object(ctx), frame, et)
         if r is None:
             return 0
         x, rel = r
         a = np.asarray(x, dtype=np.float64)
-        if a.shape != (6, 6):
-            raise ValueError(f'a frame provider returned a transformation of shape {a.shape} (6x6 expected)')
-        for i in range(6):
-            for j in range(6):
-                xform[i + 6 * j] = a[i, j]
+        if a.shape != (n, n):
+            raise ValueError(f'a frame provider returned a transformation of shape {a.shape} ({n}x{n} expected)')
+        for i in range(n):
+            for j in range(n):
+                xform[i + n * j] = a[i, j]
         if isinstance(rel, str):
             c = _context_object(ctx)
             relative[0] = c.namfrm(rel) if c is not None else 0
@@ -1512,6 +1589,88 @@ cdef class StateQuery:
             if st:
                 c._raise()
             return state, lt
+        finally:
+            c._leave()
+
+    def acceleration(self, et):
+        """The states and accelerations, as `spkacc` gives them (correction
+        'NONE' only): `(state (9,), lt)` for an epoch, `(states (n, 9), lts
+        (n,))` for an array of epochs."""
+        cdef Context c = self.context
+        cdef cnp.ndarray ets, states, lts
+        cdef double e, lt
+        cdef cnp.ndarray state
+        cdef int st, n
+        c._enter()
+        try:
+            if _iterable(et) or (isinstance(et, np.ndarray) and (<cnp.ndarray>et).ndim > 0):
+                ets = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+                n = <int>ets.shape[0]
+                states = np.empty((n, 9))
+                lts = np.empty(n)
+                with nogil:
+                    st = pepper_query_state_acc(c._ptr, self._q, n, <const double*>cnp.PyArray_DATA(ets),
+                                                <double*>cnp.PyArray_DATA(states), <double*>cnp.PyArray_DATA(lts))
+                if st:
+                    c._raise()
+                return states, lts
+            e = et
+            state = _empty(NPY_DOUBLE, 9, -1)
+            st = pepper_query_state_acc(c._ptr, self._q, 1, &e, <double*>cnp.PyArray_DATA(state), &lt)
+            if st:
+                c._raise()
+            return state, lt
+        finally:
+            c._leave()
+
+
+cdef class PositionQuery:
+    """A prepared position query (`Context.prepare_position`): `q(et)` gives
+    `(position, lt)` as SPKPOS; `q(ets)` gives `(positions (n, 3), lts (n,))`,
+    one call for all the epochs. A query belongs to its context (one thread
+    at a time)."""
+
+    cdef void *_q
+    cdef readonly Context context
+
+    @staticmethod
+    cdef PositionQuery _make(Context ctx, void *q):
+        cdef PositionQuery s = PositionQuery.__new__(PositionQuery)
+        s._q = q
+        s.context = ctx
+        return s
+
+    def __dealloc__(self):
+        if self._q != NULL:
+            pepper_position_query_free(self._q)
+            self._q = NULL
+
+    def __call__(self, et):
+        cdef Context c = self.context
+        cdef cnp.ndarray ets, positions, lts
+        cdef double e, lt
+        cdef cnp.ndarray pos
+        cdef int st, n
+        c._enter()
+        try:
+            if _iterable(et) or (isinstance(et, np.ndarray) and (<cnp.ndarray>et).ndim > 0):
+                ets = np.ascontiguousarray(et, dtype=np.float64).reshape(-1)
+                n = <int>ets.shape[0]
+                positions = np.empty((n, 3))
+                lts = np.empty(n)
+                with nogil:     # a batch: worth releasing the GIL
+                    st = pepper_query_position(c._ptr, self._q, n, <const double*>cnp.PyArray_DATA(ets),
+                                               <double*>cnp.PyArray_DATA(positions),
+                                               <double*>cnp.PyArray_DATA(lts))
+                if st:
+                    c._raise()
+                return positions, lts
+            e = et
+            pos = _empty(NPY_DOUBLE, 3, -1)
+            st = pepper_query_position(c._ptr, self._q, 1, &e, <double*>cnp.PyArray_DATA(pos), &lt)
+            if st:
+                c._raise()
+            return pos, lt
         finally:
             c._leave()
 
